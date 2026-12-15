@@ -8,7 +8,7 @@ Two programs (ADR-002), both for Windows only.
 
 | Part | Runs | Does |
 |---|---|---|
-| Builder | on the keeper's PC, with a screen of its own | shows what the archive holds: per project, how many files, how many were read, why the others were not, and the date of the last update. On the keeper's action it reads the new, changed, moved and removed files of the archive, takes their text, and writes the database to the office's file server |
+| Builder | on the keeper's PC, with a screen of its own | shows what the archive holds: per project, how many files, how many were read, why the others were not, and the date of the last update. On the keeper's action it reads the new, changed, moved and removed files of the archive and the office's shared budget and schedule spreadsheet, takes their text (scans by character recognition, drawings by their titles, title blocks and notes), and writes the database to the office's file server |
 | Reader | installed on each office PC | takes the database from the file server, finds documents and answers questions. It never writes to the archive or to the database |
 
 Not specified yet: the database's layout, how the reader takes the database.
@@ -21,7 +21,7 @@ AI is called once per question, to write the answer (ADR-003).
 |---|---|---|
 | 1. Read the question | code | the sentence is split into word parts on the PC; project names and their aliases, years and kinds of document are recognized |
 | 2. Find candidates | code | documents are ranked by how well their words match the question's |
-| 3. Reorder the candidates | not specified yet | whether a model reorders the top candidates, and which one, is chosen by measurement (`docs/PLAN.md`) |
+| 3. Reorder the candidates | code, on a PC with a graphics card only | a reordering model sorts the top candidates again; a PC without one skips this step (ADR-005) |
 | 4. Pick passages | code | the passages of the top candidates that carry the question's words are cut out |
 | 5. Write the answer | AI | one call: the question and the passages go in; sentences come out, each naming the document it rests on. When the passages do not hold the answer, the answer says so |
 | 6. Check the quotes | code | every quoted passage is looked up word for word in its document |
@@ -32,7 +32,7 @@ The answer is short first: the point in a few sentences, with its sources. More 
 
 A source opens the passage the sentence rests on, and from there the original file and its folder on the file server.
 
-Every answer shows the date up to which the archive was read.
+The reader's screen shows the date up to which the archive was read.
 
 Not specified yet: how words that differ but mean the same are matched, what happens to a quote that is not found, what a person sees.
 
