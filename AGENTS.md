@@ -25,6 +25,7 @@ The office's documents never go into git: the source corpus lives in the git-ign
 - **Promise.** A change of who the product is for, why it exists, what success is or what it does not do updates `docs/PRD.md` before SPEC and code. Behaviour stays in SPEC; neither repeats the other.
 - **Structure.** Folders, file names and where tests live follow the `code-manager` skill (`references/structure.md`); this project's parts and exceptions are in `structure.json`. `node scripts/check-structure.mjs` checks it before a pull request.
 - Throwaway probes and notes go into `.scratch/` and are deleted when the task ends.
+- **The repository is public.** No text of an office document, no project, file or person's name from the archive, and no measured result tied to one, goes into a commit, an issue, a pull request or a test. Examples and test data are made up. Question sets and anything built from the archive stay in `data/`.
 - **Stages.** The product is built in the `code-manager` stages (promise, behaviour, order, screens, features). Each stage ends with the user's review: the next stage starts only after the user has approved the last one.
 - **Design system.** Not set yet. It is chosen before the screens stage; until then no screen beyond a skeleton.
 
