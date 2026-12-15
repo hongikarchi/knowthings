@@ -54,6 +54,6 @@ Not specified yet: the API's operations; whether the AI program can be called wi
 ## Conversations
 
 - A person can go on asking after an answer. The earlier questions and answers of the conversation are taken into account, and every follow-up question is searched again.
-- Every question and its answer are kept in one record for the whole office: everyone can read what was asked, by whom and when, and the answer given.
+- Every question and its answer are kept in one record for the whole office: everyone can read what was asked, by whom and when, and the answer given. It is a log on the file server: entries are only added, never changed.
 
 Not specified yet: where the record is kept and for how long, how many earlier turns a follow-up carries.
