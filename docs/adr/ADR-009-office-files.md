@@ -1,6 +1,6 @@
 # ADR-009 The office's files: what the chosen extractors read, and what a first full build costs
 
-Status: proposed, 2026-12-16.
+Status: accepted, 2026-12-16 (the user, issue #17). The open points are decided: the first full build runs on the keeper's PC with its graphics card and several worker processes; `.eml` files in the archive are read with their attachments, through a mail parser and the same extractors; `.doc` files are read by the `word-extractor` package (MIT) inside `extract/`, with no office program installed.
 
 ## Context
 
