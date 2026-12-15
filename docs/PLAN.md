@@ -22,20 +22,21 @@ Checks that come before the parts they concern are built (ADR-006, SPEC "Setting
 
 ## Milestones
 
-In order. The back end (milestones 5 to 7) starts only after the user has confirmed the screens (milestone 4). Each milestone is a GitHub milestone; its issues name the SPEC section they serve.
+In order. The contracts and the core verification (milestones 4 and 5) come before the screens, as an exception to the stages (AGENTS.md); the rest of the back end (milestones 7 to 9) starts only after the user has confirmed the screens (milestone 6). Each milestone is a GitHub milestone; its issues name the SPEC section they serve.
 
 | # | Milestone | SPEC sections | Verified by |
 |---|---|---|---|
 | 1 | Promise | — | the user approved `docs/PRD.md` (done, 2026-12-15) |
 | 2 | Behaviour | all | the user approved `docs/SPEC.md` and ADR-002 to ADR-006 (done, 2026-12-16) |
 | 3 | Checks before the first code | Answering a question, Settings of the search, Who calls the AI, Parts | every row of "Before the first code" passes, or its finding has changed SPEC or an ADR and the user has seen it |
-| 4 | Screens | Answering a question, Conversations, Parts (the keeper's screen) | the screen plan is in SPEC; the design system is connected; wireframes, then mockups with prototype links, then the front in code with sample data; **the user confirms the front** |
-| 5 | Contracts | The database, API and MCP tools | the database layout and the API operations are written once in `contracts/`; every part that will use them reads them from there |
-| 6 | The keeper's program | Parts (Builder), The database, Taking the database, Conversations (bad answers) | on a copy of the archive it builds the database from nothing and then from a day's change; the archive screen shows every file's state and reason; the database is published under a new name with its pointer file; bad answers can be resolved |
-| 7 | The reader | Answering a question, Settings of the search, Taking the database, Conversations, Who calls the AI | on the made set's judging half the reader reaches the chosen settings' share within 30 seconds on an ordinary office PC without a graphics card; every quote is checked; the log, ratings and follow-up questions work; a new database version is taken while answering |
-| 8 | AI access | API and MCP tools | both MCP servers answer on their ports with the tools of SPEC; the skills are shipped through AccountSwitch; Claude Code and Codex find a document and check a quote through them |
-| 9 | Packing and release | Parts | a version tag builds both programs on GitHub Actions and releases them with Velopack; the reader holds none of the keeper's parts; a person who did not build it installs the reader from the README in under 30 minutes; an installed reader updates itself |
-| 10 | Beta | every Success item | the reader is installed on the office's PCs; once the staff set holds at least 50 answerable and 20 unanswerable questions, every Success item of the PRD is measured on it as "Measuring the Success items" says and holds |
+| 4 | Contracts | The database, API and MCP tools | the database layout and the API operations are written once in `contracts/`; every part that will use them reads them from there |
+| 5 | Core verified | Answering a question, Settings of the search, Who calls the AI, The database | without a screen, the real core in Rust builds the database from the corpus and answers the made set's judging half end to end: search, the answer call and the quote check; the share of answering documents picked is the study's within its margin, search takes about a second on a PC without a graphics card, the answer comes within 30 seconds or the sources are shown, and no unchecked quote is shown (issue #39)
+| 6 | Screens | Answering a question, Conversations, Parts (the keeper's screen) | the screen plan is in SPEC; the design system is connected; wireframes, then mockups with prototype links, then the front in code with sample data; **the user confirms the front** |
+| 7 | The keeper's program | Parts (Builder), The database, Taking the database, Conversations (bad answers) | on a copy of the archive it builds the database from nothing and then from a day's change; the archive screen shows every file's state and reason; the database is published under a new name with its pointer file; bad answers can be resolved |
+| 8 | The reader | Answering a question, Settings of the search, Taking the database, Conversations, Who calls the AI | on the made set's judging half the reader reaches the chosen settings' share within 30 seconds on an ordinary office PC without a graphics card; every quote is checked; the log, ratings and follow-up questions work; a new database version is taken while answering |
+| 9 | AI access | API and MCP tools | both MCP servers answer on their ports with the tools of SPEC; the skills are shipped through AccountSwitch; Claude Code and Codex find a document and check a quote through them |
+| 10 | Packing and release | Parts | a version tag builds both programs on GitHub Actions and releases them with Velopack; the reader holds none of the keeper's parts; a person who did not build it installs the reader from the README in under 30 minutes; an installed reader updates itself |
+| 11 | Beta | every Success item | the reader is installed on the office's PCs; once the staff set holds at least 50 answerable and 20 unanswerable questions, every Success item of the PRD is measured on it as "Measuring the Success items" says and holds |
 
 Milestone 3's rows that touch different things run at the same time: the search settings, Kiwi and the model in Rust, office files, the AI program, and the cost of a full build. Passages cut on line ends waits for the search settings.
 
