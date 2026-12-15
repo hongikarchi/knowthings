@@ -8,10 +8,10 @@ Two programs (ADR-002).
 
 | Part | Runs | Does |
 |---|---|---|
-| Builder | on one office PC that can read the archive | reads the new, changed, moved and removed files of the archive, takes their text, and writes the database to the office's file server |
+| Builder | on the keeper's PC, with a screen of its own | shows what the archive holds: per project, how many files, how many were read, why the others were not, and the date of the last update. On the keeper's action it reads the new, changed, moved and removed files of the archive, takes their text, and writes the database to the office's file server |
 | Reader | installed on each office PC | takes the database from the file server, finds documents and answers questions. It never writes to the archive or to the database |
 
-Not specified yet: the database's layout, how the reader takes the database, how and when the builder runs.
+Not specified yet: the database's layout, how the reader takes the database.
 
 ## Answering a question
 
@@ -28,7 +28,19 @@ AI is called once per question, to write the answer (ADR-003).
 
 Nothing judges who may see a document: everyone sees every document (`docs/PRD.md`).
 
-Not specified yet: how words that differ but mean the same are matched, what happens to a quote that is not found, what a person sees.
+The answer is short first: the point in a few sentences, with its sources. More detail comes when the person asks for it.
+
+A source opens the passage the sentence rests on, and from there the original file and its folder on the file server.
+
+Every answer shows the date up to which the archive was read.
+
+Not specified yet: who calls the AI (below), how words that differ but mean the same are matched, what happens to a quote that is not found, what a person sees.
+
+## Who calls the AI
+
+No key of an AI service is needed to start with: the answer is written by the AI program the person already has signed in on the PC.
+
+Not specified yet: whether the person asks in that AI program, which then calls the reader for the documents, or asks in the reader, which then calls the AI program, or both.
 
 ## Conversations
 
