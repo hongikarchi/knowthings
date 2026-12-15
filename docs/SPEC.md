@@ -55,5 +55,7 @@ Not specified yet: the API's operations; whether the AI program can be called wi
 
 - A person can go on asking after an answer. The earlier questions and answers of the conversation are taken into account, and every follow-up question is searched again.
 - Every question and its answer are kept in one record for the whole office: everyone can read what was asked, by whom and when, and the answer given. It is a log on the file server: entries are only added, never changed.
+- Every answer can be rated good or bad, once, by the person who asked. Nothing else is asked of them.
+- The keeper's program lists the answers rated bad. For each, the keeper either picks the document that answers it, from candidates an AI program finds with the reader's search, or marks it as having no answer in the archive. The keeper's choice is added to the log as a new entry.
 
 Not specified yet: where the record is kept and for how long, how many earlier turns a follow-up carries.
