@@ -70,7 +70,12 @@ Each step is cut by what is scarce in it, never by a score: a score's size diffe
 | What the AI reads | the AI's reading: longer is slower, and a long text gets its middle overlooked | a number of characters, filled in the fused order |
 | Sources shown | the person's attention | the sources the AI used, at most 10 |
 
-The values are chosen by a multi-objective search over the settings (list sizes, reading budget, weights) on the made question set split into a tuning half and a judging half: the settings on the best trade-off between the share of answering documents the AI picks and the time to answer are kept, the one within 30 seconds with the highest share is chosen, and every share is reported with its margin of error. The search runs again on the staff question set when the beta has built it (`docs/PLAN.md`).
+The values are chosen in two steps, with the rule fixed before the numbers are seen (user, 2026-12-16):
+
+1. A multi-objective search over the settings (list sizes, reading budget, weights) on the tuning half of the made question set keeps the settings on the best trade-off between the share of answering documents inside what the AI reads and the time, and narrows the reading budget to a few candidates.
+2. The candidates are run end to end on the judging half, every candidate on the same questions. The measure is the share of answerable questions whose answering document the AI names as a source. A candidate qualifies when at least 95% of its answers come within 30 seconds. Candidates are compared in pairs on the same questions (McNemar's test). The chosen value is the smallest reading budget whose share is not more than 2 points below the best qualifying candidate's, the 2 points being the difference the office treats as the same. The judging half is enlarged when it is too small to tell 2 points apart.
+
+Every share is reported with its 95% interval. The search runs again on the staff question set when the beta has built it (`docs/PLAN.md`).
 
 Words that differ but mean the same are found by the meaning list; no dictionary is kept. When the answer says the passages do not hold the answer, the reader offers to try again: one more AI call writes about 8 other words for the question, they are added to the word list at a lower weight, and steps 3 to 9 run again.
 
