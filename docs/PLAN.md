@@ -16,6 +16,9 @@ Checks that come before the parts they concern are built (ADR-006, SPEC "Setting
 | Kiwi in Rust | `kiwi-rs` gives the same word parts as kiwipiepy 0.26.0 on a sample of the corpus |
 | The meaning model in Rust | the 8-bit model in the ONNX runtime gives the study's question vectors |
 | Office files | kordoc reads a sample of the office's HWP files and scans; ACadSharp reads a sample of old and new DWG with Korean text |
+| The signed-in AI program | `claude -p` and `codex exec` can be called with the reader's own instruction and without the person's settings and skills, and answer a question from about 20,000 characters of passages within the 30 seconds left after the search |
+| Passages cut on line ends | the search settings hold when passages are cut on line ends instead of the study's fixed 400-character windows |
+| Cost of a full build | the time to extract text from a sample of the archive, scans and drawings included, scaled to the whole archive |
 
 ## Milestones
 
