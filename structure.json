@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "parts": [
+    {
+      "root": "."
+    }
+  ],
+  "allow": []
+}
