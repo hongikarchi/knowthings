@@ -2,4 +2,138 @@
 
 How the project behaves. A behaviour change is written here before the code that implements it.
 
-Nothing is specified yet.
+## Parts
+
+Two programs (ADR-002), both for Windows only. Which part of the code goes into which program, and in which language, is ADR-006.
+
+| Part | Runs | Does |
+|---|---|---|
+| Builder | on the keeper's PC, with a screen of its own | shows what the archive holds: per project, how many files, how many were read, why the others were not, and the date of the last update. On the keeper's action it reads the new, changed, moved and removed files of the archive and the office's shared budget and schedule spreadsheet, takes their text (scans by character recognition, drawings by their titles, title blocks and notes), and writes the database to the office's file server |
+| Reader | installed on each office PC | takes the database from the file server, finds documents and answers questions. It never writes to the archive or to the database |
+
+## The database
+
+One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The layout is the contract between the two programs; its exact form will live in `contracts/` and follows this table.
+
+| Table | One row is | Main columns |
+|---|---|---|
+| `meta` | a fact about this build | key, value: layout version, build time, the date up to which the archive was read, analyzer name and version, meaning model name and version, how vectors were cut to bytes and bits, counts |
+| `project` | a project | project_id, folder name, name, start month, period, use, size, kind of client |
+| `project_alias` | a name the office uses for a project | alias (normalized), alias as written, project_id, source |
+| `card` | one basic fact of a project | project_id, field, text, the documents it rests on |
+| `file` | every file of the archive, read or not | file_id (stable hash of its address), project_id, path, folder, name, extension, state (read, not read), reason (model, photograph, render, duplicate, too large, error, no reader, empty), date, date precision |
+| `document` | a file whose text was read, or a sheet of the shared spreadsheet | doc_id = file_id, project_id, date, kind, pages, character count, copy_group (same text), version_group (same project and file-name skeleton) |
+| `passage` | a cut of a document | passage_id, doc_id, project_id, date, start byte, byte length |
+| `passage_text` | the text of a passage, as extracted | passage_id, text. A document's text is its passages in order; quotes are checked against it |
+| `document_index` | word index of a document | full-text index without stored content: file name, folder path, first line, body, body bigrams |
+| `passage_index` | word index of a passage | full-text index without stored content: body, body bigrams |
+| `passage_vector` | the meaning vector of a passage | passage_id, 1,024 bytes |
+| `passage_bits` | the same vectors as bits, in blocks | first passage_id of the block, bits of 4,096 passages; read once when the reader starts |
+
+## Taking the database
+
+- The builder writes every version under a new file name in one folder on the file server, and then a small pointer file that names the current version. It never changes a file it has published. The meaning model file is published the same way, once.
+- The reader reads the pointer when it starts and every hour. When it names a new version, the reader copies it to its own disk in the background, keeps answering from the old one, and switches when the copy is complete and checked. It keeps one older version and deletes the rest.
+- The screen shows the date up to which the archive was read, and while a new version is being copied, that it is.
+
+## Answering a question
+
+AI is called once per question, to write the answer (ADR-003). The formulas are ADR-005's. Every number in the steps below is a setting with its starting value; how the settings are cut and chosen is under "Settings of the search".
+
+| Step | Done by | What happens |
+|---|---|---|
+| 1. Read the question | code | the sentence is split into word parts; years are recognized (also 올해, 작년, 재작년) |
+| 2. Find the project | code | project names and aliases in the question give each project a score, which lifts its documents |
+| 3. Word list | code | the best documents by word match (starting value 200) on file name, folder, first line and body; copies of one text count once |
+| 4. Meaning list | code and the meaning model | the question is turned into a vector on the PC; the nearest passages give the best documents (starting value 200) |
+| 5. Fuse | code | the two lists are merged into one order |
+| 6. Reorder | code, on a PC with a graphics card only | a reordering model sorts the first documents again; a PC without one skips this step |
+| 7. Pick passages | code | the best passages of the documents, in their order, with project, file name and date in front, until the reading budget is full (starting value about 20,000 characters); the project's basic facts are added when the question names a project |
+| 8. Write the answer | AI | one call reads the passages, answers, and names only the sources it used, at most 10 (`docs/PRD.md`). When the passages do not hold the answer, it says so |
+| 9. Check the quotes | code | every quoted passage is looked up word for word in its document |
+
+Nothing judges who may see a document: everyone sees every document (`docs/PRD.md`).
+
+The answer is short first: the point in a few sentences, with its sources. More detail comes when the person asks for it.
+
+A source opens the passage the sentence rests on, and from there the original file and its folder on the file server.
+
+The reader's screen shows the date up to which the archive was read.
+
+### Settings of the search
+
+Each step is cut by what is scarce in it, never by a score: a score's size differs from question to question, and no score was found that tells a question with an answer from one without (ADR-005).
+
+| Step | What is scarce | Cut by |
+|---|---|---|
+| Word list, meaning list | time, which is cheap | a number of documents |
+| What the AI reads | the AI's reading: longer is slower, and a long text gets its middle overlooked | a number of characters, filled in the fused order |
+| Sources shown | the person's attention | the sources the AI used, at most 10 |
+
+The values are chosen by a multi-objective search over the settings (list sizes, reading budget, weights) on the made question set split into a tuning half and a judging half: the settings on the best trade-off between the share of answering documents the AI picks and the time to answer are kept, the one within 30 seconds with the highest share is chosen, and every share is reported with its margin of error. The search runs again on the staff question set when the beta has built it (`docs/PLAN.md`).
+
+Words that differ but mean the same are found by the meaning list; no dictionary is kept. When the answer says the passages do not hold the answer, the reader offers to try again: one more AI call writes about 8 other words for the question, they are added to the word list at a lower weight, and steps 3 to 9 run again.
+
+A quote that is not found word for word in its document is not shown as a quote. The reader asks the AI once to correct it from the passages; if it is still not found, the quote is taken out and its sentence is marked as not checked against the source.
+
+When no document matches at all, the reader says so without calling the AI.
+
+What a person sees on the screen is specified in the screens stage.
+
+## Who calls the AI
+
+No key of an AI service is needed to start with: the answer is written by the AI program the person already has signed in on the PC.
+
+There are two ways to ask, over the same search:
+
+| Way | Who is in charge | What is promised |
+|---|---|---|
+| In the reader's window: the main way | code runs the fixed steps of "Answering a question"; the AI program is called only to write the answer, with the reader's own instruction | the Success items of `docs/PRD.md` are measured and kept here |
+| From the AI program (Claude, Codex) | the AI calls the reader's search, document and quote-check operations as tools, as often as it chooses | nothing is promised: it is for looking into something over several searches, or for going on to other work with the answer |
+
+The reader opens itself to the AI program as the office rule says (code-manager skill, `references/ai-access.md`): one API that its own window also uses, an MCP server that wraps it, and a skill. It has no command for a terminal: people ask in the window and the AI program uses the MCP tools, so nobody needs one.
+
+Not specified yet: whether the AI program can be called without the person's own settings and skills (if it cannot, that call uses a key of the office).
+
+## API and MCP tools
+
+Each program serves its API and its MCP server on `127.0.0.1` only, checks the `Origin` header, and has no sign-in (ADR-006). The MCP tools are one per API operation, named as the office rule says. Every tool of the reader only reads.
+
+| Program | Port | MCP server |
+|---|---|---|
+| Reader | 47190 | `knowthings` |
+| Keeper's program | 47191 | `knowthings-admin` |
+
+Reader:
+
+| Tool | Does |
+|---|---|
+| `search_documents` | runs steps 1 to 7 for a question and returns the ranked documents with their passages, project and date |
+| `get_document` | a document's facts and text, or a range of it by byte offset |
+| `list_projects` | projects whose names or aliases match a text, with their basic facts |
+| `get_project` | a project's facts, aliases, and counts of files by state |
+| `get_file` | whether a file of the archive was read, and why not if it was not |
+| `check_quote` | whether a text occurs word for word in a document, and where |
+| `list_questions` | entries of the office's question log, by date, person or rating |
+
+Asking for an answer and rating it are done in the window only: an AI program that asks through the tools writes its own answer.
+
+Keeper's program:
+
+| Tool | Does |
+|---|---|
+| `get_archive` | the state of the archive per project: files, read, not read and why, the date of the last update |
+| `update_database` | starts an update; `dry_run` returns what would be added, changed and removed |
+| `list_bad_answers` | answers rated bad that the keeper has not resolved |
+| `update_bad_answer` | records the document that answers a question, or that the archive has no answer |
+
+A skill for each program tells the AI program when to use which tool; the reader's skill also tells it to cite every sentence and to check quotes with `check_quote`.
+
+## Conversations
+
+- A person can go on asking after an answer. The earlier questions and answers of the conversation are taken into account, and every follow-up question is searched again.
+- Every question and its answer are kept in one record for the whole office: everyone can read what was asked, by whom and when, and the answer given. It is a log on the file server: entries are only added, never changed.
+- Every answer can be rated good or bad, once, by the person who asked. Nothing else is asked of them.
+- The keeper's program lists the answers rated bad. For each, the keeper either picks the document that answers it, from candidates an AI program finds with the reader's search, or marks it as having no answer in the archive. The keeper's choice is added to the log as a new entry.
+
+The log is a folder on the file server with one file per PC per day, so that no two PCs write the same file. It is kept as long as the archive is. A follow-up question carries the last three questions and answers of its conversation.
