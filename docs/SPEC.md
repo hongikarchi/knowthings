@@ -8,7 +8,7 @@ Two programs (ADR-002), both for Windows only. Which part of the code goes into 
 
 | Part | Runs | Does |
 |---|---|---|
-| Builder | on the keeper's PC, with a screen of its own | shows what the archive holds: per project, how many files, how many were read, why the others were not, and the date of the last update. On the keeper's action it reads the new, changed, moved and removed files of the archive and the office's shared budget and schedule spreadsheet, takes their text (scans by character recognition, drawings by their titles, title blocks and notes), and writes the database to the office's file server |
+| Builder | on the keeper's PC, with a screen of its own | shows what the archive holds: per project, how many files, how many were read, why the others were not, and the date of the last update. On the keeper's action it reads the new, changed, moved and removed files of the archive and the office's shared budget and schedule spreadsheet, takes their text (scans by character recognition, drawings by their titles, title blocks and notes, mail files with their attachments; macOS resource-fork files are skipped; ADR-009), and writes the database to the office's file server |
 | Reader | installed on each office PC | takes the database from the file server, finds documents and answers questions. It never writes to the archive or to the database |
 
 ## The database
