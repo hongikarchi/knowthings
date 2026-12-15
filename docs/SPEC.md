@@ -4,7 +4,7 @@ How the project behaves. A behaviour change is written here before the code that
 
 ## Parts
 
-Two programs (ADR-002), both for Windows only.
+Two programs (ADR-002), both for Windows only. Which part of the code goes into which program, and in which language, is ADR-006.
 
 | Part | Runs | Does |
 |---|---|---|
