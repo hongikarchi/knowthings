@@ -10,3 +10,4 @@ data/
 # Rust build output
 core/target/
 core/target-gpu/
+core/target-alt/

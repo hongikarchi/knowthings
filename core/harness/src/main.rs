@@ -80,7 +80,10 @@ fn open_reader(db: &str, build: &str) -> Result<search::reader::Reader> {
         &b.join("kiwi"),
         &b.join("model").join("bge-m3-int8.onnx"),
         &b.join("model").join("tokenizer.json"),
-        search::settings::Settings::default(),
+        match std::env::var("KNOWTHINGS_SETTINGS") {
+            Ok(p) => serde_json::from_str(&std::fs::read_to_string(p)?)?,
+            Err(_) => search::settings::Settings::default(),
+        },
     )
 }
 
@@ -103,6 +106,10 @@ fn judge_cmd(a: &[String]) -> Result<()> {
 fn ask(a: &[String]) -> Result<()> {
     let mut reader = open_reader(&a[0], &a[1])?;
     let r = reader.search(&a[3], 2026)?;
+    if a[2] == "none" {
+        println!("{}", serde_json::to_string_pretty(&serde_json::json!({"timings": r.timings, "chars": r.chars, "picked": r.picked.len()}))?);
+        return Ok(());
+    }
     let asker = judge::asker(&a[2], &std::env::temp_dir().join("knowthings-ask"));
     let o = asker.answer(&reader, &a[3], &r, reader.settings.answer_timeout_seconds)?;
     println!("{}", serde_json::to_string_pretty(&serde_json::json!({"timings": r.timings, "chars": r.chars, "documents": r.ranked.len(), "picked": r.picked.len(), "outcome": o}))?);

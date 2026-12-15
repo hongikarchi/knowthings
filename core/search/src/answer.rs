@@ -360,7 +360,30 @@ pub fn check_quote(text: &str, quote: &str) -> Option<QuoteState> {
 pub fn parse_json<T: for<'de> Deserialize<'de>>(reply: &str) -> Result<T> {
     let a = reply.find('{').ok_or_else(|| anyhow!("no JSON object"))?;
     let b = reply.rfind('}').ok_or_else(|| anyhow!("no JSON object"))?;
-    Ok(serde_json::from_str(&reply[a..=b])?)
+    let s = &reply[a..=b];
+    serde_json::from_str(s).or_else(|_| serde_json::from_str(&escape_controls(s))).map_err(Into::into)
+}
+
+/// Escapes raw control characters inside JSON strings (a line break written as is).
+fn escape_controls(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let (mut in_str, mut esc) = (false, false);
+    for c in s.chars() {
+        if in_str && !esc && c.is_control() {
+            out.push_str(&format!("\\u{:04x}", c as u32));
+            continue;
+        }
+        if in_str && !esc && c == '\\' {
+            esc = true;
+        } else {
+            if c == '"' && !esc {
+                in_str = !in_str;
+            }
+            esc = false;
+        }
+        out.push(c);
+    }
+    out
 }
 
 #[cfg(test)]
@@ -373,6 +396,12 @@ mod tests {
         assert_eq!(check_quote(t, "설계 변경을  승인함."), Some(QuoteState::Exact));
         assert_eq!(check_quote(t, "회의 결과 설계 변경을 승인함."), Some(QuoteState::SpacingOnly));
         assert_eq!(check_quote(t, "설계 변경 승인"), None);
+    }
+
+    #[test]
+    fn json_with_a_raw_line_break_in_a_string() {
+        let a: AiAnswer = parse_json("{\"found\": true, \"answer\": \"첫 줄\n둘째 줄\", \"sources\": []}").unwrap();
+        assert_eq!(a.answer, "첫 줄\n둘째 줄");
     }
 
     #[test]

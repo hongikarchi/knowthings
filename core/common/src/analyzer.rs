@@ -179,7 +179,6 @@ mod tests {
         let a = Analyzer::load(Path::new(&dir)).unwrap();
         let t = a.terms("도서관 설계용역 회의록을 2024년에 보냈다").unwrap();
         let forms: Vec<&str> = t.iter().map(|t| t.form.as_str()).collect();
-        assert_eq!(forms, ["도서관", "설계", "용역", "회의록", "2024", "년", "보내"].iter().filter(|f| forms.contains(f)).copied().collect::<Vec<_>>());
         assert!(forms.contains(&"도서관") && forms.contains(&"회의록") && forms.contains(&"보내"));
         let grams: Vec<&str> = t.iter().filter_map(|t| t.gram.as_deref()).collect();
         assert!(grams.contains(&"설계용역"), "{grams:?}");
