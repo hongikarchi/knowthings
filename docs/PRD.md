@@ -6,7 +6,7 @@ A line that names a technology, a screen, a connection method, or how a feature 
 
 ## Why
 
-- Lifethings keeps the records of its projects in a shared archive: about 130,000 files in about 500 projects (minutes, contracts, proposals, reports, correspondence). What the office decided, charged, proposed or learned on a past project is in there, but it can only be reached by browsing folders or by asking a person who remembers.
+- Lifethings keeps the records of its projects in a shared archive: about 130,000 files in about 500 projects (minutes, contracts, proposals, reports, correspondence). What the office decided, charged, proposed or learned on a past project is in there, and the budgets and schedules of projects are in a spreadsheet the office shares; but they can only be reached by browsing folders and sheets or by asking a person who remembers.
 - The first 알것 showed that staff want to ask the archive a question and get an answer that points to its source. It is replaced, not repaired, for three reasons:
   - one question is slow and can cost up to about 1.8 US dollars;
   - it is hard for anyone but its builder to install, repair or change;
@@ -34,20 +34,20 @@ The numbers below are measured on a fixed question set agreed with the office: a
 | Finding a project | a person reaches a project by any name the office uses for it, and gets its basic facts (period, use, size, kind of client), for at least 95% of the names in a test list of project names |
 | Answers with sources | every question is answered in sentences within 30 seconds, every sentence names the document it rests on, and every quoted passage is found word for word in that document: 100% of quotes |
 | Saying it does not know | for the questions the archive cannot answer, the product says so and offers no made-up answer: 0 made-up answers |
-| Knowing what was not read | for any file in the archive, a person can tell whether the product has read it, and why not if it has not (a drawing, a scan without text, a duplicate): yes or no |
+| Knowing what was not read | for any file in the archive, a person can tell whether the product has read it, and why not if it has not (a model, a photograph, a duplicate): yes or no |
 | Cheap to ask | a question costs under 100 won on average and never more than 300 won |
-| Ordinary equipment | all of the above holds on an ordinary office PC with no special hardware: yes or no |
-| Up to date | the keeper brings in every document added to, changed in, moved in or removed from the archive with one action that needs nobody attending while it runs, and every answer shows the date up to which the archive was read: yes or no |
+| Ordinary equipment | all of the above holds on an ordinary staff PC with no special hardware; a graphics card, where a PC has one, may only make it better. The keeper's PC may need one to build the first time: yes or no |
+| Up to date | the keeper brings in every document added to, changed in, moved in or removed from the archive with one action that needs nobody attending while it runs, and the product shows the date up to which the archive was read: yes or no |
 | Seeing the archive | the keeper sees how many files each project holds, how many of them were read, and why the others were not: yes or no |
 | Kept by the office | a person who did not build it installs it on another office PC by following the README in under 30 minutes: yes or no |
 
 ## Not in scope
 
 - A link to the office's ERP, and handing data to another party's system.
-- Estimating or predicting budgets and schedules. The product reports what documents say; it does not calculate what they do not say.
-- Writing new documents (proposals, reports, minutes) from the archive.
-- Reading the content of drawings, models, images and scans without text. They are listed as not read, not searched.
+- Estimating or predicting budgets and schedules. The product reports what documents and the office's shared spreadsheet say; it does not calculate what they do not say.
+- Writing new documents (proposals, reports, minutes) inside the product. An AI program that uses the product's search may write them; that is the AI program's work.
+- Reading the pictures of drawings, models, renders and photographs. The text of drawings (titles, title blocks, notes) and the text of scanned documents is read; the rest is listed as not read.
 - Changing, moving, renaming or deleting anything in the archive.
 - Limiting who may see which document: there are no accounts or roles inside the office.
 - Use outside the office: no access from the internet, no accounts for clients or partners.
-- Documents that are not in the archive (mail, messengers, personal folders).
+- Documents that are neither in the archive nor in that shared spreadsheet (mail, messengers, personal folders).
