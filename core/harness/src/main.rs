@@ -1,0 +1,137 @@
+//! Command-line harness that drives the core without a screen (issue #39): builds the database,
+//! runs the search and the answer call, and measures them on the made question set.
+
+mod judge;
+mod report;
+
+use std::path::PathBuf;
+use std::time::Instant;
+
+use anyhow::{Result, bail};
+use common::model::{Device, Model};
+
+fn main() -> Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let Some(cmd) = args.first() else { bail!("usage: harness <embed-speed|...> ...") };
+    match cmd.as_str() {
+        "embed-speed" => embed_speed(&args[1..]),
+        "build" => build(&args[1..]),
+        "judge" => judge_cmd(&args[1..]),
+        "ask" => ask(&args[1..]),
+        "report" => report::print(&args[1..]),
+        "vector-check" => vector_check(&args[1..]),
+        _ => bail!("unknown command {cmd}"),
+    }
+}
+
+/// embed-speed <model.onnx> <tokenizer.json> <text file> <cpu|gpu> <batch> <count>
+fn embed_speed(a: &[String]) -> Result<()> {
+    let text = std::fs::read_to_string(&a[2])?;
+    let device = if a[3] == "gpu" { Device::Gpu } else { Device::Cpu };
+    let batch: usize = a[4].parse()?;
+    let count: usize = a[5].parse()?;
+    let chars: Vec<char> = text.chars().collect();
+    let pieces: Vec<String> = (0..count).map(|i| chars.iter().cycle().skip(i * 97).take(420).collect()).collect();
+    let t = Instant::now();
+    let mut m = Model::load(&PathBuf::from(&a[0]), &PathBuf::from(&a[1]), 8, device)?;
+    eprintln!("load {:.1} s", t.elapsed().as_secs_f64());
+    let t = Instant::now();
+    for c in pieces.chunks(batch) {
+        let refs: Vec<&str> = c.iter().map(String::as_str).collect();
+        m.embed(&refs)?;
+    }
+    let s = t.elapsed().as_secs_f64();
+    eprintln!("{count} passages in {s:.1} s = {:.0} per second", count as f64 / s);
+    Ok(())
+}
+
+/// build <corpus dir> <kiwi dir> <out.sqlite> <import:NPY:ORDER | model:ONNX:TOKENIZER:cpu|gpu:BATCH | none> [projects]
+fn build(a: &[String]) -> Result<()> {
+    let v: Vec<&str> = a[3].splitn(5, '|').collect();
+    let vectors = match v[0] {
+        "import" => ingest::Vectors::Import { npy: v[1].into(), order: v[2].into() },
+        "model" => ingest::Vectors::Model {
+            model_file: v[1].into(),
+            tokenizer_file: v[2].into(),
+            device: if v[3] == "gpu" { Device::Gpu } else { Device::Cpu },
+            batch: v[4].parse()?,
+        },
+        _ => ingest::Vectors::None,
+    };
+    let opt = ingest::Options {
+        corpus_dir: a[0].clone().into(),
+        kiwi_dir: a[1].clone().into(),
+        out: a[2].clone().into(),
+        vectors,
+        model_name: "bge-m3".into(),
+        model_version: "BAAI/bge-m3, passages embedded at full precision on a GPU".into(),
+        limit_projects: a.get(4).map(|s| s.parse()).transpose()?,
+    };
+    let rep = ingest::build(&opt)?;
+    println!("{}", serde_json::to_string_pretty(&rep)?);
+    Ok(())
+}
+
+/// Opens the reader on the database with the files under `data\build`.
+fn open_reader(db: &str, build: &str) -> Result<search::reader::Reader> {
+    let b = PathBuf::from(build);
+    search::reader::Reader::open(
+        &PathBuf::from(db),
+        &b.join("kiwi"),
+        &b.join("model").join("bge-m3-int8.onnx"),
+        &b.join("model").join("tokenizer.json"),
+        search::settings::Settings::default(),
+    )
+}
+
+/// judge <db> <build dir> <questions dir> <budget> <none|codex|claude|both> <out.jsonl> [half] [first n]
+fn judge_cmd(a: &[String]) -> Result<()> {
+    let mut reader = open_reader(&a[0], &a[1])?;
+    let gold = judge::Gold::load(&PathBuf::from(&a[0]))?;
+    let half = a.get(6).map(String::as_str).unwrap_or("judging");
+    let mut qs = judge::judging_questions(&PathBuf::from(&a[2]), half)?;
+    if let Some(n) = a.get(7) {
+        qs.truncate(n.parse()?);
+    }
+    let workdir = PathBuf::from(&a[5]).with_extension("work");
+    let asker = (a[4] != "none").then(|| judge::asker(&a[4], &workdir));
+    let limit = reader.settings.answer_timeout_seconds;
+    judge::run(&mut reader, &gold, &qs, a[3].parse()?, asker.as_ref(), &PathBuf::from(&a[5]), limit)
+}
+
+/// ask <db> <build dir> <program> <question>: one question end to end, printed as JSON
+fn ask(a: &[String]) -> Result<()> {
+    let mut reader = open_reader(&a[0], &a[1])?;
+    let r = reader.search(&a[3], 2026)?;
+    let asker = judge::asker(&a[2], &std::env::temp_dir().join("knowthings-ask"));
+    let o = asker.answer(&reader, &a[3], &r, reader.settings.answer_timeout_seconds)?;
+    println!("{}", serde_json::to_string_pretty(&serde_json::json!({"timings": r.timings, "chars": r.chars, "documents": r.ranked.len(), "picked": r.picked.len(), "outcome": o}))?);
+    Ok(())
+}
+
+/// vector-check <db> <build dir> <count> <cpu|gpu>: embeds the first passages again with the
+/// full-precision model and compares them with the stored vectors (cosine against the bytes).
+fn vector_check(a: &[String]) -> Result<()> {
+    let b = PathBuf::from(&a[1]);
+    let device = if a[3] == "gpu" { Device::Gpu } else { Device::Cpu };
+    let mut m = Model::load(&b.join("model").join("fp32").join("model.onnx"), &b.join("model").join("tokenizer.json"), 8, device)?;
+    let c = rusqlite::Connection::open(&a[0])?;
+    let n: i64 = a[2].parse()?;
+    let rows: Vec<(String, Vec<u8>)> = c
+        .prepare("SELECT t.text, v.vector FROM passage_text t JOIN passage_vector v ON v.passage_id = t.passage_id WHERE t.passage_id <= ?1 ORDER BY t.passage_id")?
+        .query_map([n], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let t = Instant::now();
+    let mut cos = Vec::new();
+    for chunk in rows.chunks(32) {
+        let texts: Vec<&str> = chunk.iter().map(|r| r.0.trim()).collect();
+        for (v, r) in m.embed(&texts)?.iter().zip(chunk) {
+            cos.push(common::vectors::cosine_bytes(v, &r.1));
+        }
+    }
+    let s = t.elapsed().as_secs_f64();
+    cos.sort_by(f32::total_cmp);
+    let mean = cos.iter().sum::<f32>() / cos.len() as f32;
+    println!("{} passages, {:.0} per second; cosine with stored vectors: mean {mean:.4}, lowest {:.4}, 1st percentile {:.4}", cos.len(), cos.len() as f64 / s, cos[0], cos[cos.len() / 100]);
+    Ok(())
+}
