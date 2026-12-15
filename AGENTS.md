@@ -43,4 +43,4 @@ Work is tracked in GitHub issues (`hongikarchi/knowthings`), written in easy Kor
 
 ## Environment
 
-Not described yet. Say what must be installed and how the project is run.
+The core (`core/`): what it needs and how to run it alone is in `core/README.md`. The rest is not described yet.
