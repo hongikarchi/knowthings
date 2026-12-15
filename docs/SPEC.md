@@ -93,7 +93,7 @@ There are two ways to ask, over the same search:
 
 The reader opens itself to the AI program as the office rule says (code-manager skill, `references/ai-access.md`): one API that its own window also uses, an MCP server that wraps it, and a skill. It has no command for a terminal: people ask in the window and the AI program uses the MCP tools, so nobody needs one.
 
-Not specified yet: whether the AI program can be called without the person's own settings and skills (if it cannot, that call uses a key of the office).
+The answer call uses Claude Code with none of the person's settings, memory, skills, hooks or MCP servers and no tools; when Claude Code is missing or fails, Codex, which also reads the office's shared global instructions (ADR-010). The instruction asks for quotes exact to spacing and punctuation and never shortened. When no answer has come after 30 seconds, the reader shows the sources it found and says that the AI did not answer in time.
 
 ## API and MCP tools
 
