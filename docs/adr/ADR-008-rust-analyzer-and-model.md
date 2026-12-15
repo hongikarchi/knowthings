@@ -1,6 +1,6 @@
 # ADR-008 Kiwi and the 8-bit bge-m3 inside Rust give the study's results
 
-Status: proposed, 2026-12-16.
+Status: accepted, 2026-12-16 (the user, issue #16): Kiwi through a small binding of our own, not the kiwi-rs crate.
 
 ## Context
 
