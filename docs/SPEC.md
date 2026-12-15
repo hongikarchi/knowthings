@@ -4,7 +4,7 @@ How the project behaves. A behaviour change is written here before the code that
 
 ## Parts
 
-Two programs (ADR-002).
+Two programs (ADR-002), both for Windows only.
 
 | Part | Runs | Does |
 |---|---|---|
@@ -47,7 +47,7 @@ There are two ways to ask, over the same search:
 | In the reader's window: the main way | code runs the fixed steps of "Answering a question"; the AI program is called only to write the answer, with the reader's own instruction | the Success items of `docs/PRD.md` are measured and kept here |
 | From the AI program (Claude, Codex) | the AI calls the reader's search, document and quote-check operations as tools, as often as it chooses | nothing is promised: it is for looking into something over several searches, or for going on to other work with the answer |
 
-The reader opens itself to the AI program as the office rule says (code-manager skill, `references/ai-access.md`): one API that its own window also uses, an MCP server that wraps it, a skill, and a command for a terminal.
+The reader opens itself to the AI program as the office rule says (code-manager skill, `references/ai-access.md`): one API that its own window also uses, an MCP server that wraps it, and a skill. It has no command for a terminal: people ask in the window and the AI program uses the MCP tools, so nobody needs one.
 
 Not specified yet: the API's operations; whether the AI program can be called without the person's own settings and skills (if it cannot, that call uses a key of the office).
 
