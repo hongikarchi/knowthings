@@ -153,9 +153,68 @@ The proposed steps without the AI call take about 0.4 s at the median and under 
 | bge-m3 vectors for 1.59 million passages | 65 minutes on this GPU (406 passages a second). On CPU 2.4 passages a second: 38 minutes for a day's change of 5,400 passages, about 8 days for everything |
 | e5-small vectors for 1.59 million passages | 10 minutes on this GPU |
 | Added to the database | vectors as bytes 1.63 GB, as bits 0.20 GB; bigrams 0.13 GB |
-| Added to the reader's install | bge-m3 weights 2.27 GB as they are (half that at half precision; smaller forms not measured), its tokenizer 22 MB, a runtime for the model (54 MB for ONNX Runtime in the study's Python), the analyzer's model 121 MB |
-| Added to the reader's memory | about 2.3 GB for the model and 0.2 GB for the bits |
+| Added to the reader's install | bge-m3 weights 2.27 GB as they are; 0.57 GB as the 8-bit ONNX file proposed in section 7, its tokenizer 22 MB, a runtime for the model (54 MB for ONNX Runtime in the study's Python), the analyzer's model 121 MB |
+| Added to the reader's memory | about 2.3 GB for the full model in PyTorch (1.5 GB in ONNX, 0.86 GB for the 8-bit file) and 0.2 GB for the bits |
 | For comparison, e5-small | weights 0.47 GB, vectors 0.61 GB as bytes |
+
+### 7. How the meaning vectors are made: from no model to bge-m3 (added 2026-12-15)
+
+The user asked whether turning text into numbers needs a learned model at all, and questioned a 2.3 GB model on every office PC. Every way below was run through the same pipeline as the proposal: the structured word list fused with one meaning list (constant 10), the project lift on the meaning list, the first 10 and the first 30 documents. The project lift was tried at 0, at the proposal's 0.1 and at 0.1 scaled to each level's own spread of cosines; the best is shown. Levels 1 to 3 were also fused at a quarter and a half of the meaning list's weight, since a weak list can still help if it counts less.
+
+Versions, checked on 2026-12-15: scikit-learn 1.10.0, gensim 4.4.0, model2vec 0.13.0, sentence-transformers 6.3.0, transformers 5.27.1, onnxruntime 1.32.0, onnx 1.23.2. Model revisions: `minishlab/blink-multilingual-64M` 6107aafa (MIT, 2026-11-17), `hotchpotch/bekko-static-embedding-v1` c18167b8 (MIT, 2026-09-14), `intfloat/multilingual-e5-base` (MIT), `ibm-granite/granite-embedding-311m-multilingual-r2` 44399559 (Apache-2.0, 2026-04), `BAAI/bge-m3` (MIT) and its own ONNX export.
+
+Percent of the 366 answerable made questions with the answering document in the first 10 / first 30; own-words questions (A-own, 204); the 36 human questions of the old system:
+
+| Level | Way | Alone, made | Fused, made | Fused, own words | Fused, old 36 |
+|---|---|---|---|---|---|
+| – | Word list with structure, no meaning list | – | 69 / 79 | 59 / 71 | 33 / 53 |
+| 1 | No model: latent semantic analysis (word counts of our corpus, IDF, reduced to 300 numbers by SVD) | 22 / 30 | 61 / 74 at full weight, 69 / 79 at a quarter | 58 / 71 | 33 / 50 |
+| 1 | the same with 1,000 numbers | 26 / 39 | 62 / 76 | 51 / 68 | 28 / 44 |
+| 2 | Word table learned from our corpus (word2vec, 300 numbers per word), averaged | 35 / 46 | 63 / 76 at full weight, 70 / 78 at half | 60 / 71 | 31 / 47 |
+| 2 | the same table used only to widen the question's words (nearest terms, weight 0.3) | – | 66 in the first 10 (word list alone 69) | 56 | 39 |
+| 3 | Pretrained static table, blink-multilingual-64M (256 numbers) | 39 / 50 | 66 / 76; 69 / 79 at a quarter | 60 / 72 | 33 / 53 |
+| 3 | Pretrained static table, bekko-static-embedding-v1 (1,024 numbers) | 44 / 56 | 67 / 79; 69 / 80 at a quarter | 60 / 73 | 33 / 56 |
+| 3 | bge-m3 distilled into a static table (512 numbers), with and without our corpus's words | 24 / 31 | 61 / 74 | 52 / 64 | 31 / 47 |
+| 4 | e5-small (118M parameters, measured before) | – | 67 / 80 | 60 / 73 | 44 / 56 |
+| 4 | e5-base (278M) | 61 / 73 | 72 / 84 | 66 / 79 | 44 / 53 |
+| 4 | granite-embedding-311m-multilingual-r2 (311M) | 64 / 73 | 75 / 86 | 69 / 82 | 47 / 61 |
+| 5 | bge-m3 (568M), full precision | about 71 / – | 76 / 87 | 72 / 83 | 50 / 61 |
+| 5 | bge-m3, half precision (fp16) ONNX | – | 76 / 87 | 72 / 83 | 50 / 61 |
+| 5 | bge-m3, weights 8-bit in blocks (MatMulNBits) | – | 76 / 87 | 72 / 83 | 50 / 64 |
+| 5 | **bge-m3, weights and arithmetic 8-bit (ONNX dynamic quantization, per channel)** | – | **77 / 87** | **74 / 83** | **47 / 58** |
+| 5 | bge-m3, weights 4-bit in blocks | – | 74 / 86 | 70 / 82 | 50 / 58 |
+| – | Word list with AI widening, no meaning list (measured before) | – | 75 / 85 | 72 / 82 | 42 / 56 |
+
+In the smaller bge-m3 forms only the question is embedded by the smaller form; the passages keep the vectors the keeper built at full precision. The question vectors' cosine to full precision: fp16 1.0000, 8-bit blocks 0.9993, 8-bit dynamic 0.988 (lowest 0.977), 4-bit 0.961 (lowest 0.904). One question of the 36 is 2.8 points, so the 47 against 50 on the old 36 is one question. Static (calibrated) quantization failed to save the model (a serialization error of the 2.3 GB graph); ONNX Runtime's documentation recommends dynamic quantization for transformer models anyway.
+
+What the reader PC carries, and what the keeper needs (CPU times on 4 threads; question time on the made questions, median):
+
+| Way | File on the reader | Memory | One question | Vector per passage | Build of all passages | Inside a Rust program |
+|---|---|---|---|---|---|---|
+| Latent semantic analysis, 300 | table 0.22 GB | 0.27 GB | 0.7 ms | 300 numbers | 95 s on CPU, no GPU | yes: a table and our own analyzer |
+| Word table from our corpus | table 0.22 GB | about 0.3 GB | about 1 ms | 300 numbers | 16 min training + 5 min on CPU (12 threads) | yes, same |
+| blink-multilingual-64M | 0.26 GB (an 8-bit form 64 MB) | 0.41 GB | under 0.1 ms | 256 numbers | 19 s on CPU | yes, model2vec-rs 0.6.1 |
+| bekko-static-embedding-v1 | 0.41 GB | under 0.4 GB | 1.9 ms | 1,024 numbers | 7 min on CPU | yes: a table and its tokenizer through the `tokenizers` crate |
+| e5-base | 1.1 GB (8-bit form not measured) | 1.5 GB | 40 ms | 768 numbers | 31 min on this GPU | yes, ONNX through `ort`; fastembed-rs ships it |
+| granite-embedding-311m-multilingual-r2 | 1.25 GB; its own 8-bit ONNX 0.31 GB | – | 40 ms; 8-bit ONNX 18 ms | 768 numbers | 68 min on this GPU | yes, ONNX through `ort` (an 8-bit ONNX ships with it) |
+| bge-m3 full precision, ONNX | 2.27 GB | 1.50 GB | 78 ms | 1,024 numbers | 65 min on this GPU | yes, ONNX through `ort` |
+| bge-m3 8-bit blocks | 0.61 GB | 0.97 GB | 110 ms | same | same | yes |
+| **bge-m3 8-bit dynamic** | **0.57 GB** | **0.86 GB** | **32 ms** | **same** | **same** | **yes** |
+| bge-m3 4-bit blocks | 0.46 GB | 0.82 GB | 81 ms | same | same | yes |
+
+The tokenizer of bge-m3 adds 17 MB. `ort` is at 2.0.0-rc.15 (no stable 2.0 yet), bundling ONNX Runtime 1.31; `tokenizers` 0.23.2. A day's change (about 5,400 passages) costs seconds for levels 1 to 3; the tables of levels 1 and 2 are learned from the corpus and would be relearned now and then, not daily. For bge-m3 a day's change on CPU stays as measured before (about 40 minutes at full precision; the 8-bit form's passage speed was not measured, and passages are kept at full precision on purpose).
+
+Why each level does or does not work, in one sentence:
+
+- No model (latent semantic analysis): it only knows which words appear together in our documents, so it finds what the word list already finds, only more blurred.
+- A word table learned from our documents: it learns which words are used alike, but a question becomes the average of its words, and the average washes out what is actually asked; used to widen the question it brings in neighbours that drift off topic.
+- Pretrained static tables: they carry a large model's knowledge of single words, but every word has one fixed meaning whatever the sentence, so a question is still a bag of words.
+- Mid-size neural models: they read the whole sentence; e5-base recovers about half of what bge-m3 adds and granite nearly all of it.
+- bge-m3 in a smaller form: the same model with its numbers rounded to fewer digits; the result does not change.
+
+What this changes in the proposal: an AI model that reads the whole sentence is needed for the meaning list to add anything (levels 1 to 3 add nothing over the word list with structure, and at full weight they lower it). It does not need to be 2.3 GB: the reader carries bge-m3 as an 8-bit ONNX file of 0.57 GB that answers in 32 ms and needs 0.86 GB of memory, with the same result. The keeper keeps building the passage vectors with full-precision bge-m3 on a GPU.
+
+granite-embedding-311m-multilingual-r2 comes within one point (75 / 86 against 76 / 87) with 768 numbers per passage, which would make the passage vectors a quarter smaller in the database; its 8-bit file was timed but not scored, and switching models means re-embedding all passages (68 minutes on this GPU). bge-m3 stays proposed because its vectors already exist and its 8-bit form was scored end to end. A Korean-tuned e5-small (`dragonkue/multilingual-e5-small-ko-v2`) was started and stopped at the time box: not measured.
 
 ## Decision
 
@@ -172,7 +231,7 @@ Why: words with structure find 69% of the made questions in the first 10 and 79%
 | 1. Read the question | Content word parts and surface bigrams, the same analyzer and version as the build. Years: four digits, two digits before 년, and 올해, 작년, 재작년 counted from today | 0.7 ms |
 | 2. Project step | For each of the projects, a name score P (formula below) from the names and aliases the office uses. No AI | right project first: 56% to 74% (A-own), 50% to 88% (C) |
 | 3. Word list | The 200 best documents by W (below), exact copies folded into one | 69% in the first 10 |
-| 4. Meaning list | The question is embedded with bge-m3; all passage vectors are scanned as bits, the best 5,000 re-scored as bytes, the best 1,000 kept and scored by V (below); a document takes its best passage; 200 documents | 29 ms; alone 71% in the first 10 with the project step |
+| 4. Meaning list | The question is embedded with bge-m3 as an 8-bit ONNX file (section 7); all passage vectors are scanned as bits, the best 5,000 re-scored as bytes, the best 1,000 kept and scored by V (below); a document takes its best passage; 200 documents | 32 ms to embed, 29 ms to scan; alone 71% in the first 10 with the project step |
 | 5. Fuse | F(d) = 1/(10 + rank in the word list) + 1/(10 + rank in the meaning list); a document missing from a list gets nothing from it. Keep 30 | constant 10 against 60: 76 against 71 in the first 10 |
 | 6. Pick passages | In each kept document, passages are ordered by 1/(10 + rank by word score), only if a word matched, + 1/(10 + rank by cosine). Two passages per document, with project, file name and date in front; about 24,000 characters in all | gold passage handed over for 68% of A-own |
 | 7. Project facts | When step 2 finds a project (P at least 8), its basic facts are added to what the answer call reads | C questions are about the project, not a document |
@@ -227,7 +286,7 @@ What changes in ADR-004:
 
 ## Consequences
 
-- The reader carries a 2.3 GB model and needs about 2.5 GB of memory for it and the bits. An office PC with 8 GB of memory may be short.
+- The reader carries a 0.57 GB model (bge-m3 as 8-bit ONNX, section 7) and needs about 1.1 GB of memory for it and the bits.
 - The first build of the vectors needs a GPU on the keeper's PC (65 minutes against 8 days). A day's change can run on CPU in about 40 minutes.
 - The builder and the reader must use the same analyzer, the same embedding model and the same way of cutting vectors to bytes and bits; the database records all three.
 - The answer call reads about 24,000 characters per question instead of the passages of 10 documents. Its cost and its time in the signed-in AI program are not measured.
@@ -254,7 +313,7 @@ What changes in ADR-004:
 - The real questions. The made questions are long, specific and written by a model that saw the passage; the human questions of the old system are a third as long, and every method is 20 to 35 points lower on them, though their gold is of another kind. All weights here are tuned to the made set.
 - The answer call as chooser: one sample of 48 questions with one model. Whether Claude and Codex, signed in on a PC, choose as well among 30 documents, how long they take and what it costs.
 - Time on a real office PC, and whether its memory holds the model.
-- The embedding model in a smaller form (half precision, bytes): size falls to a half or a quarter, quality not measured. Whether the reader's language can run it and the analyzer.
+- The 8-bit model was measured in Python's ONNX Runtime; in a Rust program through `ort` it should give the same vectors, not checked. Whether the analyzer runs in the reader's language.
 - Passages cut on line ends instead of fixed windows, and vectors made for them.
 - A wider or smarter passage pick, since the passage is found less often than the document.
 - Mail and other kinds the old system left out of its vectors behave as measured here only as far as they are in v0.7b.
