@@ -34,13 +34,22 @@ A source opens the passage the sentence rests on, and from there the original fi
 
 Every answer shows the date up to which the archive was read.
 
-Not specified yet: who calls the AI (below), how words that differ but mean the same are matched, what happens to a quote that is not found, what a person sees.
+Not specified yet: how words that differ but mean the same are matched, what happens to a quote that is not found, what a person sees.
 
 ## Who calls the AI
 
 No key of an AI service is needed to start with: the answer is written by the AI program the person already has signed in on the PC.
 
-Not specified yet: whether the person asks in that AI program, which then calls the reader for the documents, or asks in the reader, which then calls the AI program, or both.
+There are two ways to ask, over the same search:
+
+| Way | Who is in charge | What is promised |
+|---|---|---|
+| In the reader's window: the main way | code runs the fixed steps of "Answering a question"; the AI program is called only to write the answer, with the reader's own instruction | the Success items of `docs/PRD.md` are measured and kept here |
+| From the AI program (Claude, Codex) | the AI calls the reader's search, document and quote-check operations as tools, as often as it chooses | nothing is promised: it is for looking into something over several searches, or for going on to other work with the answer |
+
+The reader opens itself to the AI program as the office rule says (code-manager skill, `references/ai-access.md`): one API that its own window also uses, an MCP server that wraps it, a skill, and a command for a terminal.
+
+Not specified yet: the API's operations; whether the AI program can be called without the person's own settings and skills (if it cannot, that call uses a key of the office).
 
 ## Conversations
 

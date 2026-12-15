@@ -10,7 +10,8 @@ Status: accepted, 2026-12-15.
 ## Decision
 
 - Reading the question, finding and ranking candidates, picking passages and checking quotes are code that runs on the PC.
-- AI writes the answer, in one call per question.
+- In the reader's window, AI writes the answer, in one call per question. It is the AI program the person has signed in on the PC, so no key of an AI service is needed to start with.
+- The same search is also open to that AI program as tools. There the AI is in charge and nothing is promised: what is searched, how often, and whether quotes are checked vary with the model and the person's settings, which is why the window is the main way.
 - A model that reorders candidates is added only if a measurement on the question set shows that ranking by code falls short of the PRD's numbers. Code ranks first, and the model sees only the top candidates. Which model, and whether it runs on every question or only on unclear ones, is a later ADR.
 - No AI judges whether a document may be shown.
 
