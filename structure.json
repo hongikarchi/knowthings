@@ -2,7 +2,8 @@
   "version": 1,
   "parts": [
     {
-      "root": "."
+      "root": ".",
+      "check": "node --test \"tests/*.test.mjs\""
     }
   ],
   "allow": []
