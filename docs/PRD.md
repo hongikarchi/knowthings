@@ -11,7 +11,7 @@ A line that names a technology, a screen, a connection method, or how a feature 
   - one question is slow and can cost up to about 1.8 US dollars;
   - it is hard for anyone but its builder to install, repair or change;
   - its documents stopped at 2026-09-24 and cannot be brought up to date.
-- knowthings is the same promise made to last: every question answered within half a minute with sources that can be checked, cheap enough to ask freely, following the archive as it grows, and kept by the office itself.
+- knowthings is the same promise made to last: every question answered within half a minute with sources that can be checked, cheap enough to ask freely, brought up to date as the archive grows, and kept by the office itself.
 
 ## Who, with what problem
 
@@ -22,7 +22,7 @@ Everyone who works at Lifethings uses it, on the office's own PCs. Everyone sees
 | Staff on a running project | Needs how a past project handled the same thing (a fee, a contract clause, a consultant, a material, a permit step) and does not know which project or folder holds it |
 | The principal and project leads | Needs a fact from a past contract, proposal or meeting quickly, with the document to show for it, without relying on memory |
 | New staff | Does not know the past projects, or the several names the office uses for one project, so cannot even start browsing |
-| The person who keeps the program | Has to install it on a PC, keep it running and bring its documents up to date, without the original builder |
+| The person who keeps the program | Has to install it on a PC, keep it running and bring its documents up to date, without the original builder, and cannot see today what the archive holds or how much of it has been read |
 
 ## Success
 
@@ -37,7 +37,8 @@ The numbers below are measured on a fixed question set agreed with the office: a
 | Knowing what was not read | for any file in the archive, a person can tell whether the product has read it, and why not if it has not (a drawing, a scan without text, a duplicate): yes or no |
 | Cheap to ask | a question costs under 100 won on average and never more than 300 won |
 | Ordinary equipment | all of the above holds on an ordinary office PC with no special hardware: yes or no |
-| Up to date | a document added to, changed in, moved in or removed from the archive is reflected within 24 hours, with nobody doing anything |
+| Up to date | the keeper brings in every document added to, changed in, moved in or removed from the archive with one action that needs nobody attending while it runs, and every answer shows the date up to which the archive was read: yes or no |
+| Seeing the archive | the keeper sees how many files each project holds, how many of them were read, and why the others were not: yes or no |
 | Kept by the office | a person who did not build it installs it on another office PC by following the README in under 30 minutes: yes or no |
 
 ## Not in scope
