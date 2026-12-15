@@ -26,13 +26,14 @@ Everyone who works at Lifethings uses it, on the office's own PCs. Everyone sees
 
 ## Success
 
-The numbers below are measured on a fixed question set agreed with the office: at least 50 questions staff really ask, each with the documents that answer it, and at least 20 questions the archive cannot answer.
+The first release is a beta. The numbers below are measured on questions staff really asked in it, once at least 50 of them have a known answering document and at least 20 are known to have no answer in the archive. How the set is built and measured is in `docs/PLAN.md`.
 
 | Promise | Success when |
 |---|---|
 | Finding a document | a person who asks in their own words (project, subject, rough date) gets the document that holds the answer among the sources given with the answer, 10 at most, for at least 90% of the question set |
 | Finding a project | a person reaches a project by any name the office uses for it, and gets its basic facts (period, use, size, kind of client), for at least 95% of the names in a test list of project names |
 | Answers with sources | every question is answered in sentences within 30 seconds, every sentence names the document it rests on, and every quoted passage is found word for word in that document: 100% of quotes |
+| Staff find the answers useful | at least 80% of the answers that staff rate during the beta are rated good |
 | Saying it does not know | for the questions the archive cannot answer, the product says so and offers no made-up answer: 0 made-up answers |
 | Knowing what was not read | for any file in the archive, a person can tell whether the product has read it, and why not if it has not (a model, a photograph, a duplicate): yes or no |
 | Cheap to ask | asking costs nothing per question beyond the AI program the person already has: yes or no |
