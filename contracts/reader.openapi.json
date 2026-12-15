@@ -1,0 +1,547 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "knowthings reader API",
+    "version": "1",
+    "description": "The reader's API (docs/SPEC.md, \"API and MCP tools\"). Its own window and the MCP server `knowthings` both call it. Every operation is POST /api/<operationId> with a JSON body and answers JSON. An operation marked `x-mcp` is also an MCP tool of the same name, with the request body as its input schema and the 200 response as its output schema. The server binds to 127.0.0.1 only and refuses a request whose Origin header is present and is not its own; there is no sign-in. Ids of files, documents and projects are stable across database versions; byte offsets count bytes of a document's UTF-8 text in one database version (`database_version`).",
+    "x-mcp-server": "knowthings"
+  },
+  "servers": [{ "url": "http://127.0.0.1:47190" }],
+  "paths": {
+    "/api/search_documents": {
+      "post": {
+        "operationId": "search_documents",
+        "summary": "Runs steps 1 to 7 of the search for a question and returns the ranked documents with their passages, project and date.",
+        "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchDocumentsInput" } } } },
+        "responses": {
+          "200": { "description": "The ranked documents, best first; empty when nothing matches.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchDocumentsOutput" } } } },
+          "400": { "$ref": "#/components/responses/BadInput" },
+          "403": { "$ref": "#/components/responses/OriginRefused" },
+          "503": { "$ref": "#/components/responses/NoDatabase" }
+        }
+      }
+    },
+    "/api/get_document": {
+      "post": {
+        "operationId": "get_document",
+        "summary": "A document's facts and its text, or a range of the text by byte offset.",
+        "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/GetDocumentInput" } } } },
+        "responses": {
+          "200": { "description": "The document. The text may end before the asked range does; `more` says so.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Document" } } } },
+          "400": { "$ref": "#/components/responses/BadInput" },
+          "403": { "$ref": "#/components/responses/OriginRefused" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/NoDatabase" }
+        }
+      }
+    },
+    "/api/list_projects": {
+      "post": {
+        "operationId": "list_projects",
+        "summary": "Projects whose names or aliases match a text, with their basic facts.",
+        "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListProjectsInput" } } } },
+        "responses": {
+          "200": { "description": "The matching projects, best match first.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListProjectsOutput" } } } },
+          "400": { "$ref": "#/components/responses/BadInput" },
+          "403": { "$ref": "#/components/responses/OriginRefused" },
+          "503": { "$ref": "#/components/responses/NoDatabase" }
+        }
+      }
+    },
+    "/api/get_project": {
+      "post": {
+        "operationId": "get_project",
+        "summary": "A project's facts, aliases, basic facts with their documents, and counts of files by state and reason.",
+        "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/GetProjectInput" } } } },
+        "responses": {
+          "200": { "description": "The project.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Project" } } } },
+          "400": { "$ref": "#/components/responses/BadInput" },
+          "403": { "$ref": "#/components/responses/OriginRefused" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/NoDatabase" }
+        }
+      }
+    },
+    "/api/get_file": {
+      "post": {
+        "operationId": "get_file",
+        "summary": "Whether a file of the archive was read, why not if it was not, and the documents read from it.",
+        "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/GetFileInput" } } } },
+        "responses": {
+          "200": { "description": "The file.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/File" } } } },
+          "400": { "$ref": "#/components/responses/BadInput" },
+          "403": { "$ref": "#/components/responses/OriginRefused" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/NoDatabase" }
+        }
+      }
+    },
+    "/api/check_quote": {
+      "post": {
+        "operationId": "check_quote",
+        "summary": "Whether a text occurs word for word in a document, exact to spacing and punctuation, and where.",
+        "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CheckQuoteInput" } } } },
+        "responses": {
+          "200": { "description": "Every place the quote occurs; none when it does not.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CheckQuoteOutput" } } } },
+          "400": { "$ref": "#/components/responses/BadInput" },
+          "403": { "$ref": "#/components/responses/OriginRefused" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/NoDatabase" }
+        }
+      }
+    },
+    "/api/list_questions": {
+      "post": {
+        "operationId": "list_questions",
+        "summary": "Entries of the office's question log, newest first, by date, person or rating.",
+        "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListQuestionsInput" } } } },
+        "responses": {
+          "200": { "description": "One page of entries.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListQuestionsOutput" } } } },
+          "400": { "$ref": "#/components/responses/BadInput" },
+          "403": { "$ref": "#/components/responses/OriginRefused" }
+        }
+      }
+    },
+    "/api/get_database": {
+      "post": {
+        "operationId": "get_database",
+        "summary": "The database version the reader answers from: the date up to which the archive was read, when it was built, and whether a newer version is being copied.",
+        "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Empty" } } } },
+        "responses": {
+          "200": { "description": "The database state.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DatabaseState" } } } },
+          "403": { "$ref": "#/components/responses/OriginRefused" }
+        }
+      }
+    },
+    "/api/create_answer": {
+      "post": {
+        "operationId": "create_answer",
+        "summary": "Asks a question in the reader's window: runs steps 1 to 9 of \"Answering a question\", writes the answer through the AI program signed in on the PC, and adds the question and answer to the log. Window only: no MCP tool.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateAnswerInput" } } } },
+        "responses": {
+          "200": { "description": "The answer, or the sources found when the AI did not answer in time.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Answer" } } } },
+          "400": { "$ref": "#/components/responses/BadInput" },
+          "403": { "$ref": "#/components/responses/OriginRefused" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/NoDatabase" }
+        }
+      }
+    },
+    "/api/update_answer": {
+      "post": {
+        "operationId": "update_answer",
+        "summary": "Rates an answer good or bad, once, by the person who asked; adds the rating to the log. Window only: no MCP tool.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateAnswerInput" } } } },
+        "responses": {
+          "200": { "description": "The log entry with its rating.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/QuestionEntry" } } } },
+          "400": { "$ref": "#/components/responses/BadInput" },
+          "403": { "$ref": "#/components/responses/OriginRefused" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "BadInput": { "description": "The input does not match the schema, or a byte offset is not on a character boundary. Code `bad_input`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "OriginRefused": { "description": "The Origin header is not the program's own. Code `origin_refused`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "NotFound": { "description": "No such document, project, file or question. Code `not_found`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "Conflict": { "description": "The change is not allowed in the current state: `already_rated`, `not_the_asker`, `update_running`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "NoDatabase": { "description": "No database version has been copied to this PC yet. Code `no_database`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": ["code", "message"],
+        "additionalProperties": false,
+        "properties": {
+          "code": { "enum": ["bad_input", "origin_refused", "not_found", "no_database", "already_rated", "not_the_asker", "update_running"] },
+          "message": { "type": "string", "description": "In the user's language; safe to show." }
+        }
+      },
+      "Empty": { "type": "object", "additionalProperties": false },
+      "Id": { "type": "integer", "minimum": 1, "maximum": 9007199254740991, "description": "A stable id from the database (file_id, doc_id, project_id)." },
+      "Date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "YYYY-MM-DD." },
+      "DateTime": { "type": "string", "format": "date-time" },
+      "DatePrecision": { "enum": ["day", "month", "year"] },
+      "ByteOffset": { "type": "integer", "minimum": 0 },
+      "Reason": {
+        "enum": ["model", "photograph", "render", "duplicate", "too_large", "error", "no_reader", "empty"],
+        "description": "Why a file was not read (database.sql, `file.reason`)."
+      },
+      "Rating": { "enum": ["good", "bad"] },
+      "DatedFields": {
+        "type": "object",
+        "properties": {
+          "date": { "oneOf": [{ "$ref": "#/components/schemas/Date" }, { "type": "null" }] },
+          "date_precision": { "oneOf": [{ "$ref": "#/components/schemas/DatePrecision" }, { "type": "null" }] }
+        }
+      },
+      "ProjectRef": {
+        "type": "object",
+        "required": ["project_id", "name"],
+        "additionalProperties": false,
+        "properties": {
+          "project_id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" }
+        }
+      },
+      "ProjectFacts": {
+        "type": "object",
+        "required": ["project_id", "folder_name", "name", "aliases", "start_month", "period", "use", "size", "client_kind"],
+        "properties": {
+          "project_id": { "$ref": "#/components/schemas/Id" },
+          "folder_name": { "type": "string" },
+          "name": { "type": "string" },
+          "aliases": { "type": "array", "items": { "type": "string" }, "description": "As written." },
+          "start_month": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}$" },
+          "period": { "type": ["string", "null"] },
+          "use": { "type": ["string", "null"] },
+          "size": { "type": ["string", "null"] },
+          "client_kind": { "type": ["string", "null"] }
+        }
+      },
+      "Card": {
+        "type": "object",
+        "required": ["field", "text", "doc_ids"],
+        "additionalProperties": false,
+        "properties": {
+          "field": { "type": "string" },
+          "text": { "type": "string" },
+          "doc_ids": { "type": "array", "items": { "$ref": "#/components/schemas/Id" }, "description": "The documents the fact rests on." }
+        }
+      },
+      "DocumentRef": {
+        "description": "Where a document lies and when it is from.",
+        "allOf": [{ "$ref": "#/components/schemas/DatedFields" }],
+        "type": "object",
+        "required": ["doc_id", "file_id", "part", "project", "path", "file_name", "date", "date_precision", "kind"],
+        "properties": {
+          "doc_id": { "$ref": "#/components/schemas/Id" },
+          "file_id": { "$ref": "#/components/schemas/Id" },
+          "part": { "type": ["string", "null"], "description": "The sheet or attachment; null for the whole file." },
+          "project": { "oneOf": [{ "$ref": "#/components/schemas/ProjectRef" }, { "type": "null" }] },
+          "path": { "type": "string", "description": "Relative to the archive root." },
+          "file_name": { "type": "string" },
+          "kind": { "type": "string" }
+        }
+      },
+      "Passage": {
+        "type": "object",
+        "required": ["start_byte", "byte_length", "text"],
+        "additionalProperties": false,
+        "properties": {
+          "start_byte": { "$ref": "#/components/schemas/ByteOffset" },
+          "byte_length": { "type": "integer", "minimum": 1 },
+          "text": { "type": "string" }
+        }
+      },
+      "RankedDocument": {
+        "allOf": [{ "$ref": "#/components/schemas/DocumentRef" }],
+        "type": "object",
+        "required": ["rank", "passages", "copies"],
+        "properties": {
+          "rank": { "type": "integer", "minimum": 1 },
+          "passages": { "type": "array", "items": { "$ref": "#/components/schemas/Passage" }, "description": "The picked passages, in the document's order (step 7)." },
+          "copies": { "type": "array", "items": { "type": "string" }, "description": "Paths of other files with the same text, ranked once under this one." }
+        }
+      },
+      "SearchDocumentsInput": {
+        "type": "object",
+        "required": ["question"],
+        "additionalProperties": false,
+        "properties": {
+          "question": { "type": "string", "minLength": 1 },
+          "extra_terms": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Other words for the question, added to the word list at a lower weight (the retry with wider words)." }
+        }
+      },
+      "SearchDocumentsOutput": {
+        "type": "object",
+        "required": ["database_version", "read_up_to", "projects", "documents", "project_facts", "weak_match"],
+        "additionalProperties": false,
+        "properties": {
+          "database_version": { "type": "string" },
+          "read_up_to": { "$ref": "#/components/schemas/Date" },
+          "projects": { "type": "array", "items": { "$ref": "#/components/schemas/ProjectRef" }, "description": "Projects the question names (step 2), best first." },
+          "documents": { "type": "array", "items": { "$ref": "#/components/schemas/RankedDocument" } },
+          "project_facts": { "type": "array", "items": { "$ref": "#/components/schemas/Card" }, "description": "Basic facts of the named project, when the question names one." },
+          "weak_match": { "type": "boolean", "description": "Neither the words nor the meaning matched strongly; the answer call is told so." }
+        }
+      },
+      "GetDocumentInput": {
+        "type": "object",
+        "required": ["doc_id"],
+        "additionalProperties": false,
+        "properties": {
+          "doc_id": { "$ref": "#/components/schemas/Id" },
+          "start_byte": { "$ref": "#/components/schemas/ByteOffset" },
+          "end_byte": { "$ref": "#/components/schemas/ByteOffset" }
+        }
+      },
+      "Document": {
+        "allOf": [{ "$ref": "#/components/schemas/DocumentRef" }],
+        "type": "object",
+        "required": ["database_version", "folder", "pages", "char_count", "byte_count", "copies", "versions", "start_byte", "end_byte", "more", "text"],
+        "properties": {
+          "database_version": { "type": "string" },
+          "folder": { "type": "string", "description": "The folder on the file server that holds the original file." },
+          "pages": { "type": ["integer", "null"] },
+          "char_count": { "type": "integer", "minimum": 0 },
+          "byte_count": { "type": "integer", "minimum": 0 },
+          "copies": { "type": "array", "items": { "type": "string" }, "description": "Paths of other files with the same text." },
+          "versions": { "type": "array", "items": { "$ref": "#/components/schemas/DocumentRef" }, "description": "Other versions: same project, same file-name skeleton." },
+          "start_byte": { "$ref": "#/components/schemas/ByteOffset" },
+          "end_byte": { "$ref": "#/components/schemas/ByteOffset" },
+          "more": { "type": "boolean", "description": "The text stops before the end asked for; ask again from `end_byte`." },
+          "text": { "type": "string" }
+        }
+      },
+      "ListProjectsInput": {
+        "type": "object",
+        "required": ["text"],
+        "additionalProperties": false,
+        "properties": { "text": { "type": "string", "minLength": 1, "description": "Part of a project's name or alias." } }
+      },
+      "ListProjectsOutput": {
+        "type": "object",
+        "required": ["projects"],
+        "additionalProperties": false,
+        "properties": { "projects": { "type": "array", "items": { "$ref": "#/components/schemas/ProjectFacts" } } }
+      },
+      "GetProjectInput": {
+        "type": "object",
+        "required": ["project_id"],
+        "additionalProperties": false,
+        "properties": { "project_id": { "$ref": "#/components/schemas/Id" } }
+      },
+      "FileCounts": {
+        "type": "object",
+        "required": ["files", "read", "not_read"],
+        "additionalProperties": false,
+        "properties": {
+          "files": { "type": "integer", "minimum": 0 },
+          "read": { "type": "integer", "minimum": 0 },
+          "not_read": {
+            "type": "object",
+            "description": "Files not read, by reason.",
+            "propertyNames": { "$ref": "#/components/schemas/Reason" },
+            "additionalProperties": { "type": "integer", "minimum": 0 }
+          }
+        }
+      },
+      "Project": {
+        "allOf": [{ "$ref": "#/components/schemas/ProjectFacts" }],
+        "type": "object",
+        "required": ["cards", "files"],
+        "properties": {
+          "cards": { "type": "array", "items": { "$ref": "#/components/schemas/Card" } },
+          "files": { "$ref": "#/components/schemas/FileCounts" }
+        }
+      },
+      "GetFileInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "maxProperties": 1,
+        "properties": {
+          "file_id": { "$ref": "#/components/schemas/Id" },
+          "path": { "type": "string", "minLength": 1, "description": "Relative to the archive root, or a full path under it." }
+        }
+      },
+      "File": {
+        "allOf": [{ "$ref": "#/components/schemas/DatedFields" }],
+        "type": "object",
+        "required": ["file_id", "project", "path", "folder", "name", "extension", "size_bytes", "modified_at", "state", "reason", "date", "date_precision", "doc_ids"],
+        "properties": {
+          "file_id": { "$ref": "#/components/schemas/Id" },
+          "project": { "oneOf": [{ "$ref": "#/components/schemas/ProjectRef" }, { "type": "null" }] },
+          "path": { "type": "string" },
+          "folder": { "type": "string" },
+          "name": { "type": "string" },
+          "extension": { "type": "string" },
+          "size_bytes": { "type": "integer", "minimum": 0 },
+          "modified_at": { "$ref": "#/components/schemas/DateTime" },
+          "state": { "enum": ["read", "not_read"] },
+          "reason": { "oneOf": [{ "$ref": "#/components/schemas/Reason" }, { "type": "null" }] },
+          "doc_ids": { "type": "array", "items": { "$ref": "#/components/schemas/Id" }, "description": "The documents read from it: the whole file, or its sheets or attachments." }
+        }
+      },
+      "CheckQuoteInput": {
+        "type": "object",
+        "required": ["doc_id", "quote"],
+        "additionalProperties": false,
+        "properties": {
+          "doc_id": { "$ref": "#/components/schemas/Id" },
+          "quote": { "type": "string", "minLength": 1 }
+        }
+      },
+      "CheckQuoteOutput": {
+        "type": "object",
+        "required": ["database_version", "found", "matches"],
+        "additionalProperties": false,
+        "properties": {
+          "database_version": { "type": "string" },
+          "found": { "type": "boolean" },
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["start_byte", "byte_length"],
+              "additionalProperties": false,
+              "properties": {
+                "start_byte": { "$ref": "#/components/schemas/ByteOffset" },
+                "byte_length": { "type": "integer", "minimum": 1 }
+              }
+            }
+          }
+        }
+      },
+      "ListQuestionsInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "from": { "$ref": "#/components/schemas/Date" },
+          "to": { "$ref": "#/components/schemas/Date" },
+          "person": { "type": "string", "minLength": 1 },
+          "rating": { "enum": ["good", "bad", "none"] },
+          "cursor": { "type": "string", "description": "`next_cursor` of the page before." }
+        }
+      },
+      "ListQuestionsOutput": {
+        "type": "object",
+        "required": ["entries", "next_cursor"],
+        "additionalProperties": false,
+        "properties": {
+          "entries": { "type": "array", "items": { "$ref": "#/components/schemas/QuestionEntry" } },
+          "next_cursor": { "type": ["string", "null"], "description": "Null on the last page." }
+        }
+      },
+      "Source": {
+        "allOf": [{ "$ref": "#/components/schemas/DocumentRef" }],
+        "type": "object",
+        "required": ["number"],
+        "properties": { "number": { "type": "integer", "minimum": 1, "maximum": 10, "description": "As cited in the sentences. At most 10 sources (docs/PRD.md)." } }
+      },
+      "Citation": {
+        "type": "object",
+        "required": ["source", "quote"],
+        "additionalProperties": false,
+        "properties": {
+          "source": { "type": "integer", "minimum": 1, "description": "The `number` of a source." },
+          "quote": {
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "required": ["text", "start_byte"],
+                "additionalProperties": false,
+                "description": "A quote found word for word in the source (step 9). A quote not found is not shown.",
+                "properties": {
+                  "text": { "type": "string" },
+                  "start_byte": { "$ref": "#/components/schemas/ByteOffset" }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "Sentence": {
+        "type": "object",
+        "required": ["text", "citations", "checked"],
+        "additionalProperties": false,
+        "properties": {
+          "text": { "type": "string" },
+          "citations": { "type": "array", "items": { "$ref": "#/components/schemas/Citation" } },
+          "checked": { "type": "boolean", "description": "False when its quote was taken out because it was not found in the source." }
+        }
+      },
+      "Answer": {
+        "type": "object",
+        "required": ["question_id", "conversation_id", "database_version", "read_up_to", "status", "ai_program", "sentences", "sources", "found", "can_widen"],
+        "additionalProperties": false,
+        "properties": {
+          "question_id": { "type": "string", "description": "The log entry of this question." },
+          "conversation_id": { "type": "string" },
+          "database_version": { "type": "string" },
+          "read_up_to": { "$ref": "#/components/schemas/Date" },
+          "status": {
+            "enum": ["answered", "not_in_passages", "no_match", "ai_late", "ai_failed"],
+            "description": "answered; not_in_passages: the AI said the passages do not hold the answer; no_match: no document matched and the AI was not called; ai_late: no answer within the time limit; ai_failed: no AI program could answer."
+          },
+          "ai_program": { "enum": ["claude", "codex", null], "description": "Which AI program wrote the answer; null when none did." },
+          "sentences": { "type": "array", "items": { "$ref": "#/components/schemas/Sentence" }, "description": "The answer, short first." },
+          "sources": { "type": "array", "maxItems": 10, "items": { "$ref": "#/components/schemas/Source" } },
+          "found": { "type": "array", "items": { "$ref": "#/components/schemas/DocumentRef" }, "description": "The documents the search found, shown when the status is ai_late or ai_failed; empty otherwise." },
+          "can_widen": { "type": "boolean", "description": "The reader offers to try again with wider words (status not_in_passages, not already widened)." }
+        }
+      },
+      "CreateAnswerInput": {
+        "type": "object",
+        "required": ["question"],
+        "additionalProperties": false,
+        "properties": {
+          "question": { "type": "string", "minLength": 1 },
+          "conversation_id": { "type": "string", "description": "Goes on a conversation; its last three questions and answers are taken into account. A new conversation when absent." },
+          "widen": { "type": "string", "description": "The question_id of an answer with can_widen: asks it again with wider words." }
+        }
+      },
+      "UpdateAnswerInput": {
+        "type": "object",
+        "required": ["question_id", "rating"],
+        "additionalProperties": false,
+        "properties": {
+          "question_id": { "type": "string" },
+          "rating": { "$ref": "#/components/schemas/Rating" }
+        }
+      },
+      "Resolution": {
+        "type": "object",
+        "required": ["resolved_at", "doc_id"],
+        "additionalProperties": false,
+        "description": "The keeper's choice for an answer rated bad.",
+        "properties": {
+          "resolved_at": { "$ref": "#/components/schemas/DateTime" },
+          "doc_id": { "oneOf": [{ "$ref": "#/components/schemas/Id" }, { "type": "null" }], "description": "The document that answers the question; null when the archive has no answer." }
+        }
+      },
+      "QuestionEntry": {
+        "type": "object",
+        "required": ["question_id", "conversation_id", "asked_at", "person", "question", "status", "sentences", "sources", "rating", "resolution"],
+        "additionalProperties": false,
+        "description": "A question of the office's log with its answer, rating and the keeper's resolution.",
+        "properties": {
+          "question_id": { "type": "string" },
+          "conversation_id": { "type": "string" },
+          "asked_at": { "$ref": "#/components/schemas/DateTime" },
+          "person": { "type": "string" },
+          "question": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/Answer/properties/status" },
+          "sentences": { "type": "array", "items": { "$ref": "#/components/schemas/Sentence" } },
+          "sources": { "type": "array", "maxItems": 10, "items": { "$ref": "#/components/schemas/Source" } },
+          "rating": { "oneOf": [{ "$ref": "#/components/schemas/Rating" }, { "type": "null" }] },
+          "resolution": { "oneOf": [{ "$ref": "#/components/schemas/Resolution" }, { "type": "null" }] }
+        }
+      },
+      "DatabaseState": {
+        "type": "object",
+        "required": ["database_version", "built_at", "read_up_to", "copying"],
+        "additionalProperties": false,
+        "properties": {
+          "database_version": { "type": ["string", "null"], "description": "Null when no version has been copied yet." },
+          "built_at": { "oneOf": [{ "$ref": "#/components/schemas/DateTime" }, { "type": "null" }] },
+          "read_up_to": { "oneOf": [{ "$ref": "#/components/schemas/Date" }, { "type": "null" }] },
+          "copying": { "type": ["string", "null"], "description": "The newer version being copied to this PC; null when none." }
+        }
+      }
+    }
+  }
+}

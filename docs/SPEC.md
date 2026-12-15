@@ -13,16 +13,16 @@ Two programs (ADR-002), both for Windows only. Which part of the code goes into 
 
 ## The database
 
-One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The layout is the contract between the two programs; its exact form will live in `contracts/` and follows this table.
+One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The layout is the contract between the two programs; its exact form is `contracts/database.sql`, which follows this table. Ids of projects, files and documents are stable across versions; a passage's id is not and never leaves one version.
 
 | Table | One row is | Main columns |
 |---|---|---|
-| `meta` | a fact about this build | key, value: layout version, build time, the date up to which the archive was read, analyzer name and version, meaning model name and version, how vectors were cut to bytes and bits, counts |
+| `meta` | a fact about this build | key, value: layout version, build time, the date up to which the archive was read, the archive's root folder, analyzer name and version, meaning model name and version, how vectors were cut to bytes and bits, counts |
 | `project` | a project | project_id, folder name, name, start month, period, use, size, kind of client |
 | `project_alias` | a name the office uses for a project | alias (normalized), alias as written, project_id, source |
-| `card` | one basic fact of a project | project_id, field, text, the documents it rests on |
-| `file` | every file of the archive, read or not | file_id (stable hash of its address), project_id, path, folder, name, extension, state (read, not read), reason (model, photograph, render, duplicate, too large, error, no reader, empty), date, date precision |
-| `document` | a file whose text was read, or a sheet of the shared spreadsheet | doc_id = file_id, project_id, date, kind, pages, character count, copy_group (same text), version_group (same project and file-name skeleton) |
+| `card` | one basic fact of a project | project_id, field, text; the documents it rests on are rows of `card_source` (card, document) |
+| `file` | every file of the archive, read or not | file_id (stable hash of its address), project_id, path, folder, name, extension, size, modification time, state (read, not read), reason (model, photograph, render, duplicate, too large, error, no reader, empty), date, date precision |
+| `document` | a file whose text was read, or one part of a file: a sheet of the shared spreadsheet, an attachment of a mail | doc_id (= file_id for a whole file, a stable hash of the file and the part's name for a part), file_id, part, project_id, date, kind, pages, character count, byte count, copy_group (same text), version_group (same project and file-name skeleton) |
 | `passage` | a cut of a document | passage_id, doc_id, project_id, date, start byte, byte length |
 | `passage_text` | the text of a passage, as extracted | passage_id, text. A document's text is its passages in order; quotes are checked against it |
 | `document_index` | word index of a document | full-text index without stored content: file name, folder path, first line, body, body bigrams |
@@ -97,7 +97,7 @@ The answer call uses Claude Code with none of the person's settings, memory, ski
 
 ## API and MCP tools
 
-Each program serves its API and its MCP server on `127.0.0.1` only, checks the `Origin` header, and has no sign-in (ADR-006). The MCP tools are one per API operation, named as the office rule says. Every tool of the reader only reads.
+Each program serves its API and its MCP server on `127.0.0.1` only, checks the `Origin` header, and has no sign-in (ADR-006). The MCP tools are one per API operation, named as the office rule says, except the two operations of the window below. Every tool of the reader only reads. The operations, their inputs, outputs and errors are written once in `contracts/reader.openapi.json` and `contracts/admin.openapi.json`; the server answers them and owns the files. The core answers the server with the same shapes for what it computes (search, documents, projects, files, quotes, the update); it has no contract of its own. How the server reaches the core is decided with the core's first code (milestone 5).
 
 | Program | Port | MCP server |
 |---|---|---|
@@ -115,8 +115,9 @@ Reader:
 | `get_file` | whether a file of the archive was read, and why not if it was not |
 | `check_quote` | whether a text occurs word for word in a document, and where |
 | `list_questions` | entries of the office's question log, by date, person or rating |
+| `get_database` | the version the reader answers from, the date up to which the archive was read, and whether a newer version is being copied |
 
-Asking for an answer and rating it are done in the window only: an AI program that asks through the tools writes its own answer.
+Asking for an answer and rating it are done in the window only: an AI program that asks through the tools writes its own answer. They are the API operations `create_answer` and `update_answer`, which have no MCP tool.
 
 Keeper's program:
 
@@ -136,4 +137,4 @@ A skill for each program tells the AI program when to use which tool; the reader
 - Every answer can be rated good or bad, once, by the person who asked. Nothing else is asked of them.
 - The keeper's program lists the answers rated bad. For each, the keeper either picks the document that answers it, from candidates an AI program finds with the reader's search, or marks it as having no answer in the archive. The keeper's choice is added to the log as a new entry.
 
-The log is a folder on the file server with one file per PC per day, so that no two PCs write the same file. It is kept as long as the archive is. A follow-up question carries the last three questions and answers of its conversation.
+The log is a folder on the file server with one file per PC per day, so that no two PCs write the same file. Its entries are a question with its answer, a rating, and the keeper's resolution, each a line of JSON in the form of `contracts/question-log.schema.json`, which also says how the files are named and how the entries of one question are read together. It is kept as long as the archive is. A follow-up question carries the last three questions and answers of its conversation.
