@@ -6,6 +6,17 @@ The order of the work and how each step is verified. Tasks and their status live
 
 `node scripts/check-structure.mjs` passes.
 
+## Before the first code
+
+Checks that come before the parts they concern are built (ADR-006, SPEC "Settings of the search"):
+
+| Check | Passes when |
+|---|---|
+| Settings of the search | a multi-objective search on the made set, tuned on one half and judged on the other, shows the trade-off between answering documents picked and time; the chosen settings and their margins are recorded in an ADR |
+| Kiwi in Rust | `kiwi-rs` gives the same word parts as kiwipiepy 0.26.0 on a sample of the corpus |
+| The meaning model in Rust | the 8-bit model in the ONNX runtime gives the study's question vectors |
+| Office files | kordoc reads a sample of the office's HWP files and scans; ACadSharp reads a sample of old and new DWG with Korean text |
+
 ## Milestones
 
 None yet. Each milestone is one row, in order. In a product with `docs/PRD.md`, they follow the stages promise, behaviour, order, screens, features, and the back end starts only after the user has confirmed the screens.

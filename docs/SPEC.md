@@ -38,18 +38,18 @@ One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The l
 
 ## Answering a question
 
-AI is called once per question, to write the answer (ADR-003). The formulas and weights are ADR-005's.
+AI is called once per question, to write the answer (ADR-003). The formulas are ADR-005's. Every number in the steps below is a setting with its starting value; how the settings are cut and chosen is under "Settings of the search".
 
 | Step | Done by | What happens |
 |---|---|---|
 | 1. Read the question | code | the sentence is split into word parts; years are recognized (also 올해, 작년, 재작년) |
 | 2. Find the project | code | project names and aliases in the question give each project a score, which lifts its documents |
-| 3. Word list | code | the best 200 documents by word match on file name, folder, first line and body; copies of one text count once |
-| 4. Meaning list | code and the meaning model | the question is turned into a vector on the PC; the nearest passages give the best 200 documents |
-| 5. Fuse | code | the two lists are merged; the first 30 documents are kept |
-| 6. Reorder | code, on a PC with a graphics card only | a reordering model sorts the 30 again; a PC without one skips this step |
-| 7. Pick passages | code | two passages from each document, with project, file name and date in front; the project's basic facts are added when the question names a project |
-| 8. Write the answer | AI | one call reads the passages, answers, and names at most 10 sources. When the passages do not hold the answer, it says so |
+| 3. Word list | code | the best documents by word match (starting value 200) on file name, folder, first line and body; copies of one text count once |
+| 4. Meaning list | code and the meaning model | the question is turned into a vector on the PC; the nearest passages give the best documents (starting value 200) |
+| 5. Fuse | code | the two lists are merged into one order |
+| 6. Reorder | code, on a PC with a graphics card only | a reordering model sorts the first documents again; a PC without one skips this step |
+| 7. Pick passages | code | the best passages of the documents, in their order, with project, file name and date in front, until the reading budget is full (starting value about 20,000 characters); the project's basic facts are added when the question names a project |
+| 8. Write the answer | AI | one call reads the passages, answers, and names only the sources it used, at most 10 (`docs/PRD.md`). When the passages do not hold the answer, it says so |
 | 9. Check the quotes | code | every quoted passage is looked up word for word in its document |
 
 Nothing judges who may see a document: everyone sees every document (`docs/PRD.md`).
@@ -59,6 +59,18 @@ The answer is short first: the point in a few sentences, with its sources. More 
 A source opens the passage the sentence rests on, and from there the original file and its folder on the file server.
 
 The reader's screen shows the date up to which the archive was read.
+
+### Settings of the search
+
+Each step is cut by what is scarce in it, never by a score: a score's size differs from question to question, and no score was found that tells a question with an answer from one without (ADR-005).
+
+| Step | What is scarce | Cut by |
+|---|---|---|
+| Word list, meaning list | time, which is cheap | a number of documents |
+| What the AI reads | the AI's reading: longer is slower, and a long text gets its middle overlooked | a number of characters, filled in the fused order |
+| Sources shown | the person's attention | the sources the AI used, at most 10 |
+
+The values are chosen by a multi-objective search over the settings (list sizes, reading budget, weights) on the made question set split into a tuning half and a judging half: the settings on the best trade-off between the share of answering documents the AI picks and the time to answer are kept, the one within 30 seconds with the highest share is chosen, and every share is reported with its margin of error. The search runs again on the staff question set when the beta has built it (`docs/PLAN.md`).
 
 Words that differ but mean the same are found by the meaning list; no dictionary is kept. When the answer says the passages do not hold the answer, the reader offers to try again: one more AI call writes about 8 other words for the question, they are added to the word list at a lower weight, and steps 3 to 9 run again.
 
