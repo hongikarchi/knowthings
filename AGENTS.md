@@ -25,6 +25,19 @@ The office's documents never go into git: the source corpus lives in the git-ign
 - **Promise.** A change of who the product is for, why it exists, what success is or what it does not do updates `docs/PRD.md` before SPEC and code. Behaviour stays in SPEC; neither repeats the other.
 - **Structure.** Folders, file names and where tests live follow the `code-manager` skill (`references/structure.md`); this project's parts and exceptions are in `structure.json`. `node scripts/check-structure.mjs` checks it before a pull request.
 - Throwaway probes and notes go into `.scratch/` and are deleted when the task ends.
+- **Stages.** The product is built in the `code-manager` stages (promise, behaviour, order, screens, features). Each stage ends with the user's review: the next stage starts only after the user has approved the last one.
+- **Design system.** Not set yet. It is chosen before the screens stage; until then no screen beyond a skeleton.
+
+## Work tracking
+
+Work is tracked in GitHub issues (`hongikarchi/knowthings`), written in easy Korean as the global instructions say.
+
+## Workspaces (Paseo)
+
+- Branch prefix `knowthings`. Direct flow: task branches `knowthings_<task>` start from `origin/main` and their PRs target `main`. Other names follow the naming table in the `paseo-workflow` skill.
+- The coordinator works in the main checkout on `main`, changes no code there, and never stashes, resets or switches branches there.
+- Each task gets a Paseo workspace on a new worktree branched off `origin/main`; an agent already in a worktree works in place and opens its PR from it.
+- Archiving a workspace backs up what git does not keep (`paseo.json` teardown) into the folder each PC sets with `git config paseo-workflow.backupDir`, usually `%USERPROFILE%\Desktop\knowthings-backup`.
 
 ## Environment
 
