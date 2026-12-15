@@ -1,6 +1,6 @@
 # ADR-004 The database is one SQLite file with a full-text index
 
-Status: proposed, 2026-12-15.
+Status: accepted, 2026-12-15 (the user, issue #8 and #10). ADR-005 adds the meaning vectors to this file; its "What changes in ADR-004" list amends this record.
 
 ## Context
 
