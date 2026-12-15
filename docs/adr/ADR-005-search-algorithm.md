@@ -1,6 +1,6 @@
 # ADR-005 Search fuses a word index with meaning vectors; the answer call chooses among 30 documents
 
-Status: accepted, 2026-12-15 (the user, issue #10): words with structure, meaning vectors from bge-m3 with the question embedded by its 8-bit form, fused, the first 30 to one answer call; the AI widening only as the retry.
+Status: accepted, 2026-12-15 (the user, issue #10): words with structure, meaning vectors from bge-m3 with the question embedded by its 8-bit form, fused, the first 30 to one answer call; the AI widening only as the retry. Amended the same day (the user): on a staff PC that has a graphics card, bge-reranker-v2-m3 reorders the fused candidates before the answer call; a PC without one skips it.
 
 ## Context
 
