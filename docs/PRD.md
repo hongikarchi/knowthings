@@ -11,7 +11,7 @@ A line that names a technology, a screen, a connection method, or how a feature 
   - one question is slow and can cost up to about 1.8 US dollars;
   - it is hard for anyone but its builder to install, repair or change;
   - its documents stopped at 2026-09-24 and cannot be brought up to date.
-- knowthings is the same promise made to last: every question answered within half a minute with sources that can be checked, cheap enough to ask freely, brought up to date as the archive grows, and kept by the office itself.
+- knowthings is the same promise made to last: every question answered within half a minute with sources that can be checked, free to ask as often as one likes, brought up to date as the archive grows, and kept by the office itself.
 
 ## Who, with what problem
 
@@ -35,7 +35,7 @@ The numbers below are measured on a fixed question set agreed with the office: a
 | Answers with sources | every question is answered in sentences within 30 seconds, every sentence names the document it rests on, and every quoted passage is found word for word in that document: 100% of quotes |
 | Saying it does not know | for the questions the archive cannot answer, the product says so and offers no made-up answer: 0 made-up answers |
 | Knowing what was not read | for any file in the archive, a person can tell whether the product has read it, and why not if it has not (a model, a photograph, a duplicate): yes or no |
-| Cheap to ask | a question costs under 100 won on average and never more than 300 won |
+| Cheap to ask | asking costs nothing per question beyond the AI program the person already has: yes or no |
 | Ordinary equipment | all of the above holds on an ordinary staff PC with no special hardware; a graphics card, where a PC has one, may only make it better. The keeper's PC may need one to build the first time: yes or no |
 | Up to date | the keeper brings in every document added to, changed in, moved in or removed from the archive with one action that needs nobody attending while it runs, and the product shows the date up to which the archive was read: yes or no |
 | Seeing the archive | the keeper sees how many files each project holds, how many of them were read, and why the others were not: yes or no |
