@@ -29,3 +29,10 @@ AI is called once per question, to write the answer (ADR-003).
 Nothing judges who may see a document: everyone sees every document (`docs/PRD.md`).
 
 Not specified yet: how words that differ but mean the same are matched, what happens to a quote that is not found, what a person sees.
+
+## Conversations
+
+- A person can go on asking after an answer. The earlier questions and answers of the conversation are taken into account, and every follow-up question is searched again.
+- Every question and its answer are kept in one record for the whole office: everyone can read what was asked, by whom and when, and the answer given.
+
+Not specified yet: where the record is kept and for how long, how many earlier turns a follow-up carries.
