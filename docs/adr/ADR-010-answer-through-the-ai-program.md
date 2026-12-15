@@ -1,6 +1,6 @@
 # ADR-010 The answer is written through the AI program signed in on the PC
 
-Status: proposed, 2026-12-16.
+Status: accepted, 2026-12-16 (the user, issue #18): Claude Code first, Codex when Claude Code is missing or fails, with the office's shared global instructions accepted and no separate sign-in; the instruction asks for quotes exact to spacing and punctuation, never shortened; at 30 seconds the reader shows the sources without an answer. The quote difference (35 of 39 against 38 of 38) is within chance (Fisher's exact test, two-sided p about 0.12).
 
 ## Context
 
