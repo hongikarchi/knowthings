@@ -38,7 +38,7 @@ One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The l
 
 ## Answering a question
 
-AI is called once per question, to write the answer (ADR-003). The formulas are ADR-005's. Every number in the steps below is a setting with its starting value; how the settings are cut and chosen is under "Settings of the search".
+AI is called once per question to write the answer, and a second time when it asks for more passages (ADR-003, ADR-012). The formulas are ADR-005's. Every number in the steps below is a setting with its starting value; how the settings are cut and chosen is under "Settings of the search".
 
 | Step | Done by | What happens |
 |---|---|---|
@@ -48,8 +48,8 @@ AI is called once per question, to write the answer (ADR-003). The formulas are 
 | 4. Meaning list | code and the meaning model | the question is turned into a vector on the PC; the nearest passages give the best documents (starting value 200) |
 | 5. Fuse | code | the two lists are merged into one order |
 | 6. Reorder | code, on a PC with a graphics card only | a reordering model sorts the first documents again; a PC without one skips this step |
-| 7. Pick passages | code | the best passages of the documents, in their order, with project, file name and date in front, until the reading budget is full (starting value about 20,000 characters); the project's basic facts are added when the question names a project |
-| 8. Write the answer | AI | one call reads the passages, answers, and names only the sources it used, at most 10 (`docs/PRD.md`). When the passages do not hold the answer, it says so |
+| 7. Pick passages | code | the best passage of each document, in the fused order (ADR-007), with project, file name and date in front, until the reading budget is full (30,000 characters, ADR-011); the project's basic facts are added when the question names a project |
+| 8. Write the answer | AI | one call reads the passages, answers, and names only the sources it used, at most 10 (`docs/PRD.md`). When the passages do not hold the answer, it says so. Instead of saying so, it may ask once for more of up to 3 documents it was given; it then gets their next best passages (starting value 5 each, in the order of step 7) and answers in a second call, inside the same time limit (ADR-012) |
 | 9. Check the quotes | code | every quoted passage is looked up word for word in its document |
 
 Nothing judges who may see a document: everyone sees every document (`docs/PRD.md`).

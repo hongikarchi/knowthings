@@ -81,6 +81,8 @@ pub struct SearchResult {
     pub chars: usize,
     /// The project the question names, with its facts, when step 2 finds one.
     pub project_facts: Option<String>,
+    /// For each document read, its next best passages not handed over (for the AI's one request for more).
+    pub next: HashMap<i64, Vec<i64>>,
     pub timings: Timings,
 }
 
@@ -199,6 +201,10 @@ impl Reader {
         self.doc_ix.get(&doc_id).map(|&i| self.docs[i].copy_group)
     }
 
+    pub fn passage_text(&self, passage_id: i64) -> Result<String> {
+        Ok(self.db.prepare_cached("SELECT text FROM passage_text WHERE passage_id = ?1")?.query_row([passage_id], |r| r.get(0))?)
+    }
+
     /// The whole text of a document: its passages in order.
     pub fn document_text(&self, doc_id: i64) -> Result<String> {
         let mut st = self.db.prepare_cached("SELECT t.text FROM passage p JOIN passage_text t ON t.passage_id = p.passage_id WHERE p.doc_id = ?1 ORDER BY p.start_byte")?;
@@ -207,22 +213,24 @@ impl Reader {
     }
 
     pub fn search(&mut self, question: &str, this_year: i32) -> Result<SearchResult> {
+        self.search_wider(question, &[], this_year)
+    }
+
+    /// The search with other words for the question added to the word list at a lower weight
+    /// (the retry of SPEC "Settings of the search").
+    pub fn search_wider(&mut self, question: &str, other_words: &[String], this_year: i32) -> Result<SearchResult> {
         let s = self.settings.clone();
         let t0 = Instant::now();
         let mut tm = Timings::default();
 
         // 1. read the question
-        let terms = self.analyzer.terms(question)?;
-        let mut u: Vec<String> = Vec::new();
-        let mut g: Vec<String> = Vec::new();
-        for t in terms {
-            if !u.contains(&t.form) {
-                u.push(t.form.clone());
-            }
-            if let Some(x) = t.gram
-                && !g.contains(&x)
-            {
-                g.push(x);
+        let (u, g) = self.question_terms(question)?;
+        let mut extra: Vec<String> = Vec::new();
+        for w in other_words {
+            for t in self.analyzer.terms(w)? {
+                if !u.contains(&t.form) && !extra.contains(&t.form) {
+                    extra.push(t.form);
+                }
             }
         }
         let ys = years(question, this_year);
@@ -266,6 +274,16 @@ impl Reader {
                 while let Some(r) = rows.next()? {
                     if let Some(&i) = self.doc_ix.get(&r.get::<_, i64>(0)?) {
                         sd.insert(i, r.get(1)?);
+                    }
+                }
+                drop(rows);
+                if !extra.is_empty() {
+                    let eq = format!("{{file_name folder_path first_line body}} : ({})", fts_or(&extra));
+                    let mut rows = st.query(params![eq, s.weight_file_name, s.weight_folder, s.weight_first_line, s.weight_body, s.weight_bigrams])?;
+                    while let Some(r) = rows.next()? {
+                        if let Some(&i) = self.doc_ix.get(&r.get::<_, i64>(0)?) {
+                            *sd.entry(i).or_default() += s.retry_word_weight * r.get::<_, f64>(1)?;
+                        }
                     }
                 }
             }
@@ -357,18 +375,26 @@ impl Reader {
         let t = Instant::now();
         let pq = passage_query(&u, &g);
         let mut picked = Vec::new();
+        let mut next: HashMap<i64, Vec<i64>> = HashMap::new();
         let mut used = 0usize;
-        'docs: for &di in &ranked {
+        'docs: for (rank, &di) in ranked.iter().enumerate() {
             let d = &self.docs[di];
             let header = self.header(d.doc_id).chars().count();
-            for pid in self.passage_order(di, &qv, &pq, &pass_lex)?.into_iter().take(s.passages_per_document) {
+            let take = if rank < s.first_documents { s.first_documents_passages } else { s.passages_per_document };
+            let order = self.passage_order(di, &qv, &pq, &pass_lex)?;
+            let mut first_of_doc = true;
+            let chosen = choose(&order, take, s.neighbours, d.first_p, d.last_p);
+            next.insert(d.doc_id, order.iter().filter(|p| !chosen.contains(p)).take(s.more_passages_per_document).copied().collect());
+            for pid in chosen {
                 let text: String = self.db.prepare_cached("SELECT text FROM passage_text WHERE passage_id = ?1")?.query_row([pid], |r| r.get(0))?;
                 let text = text.trim().to_string();
-                let n = text.chars().count() + header;
+                // the header line is counted once per document
+                let n = text.chars().count() + if first_of_doc { header } else { 0 };
                 if used + n > s.reading_budget_chars {
                     break 'docs;
                 }
                 used += n;
+                first_of_doc = false;
                 picked.push(Picked { doc_id: d.doc_id, passage_id: pid, text });
             }
         }
@@ -380,9 +406,10 @@ impl Reader {
         if let Some(f) = &project_facts {
             used += f.chars().count();
         }
+        next.retain(|d, _| picked.iter().any(|p| p.doc_id == *d));
         tm.pick_ms = ms(t);
         tm.total_ms = ms(t0);
-        Ok(SearchResult { ranked: ranked.iter().map(|&i| self.docs[i].doc_id).collect(), picked, chars: used, project_facts, timings: tm })
+        Ok(SearchResult { ranked: ranked.iter().map(|&i| self.docs[i].doc_id).collect(), picked, next, chars: used, project_facts, timings: tm })
     }
 
     /// Keeps the first document of each copy group, up to `k`.
@@ -430,22 +457,47 @@ impl Reader {
                 cos.insert(r.get(0)?, cosine_bytes(qv, &v) as f64);
             }
         }
-        let c = self.settings.passage_order_constant;
-        let rank = |m: &HashMap<i64, f64>| -> HashMap<i64, usize> {
-            let mut v: Vec<i64> = ids.clone();
-            v.sort_by(|a, b| m.get(b).unwrap_or(&0.0).total_cmp(m.get(a).unwrap_or(&0.0)).then(a.cmp(b)));
-            v.into_iter().enumerate().map(|(r, id)| (id, r)).collect()
-        };
-        let (rl, rc) = (rank(&lex), rank(&cos));
-        let mut sc: Vec<(f64, i64)> = ids
-            .iter()
-            .map(|id| {
-                let l = if lex.get(id).copied().unwrap_or(0.0) > 0.0 { 1.0 / (c + rl[id] as f64) } else { 0.0 };
-                (l + 1.0 / (c + rc[id] as f64), *id)
+        Ok(order_passages(&ids, &lex, &cos, &self.settings.passage_order, self.settings.passage_order_constant))
+    }
+
+
+    /// A document's passages, best first, for a question (diagnostics; same order as step 7).
+    pub fn passage_ranking(&mut self, question: &str, doc_id: i64) -> Result<Vec<i64>> {
+        let (u, g) = self.question_terms(question)?;
+        let qv = self.model.embed(&[question])?.remove(0);
+        let di = *self.doc_ix.get(&doc_id).context("unknown document")?;
+        self.passage_order(di, &qv, &passage_query(&u, &g), &HashMap::new())
+    }
+
+    /// A document's passages as (passage_id, first character, end character) of its text.
+    pub fn passage_spans(&self, doc_id: i64) -> Result<Vec<(i64, usize, usize)>> {
+        let mut st = self.db.prepare_cached("SELECT p.passage_id, t.text FROM passage p JOIN passage_text t ON t.passage_id = p.passage_id WHERE p.doc_id = ?1 ORDER BY p.start_byte")?;
+        let rows: Vec<(i64, String)> = st.query_map([doc_id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+        let mut at = 0;
+        Ok(rows
+            .into_iter()
+            .map(|(id, t)| {
+                let n = t.chars().count();
+                at += n;
+                (id, at - n, at)
             })
-            .collect();
-        sc.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        Ok(sc.into_iter().map(|x| x.1).collect())
+            .collect())
+    }
+
+    fn question_terms(&self, question: &str) -> Result<(Vec<String>, Vec<String>)> {
+        let mut u: Vec<String> = Vec::new();
+        let mut g: Vec<String> = Vec::new();
+        for t in self.analyzer.terms(question)? {
+            if !u.contains(&t.form) {
+                u.push(t.form.clone());
+            }
+            if let Some(x) = t.gram
+                && !g.contains(&x)
+            {
+                g.push(x);
+            }
+        }
+        Ok((u, g))
     }
 
     pub fn project_name_of(&self, doc_id: i64) -> Result<String> {
@@ -467,4 +519,67 @@ fn passage_query(u: &[String], g: &[String]) -> String {
 
 fn ms(t: Instant) -> f64 {
     t.elapsed().as_secs_f64() * 1000.0
+}
+
+/// Orders a document's passages, best first (ADR-005 step 6 and ADR-012).
+/// "fused": 1/(c + rank by word score), when a word matched, plus 1/(c + rank by cosine);
+/// "meaning": cosine first, word score on ties; "words": word score first, cosine on ties.
+pub fn order_passages(ids: &[i64], lex: &HashMap<i64, f64>, cos: &HashMap<i64, f64>, mode: &str, c: f64) -> Vec<i64> {
+    let get = |m: &HashMap<i64, f64>, id: &i64| m.get(id).copied().unwrap_or(0.0);
+    let mut v = ids.to_vec();
+    match mode {
+        "meaning" => v.sort_by(|a, b| get(cos, b).total_cmp(&get(cos, a)).then(get(lex, b).total_cmp(&get(lex, a))).then(a.cmp(b))),
+        "words" => v.sort_by(|a, b| get(lex, b).total_cmp(&get(lex, a)).then(get(cos, b).total_cmp(&get(cos, a))).then(a.cmp(b))),
+        _ => {
+            let rank = |m: &HashMap<i64, f64>| -> HashMap<i64, usize> {
+                let mut v: Vec<i64> = ids.to_vec();
+                v.sort_by(|a, b| get(m, b).total_cmp(&get(m, a)).then(a.cmp(b)));
+                v.into_iter().enumerate().map(|(r, id)| (id, r)).collect()
+            };
+            let (rl, rc) = (rank(lex), rank(cos));
+            let score = |id: &i64| {
+                let l = if get(lex, id) > 0.0 { 1.0 / (c + rl[id] as f64) } else { 0.0 };
+                l + 1.0 / (c + rc[id] as f64)
+            };
+            v.sort_by(|a, b| score(b).total_cmp(&score(a)).then(a.cmp(b)));
+        }
+    }
+    v
+}
+
+/// The passages handed over for one document: its best `take` passages, each with `neighbours`
+/// passages before and after it inside the document, in text order.
+pub fn choose(order: &[i64], take: usize, neighbours: usize, first: i64, last: i64) -> Vec<i64> {
+    let n = neighbours as i64;
+    let mut out: Vec<i64> = order.iter().take(take).flat_map(|&p| (p - n).max(first)..=(p + n).min(last)).collect();
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn m(v: &[(i64, f64)]) -> HashMap<i64, f64> {
+        v.iter().copied().collect()
+    }
+
+    #[test]
+    fn orders_by_meaning_or_words_or_both() {
+        let ids = [1, 2, 3];
+        let lex = m(&[(1, 5.0), (3, 1.0)]);
+        let cos = m(&[(1, 0.2), (2, 0.9), (3, 0.5)]);
+        assert_eq!(order_passages(&ids, &lex, &cos, "meaning", 10.0), [2, 3, 1]);
+        assert_eq!(order_passages(&ids, &lex, &cos, "words", 10.0), [1, 3, 2]);
+        // fused: 1 = 1/10 + 1/12, 2 = 1/10, 3 = 1/11 + 1/11
+        assert_eq!(order_passages(&ids, &lex, &cos, "fused", 10.0), [1, 3, 2]);
+    }
+
+    #[test]
+    fn choose_adds_neighbours_inside_the_document() {
+        assert_eq!(choose(&[5, 9, 7], 1, 0, 1, 9), [5]);
+        assert_eq!(choose(&[5, 9, 7], 2, 1, 1, 9), [4, 5, 6, 8, 9]);
+        assert_eq!(choose(&[1], 1, 2, 1, 2), [1, 2]);
+    }
 }
