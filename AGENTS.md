@@ -45,4 +45,4 @@ Work is tracked in GitHub issues (`hongikarchi/knowthings`), written in easy Kor
 
 ## Environment
 
-To run the reader on this PC, build the search executable and reader screen, set the build folder and start the server as in [server/README.md](server/README.md). For the core alone see [core/README.md](core/README.md), and for the sample screens see [web/README.md](web/README.md).
+To build, configure and run the [reader](server/README.md#시작과-종료) or [keeper](server/README.md#관리-프로그램) on this PC, follow the server guide. Use separate local settings folders. For the core alone see [core/README.md](core/README.md), and for the sample screens see [web/README.md](web/README.md).
