@@ -1,6 +1,6 @@
 # ADR-007 Settings of the search, chosen by a multi-objective search
 
-Status: proposed, 2026-12-16.
+Status: accepted, 2026-12-16 (the user, issue #14): these values are the core's starting values. The reading budget was then chosen by SPEC's rule on the named source, not by the reasoning below (ADR-011), and how it is filled was changed by ADR-012.
 
 ## Context
 
