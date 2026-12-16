@@ -1,22 +1,5 @@
 import type { ApiError, ReaderApi } from './reader-types';
-
-const disconnected = () => new Error('알것과 연결이 끊겼습니다. 다시 시도해 주세요.');
-
-async function post(operation: keyof ReaderApi, input: object) {
-  const response = await fetch(`/api/${operation}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  }).catch(() => {
-    throw disconnected();
-  });
-  if (!response.ok) throw await response.json();
-  return response;
-}
-
-async function read<T>(operation: keyof ReaderApi, input = {}): Promise<T> {
-  return (await post(operation, input)).json();
-}
+import { disconnected, post, read } from './server';
 
 /** A network chunk can split a UTF-8 character or contain several complete events. */
 async function stream<P, T>(

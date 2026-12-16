@@ -1,5 +1,12 @@
 import { expect, test } from 'vitest';
-import { archiveNote, folderOf, spokenDay } from './words';
+import { archiveNote, duration, folderOf, spokenDay } from './words';
+
+test('long estimates use whole days and hours', () => {
+  expect(duration(61)).toBe('2분');
+  expect(duration(4500)).toBe('1시간 15분');
+  expect(duration(86400)).toBe('1일');
+  expect(duration(51 * 3600)).toBe('2일 3시간');
+});
 
 test('database paths and Windows paths show the same folder', () => {
   expect(folderOf('가나다/회의/기록.txt')).toBe('가나다 › 회의');

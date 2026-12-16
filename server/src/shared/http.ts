@@ -78,7 +78,8 @@ export function http(
         return res.end(await diagnostics());
       }
       if (path === '/mcp') return await tools(req, res);
-      if (req.method === 'GET') return await serve(root, path === '/' ? '/index.html' : path, res);
+      const index = api === 'admin' ? '/keeper.html' : '/index.html';
+      if (req.method === 'GET') return await serve(root, path === '/' ? index : path, res);
       const route = routes.get(path);
       if (!route || req.method !== 'POST') return res.writeHead(404).end();
       if (req.headers['content-type']?.split(';')[0] !== 'application/json') throw badInput;

@@ -3,7 +3,7 @@ import { appendFile, mkdir, readFile, readdir, access } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
-import { validLog, badInput, notFound } from './contracts.ts';
+import { validLog, badInput, notFound, noServer } from './contracts.ts';
 
 const pc = hostname();
 let counter = 0;
@@ -154,11 +154,23 @@ export function questionLog(home: string, folder: string) {
     });
     return delivery;
   }
-  async function list() {
+  async function list(all = false) {
     const own = await load(local).catch(() => []);
-    const shared = folder
-      ? await Promise.race([load(office).catch(() => []), setTimeout(1500, [], { ref: false })])
-      : [];
+    if (!folder) return entries(own);
+    // The keeper needs the whole log. Only the reader can fall back to local entries.
+    const remote = load(office).catch(async (error) => {
+      if (all) {
+        if (error.code !== 'ENOENT') throw noServer;
+        // A reachable folder can have no questions yet.
+        await access(folder).catch(() => {
+          throw noServer;
+        });
+      }
+      return [];
+    });
+    const shared = all
+      ? await remote
+      : await Promise.race([remote, setTimeout(1500, [], { ref: false })]);
     return entries(shared.concat(own));
   }
   async function write(person: string, event: Event) {
@@ -171,6 +183,7 @@ export function questionLog(home: string, folder: string) {
     waiting.add(file);
     // A network stall must not keep a completed answer from the screen.
     await Promise.race([sync(), setTimeout(250, undefined, { ref: false })]);
+    return at;
   }
   function rate(person: string, question_id: string, rating: Rating) {
     return serial(async () => {

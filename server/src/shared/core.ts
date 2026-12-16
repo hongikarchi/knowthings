@@ -14,8 +14,13 @@ interface Pending {
 }
 
 // One process, many interleaved requests. A broken stream invalidates the whole generation.
-export function startCore(command: string, onExit: () => void, args: string[] = []) {
-  const child = spawn(command, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+export function startCore(
+  command: string,
+  onExit: () => void,
+  args: string[] = [],
+  stderr: 'ignore' | 'inherit' = 'ignore',
+) {
+  const child = spawn(command, args, { windowsHide: true, stdio: ['pipe', 'pipe', stderr] });
   const pending = new Map<string, Pending>();
   let failed = false;
   function fail() {

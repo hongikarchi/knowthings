@@ -1,6 +1,6 @@
 # web
 
-The screens of both programs, the reader's and the keeper's (ADR-006). The reader build in `dist/reader/` uses the [local server](../server/README.md) at the same origin. Development and the keeper use made-up samples (`src/lib/sample/`) in the contracts' shapes. How it looks: `docs/DESIGN.md`.
+The screens of both programs, the reader's and the keeper's (ADR-006). The builds in `dist/reader/` and `dist/keeper/` use their [local servers](../server/README.md) at the same origin. Development uses made-up samples (`src/lib/sample/`) in the contracts' shapes. How it looks: `docs/DESIGN.md`.
 
 Needs Node 22 or newer. Run in this folder:
 
