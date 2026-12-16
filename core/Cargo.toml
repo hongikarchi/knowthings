@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = ["common", "ingest", "search", "harness"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+license = "UNLICENSED"
+publish = false
+
+[workspace.dependencies]
+anyhow = "1"
+libloading = "0.9"
+# Pinned: ort is still a release candidate (ADR-008).
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "ndarray", "download-binaries", "tls-native", "copy-dylibs"] }
+rayon = "1.12"
+regex = "1.13"
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokenizers = { version = "=0.23.2", default-features = false, features = ["onig"] }
+
+[profile.release]
+debug = "line-tables-only"

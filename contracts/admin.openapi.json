@@ -1,0 +1,146 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "knowthings keeper's program API",
+    "version": "1",
+    "description": "The keeper's program's API (docs/SPEC.md, \"API and MCP tools\"). Its own window and the MCP server `knowthings-admin` both call it. The same rules as reader.openapi.json: POST /api/<operationId> with a JSON body, an operation marked `x-mcp` is an MCP tool of the same name, 127.0.0.1 only, Origin checked, no sign-in. Shapes shared with the reader are taken from reader.openapi.json.",
+    "x-mcp-server": "knowthings-admin"
+  },
+  "servers": [{ "url": "http://127.0.0.1:47191" }],
+  "paths": {
+    "/api/get_archive": {
+      "post": {
+        "operationId": "get_archive",
+        "summary": "The state of the archive per project: files, read, not read and why, and the date of the last update; and whether an update is running.",
+        "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "reader.openapi.json#/components/schemas/Empty" } } } },
+        "responses": {
+          "200": { "description": "The archive's state.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Archive" } } } },
+          "403": { "$ref": "reader.openapi.json#/components/responses/OriginRefused" }
+        }
+      }
+    },
+    "/api/update_database": {
+      "post": {
+        "operationId": "update_database",
+        "summary": "Starts an update: reads the new, changed, moved and removed files and publishes a new database version. With `dry_run` it only returns what would be added, changed, moved and removed. Call get_archive to follow a started update.",
+        "x-mcp": { "readOnlyHint": false, "destructiveHint": true },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateDatabaseInput" } } } },
+        "responses": {
+          "200": { "description": "What would change (dry_run), or that the update has started.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateDatabaseOutput" } } } },
+          "400": { "$ref": "reader.openapi.json#/components/responses/BadInput" },
+          "403": { "$ref": "reader.openapi.json#/components/responses/OriginRefused" },
+          "409": { "$ref": "reader.openapi.json#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/api/list_bad_answers": {
+      "post": {
+        "operationId": "list_bad_answers",
+        "summary": "Answers rated bad that the keeper has not resolved, oldest first.",
+        "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "reader.openapi.json#/components/schemas/Empty" } } } },
+        "responses": {
+          "200": { "description": "The unresolved entries.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListBadAnswersOutput" } } } },
+          "403": { "$ref": "reader.openapi.json#/components/responses/OriginRefused" }
+        }
+      }
+    },
+    "/api/update_bad_answer": {
+      "post": {
+        "operationId": "update_bad_answer",
+        "summary": "Records the document that answers a question rated bad, or that the archive has no answer; adds the choice to the log as a new entry. Candidates come from the reader's search_documents.",
+        "x-mcp": { "readOnlyHint": false, "destructiveHint": true },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateBadAnswerInput" } } } },
+        "responses": {
+          "200": { "description": "The entry with its resolution.", "content": { "application/json": { "schema": { "$ref": "reader.openapi.json#/components/schemas/QuestionEntry" } } } },
+          "400": { "$ref": "reader.openapi.json#/components/responses/BadInput" },
+          "403": { "$ref": "reader.openapi.json#/components/responses/OriginRefused" },
+          "404": { "$ref": "reader.openapi.json#/components/responses/NotFound" }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ArchiveProject": {
+        "type": "object",
+        "required": ["project", "folder_name", "counts"],
+        "additionalProperties": false,
+        "properties": {
+          "project": { "oneOf": [{ "$ref": "reader.openapi.json#/components/schemas/ProjectRef" }, { "type": "null" }], "description": "Null for the files outside any project folder." },
+          "folder_name": { "type": "string" },
+          "counts": { "$ref": "reader.openapi.json#/components/schemas/FileCounts" }
+        }
+      },
+      "Archive": {
+        "type": "object",
+        "required": ["database_version", "built_at", "read_up_to", "projects", "update"],
+        "additionalProperties": false,
+        "properties": {
+          "database_version": { "type": ["string", "null"], "description": "The last published version; null before the first build." },
+          "built_at": { "oneOf": [{ "$ref": "reader.openapi.json#/components/schemas/DateTime" }, { "type": "null" }], "description": "The date of the last update." },
+          "read_up_to": { "oneOf": [{ "$ref": "reader.openapi.json#/components/schemas/Date" }, { "type": "null" }] },
+          "projects": { "type": "array", "items": { "$ref": "#/components/schemas/ArchiveProject" } },
+          "update": {
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "required": ["started_at", "files_done", "files_to_do"],
+                "additionalProperties": false,
+                "description": "The update that is running.",
+                "properties": {
+                  "started_at": { "$ref": "reader.openapi.json#/components/schemas/DateTime" },
+                  "files_done": { "type": "integer", "minimum": 0 },
+                  "files_to_do": { "type": "integer", "minimum": 0 }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "UpdateDatabaseInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": { "dry_run": { "type": "boolean", "default": false } }
+      },
+      "UpdateDatabaseOutput": {
+        "type": "object",
+        "required": ["dry_run", "added", "changed", "moved", "removed"],
+        "additionalProperties": false,
+        "description": "The files the update reads. Paths are relative to the archive root.",
+        "properties": {
+          "dry_run": { "type": "boolean" },
+          "added": { "type": "array", "items": { "type": "string" } },
+          "changed": { "type": "array", "items": { "type": "string" } },
+          "moved": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["from", "to"],
+              "additionalProperties": false,
+              "properties": { "from": { "type": "string" }, "to": { "type": "string" } }
+            }
+          },
+          "removed": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "ListBadAnswersOutput": {
+        "type": "object",
+        "required": ["entries"],
+        "additionalProperties": false,
+        "properties": { "entries": { "type": "array", "items": { "$ref": "reader.openapi.json#/components/schemas/QuestionEntry" } } }
+      },
+      "UpdateBadAnswerInput": {
+        "type": "object",
+        "required": ["question_id", "doc_id"],
+        "additionalProperties": false,
+        "properties": {
+          "question_id": { "type": "string" },
+          "doc_id": { "oneOf": [{ "$ref": "reader.openapi.json#/components/schemas/Id" }, { "type": "null" }], "description": "The document that answers it; null when the archive has no answer." }
+        }
+      }
+    }
+  }
+}

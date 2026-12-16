@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "question-log.schema.json",
+  "title": "knowthings question log entry",
+  "description": "One entry of the office's question log (docs/SPEC.md, \"Conversations\"). The log is a folder on the file server with one file per PC per day, named `<YYYY-MM-DD>_<pc>.jsonl`: UTF-8, one entry per line as JSON. Only the PC named in a file writes it, and only by adding lines; no entry is ever changed or removed. The reader writes `question` and `rating` entries, the keeper's program writes `resolution` entries. A question's state is its `question` entry with the first `rating` by the person who asked and the last `resolution`, matched by `question_id`; the API's `QuestionEntry` (reader.openapi.json) is that state.",
+  "oneOf": [
+    { "$ref": "#/$defs/Question" },
+    { "$ref": "#/$defs/Rating" },
+    { "$ref": "#/$defs/Resolution" }
+  ],
+  "$defs": {
+    "Written": {
+      "description": "Who wrote an entry, where and when.",
+      "type": "object",
+      "required": ["at", "person", "pc"],
+      "properties": {
+        "at": { "type": "string", "format": "date-time", "description": "When the entry was written, ISO 8601 with offset." },
+        "person": { "type": "string", "minLength": 1, "description": "The Windows user name of the person at the PC." },
+        "pc": { "type": "string", "minLength": 1, "description": "The PC's name, as in the file name." }
+      }
+    },
+    "QuestionId": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$",
+      "description": "Unique in the log: made by the reader from the PC's name, the time and a counter."
+    },
+    "Question": {
+      "description": "A question asked in the reader's window, with the answer given.",
+      "allOf": [{ "$ref": "#/$defs/Written" }],
+      "type": "object",
+      "required": ["kind", "question_id", "conversation_id", "question", "database_version", "read_up_to", "status", "ai_program", "sentences", "sources"],
+      "properties": {
+        "kind": { "const": "question" },
+        "question_id": { "$ref": "#/$defs/QuestionId" },
+        "conversation_id": { "type": "string", "minLength": 1, "description": "The conversation it belongs to; the question_id of its first question." },
+        "widen_of": { "$ref": "#/$defs/QuestionId", "description": "Present when it is the retry with wider words of that question." },
+        "question": { "type": "string", "minLength": 1 },
+        "database_version": { "type": "string" },
+        "read_up_to": { "$ref": "reader.openapi.json#/components/schemas/Date" },
+        "status": { "$ref": "reader.openapi.json#/components/schemas/Answer/properties/status" },
+        "ai_program": { "$ref": "reader.openapi.json#/components/schemas/Answer/properties/ai_program" },
+        "sentences": { "type": "array", "items": { "$ref": "reader.openapi.json#/components/schemas/Sentence" } },
+        "sources": { "type": "array", "maxItems": 10, "items": { "$ref": "reader.openapi.json#/components/schemas/Source" } }
+      }
+    },
+    "Rating": {
+      "description": "The rating of an answer by the person who asked. Only the first counts.",
+      "allOf": [{ "$ref": "#/$defs/Written" }],
+      "type": "object",
+      "required": ["kind", "question_id", "rating"],
+      "properties": {
+        "kind": { "const": "rating" },
+        "question_id": { "$ref": "#/$defs/QuestionId" },
+        "rating": { "$ref": "reader.openapi.json#/components/schemas/Rating" }
+      }
+    },
+    "Resolution": {
+      "description": "The keeper's choice for an answer rated bad. A later one replaces an earlier one.",
+      "allOf": [{ "$ref": "#/$defs/Written" }],
+      "type": "object",
+      "required": ["kind", "question_id", "doc_id"],
+      "properties": {
+        "kind": { "const": "resolution" },
+        "question_id": { "$ref": "#/$defs/QuestionId" },
+        "doc_id": {
+          "oneOf": [{ "$ref": "reader.openapi.json#/components/schemas/Id" }, { "type": "null" }],
+          "description": "The document that answers the question; null when the archive has no answer."
+        }
+      }
+    }
+  }
+}

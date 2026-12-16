@@ -8,21 +8,21 @@ Two programs (ADR-002), both for Windows only. Which part of the code goes into 
 
 | Part | Runs | Does |
 |---|---|---|
-| Builder | on the keeper's PC, with a screen of its own | shows what the archive holds: per project, how many files, how many were read, why the others were not, and the date of the last update. On the keeper's action it reads the new, changed, moved and removed files of the archive and the office's shared budget and schedule spreadsheet, takes their text (scans by character recognition, drawings by their titles, title blocks and notes), and writes the database to the office's file server |
+| Builder | on the keeper's PC, with a screen of its own | shows what the archive holds: per project, how many files, how many were read, why the others were not, and the date of the last update. On the keeper's action it reads the new, changed, moved and removed files of the archive and the office's shared budget and schedule spreadsheet, takes their text (scans by character recognition, drawings by their titles, title blocks and notes, mail files with their attachments; macOS resource-fork files are skipped; ADR-009), and writes the database to the office's file server |
 | Reader | installed on each office PC | takes the database from the file server, finds documents and answers questions. It never writes to the archive or to the database |
 
 ## The database
 
-One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The layout is the contract between the two programs; its exact form will live in `contracts/` and follows this table.
+One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The layout is the contract between the two programs; its exact form is `contracts/database.sql`, which follows this table. Ids of projects, files and documents are stable across versions; a passage's id is not and never leaves one version.
 
 | Table | One row is | Main columns |
 |---|---|---|
-| `meta` | a fact about this build | key, value: layout version, build time, the date up to which the archive was read, analyzer name and version, meaning model name and version, how vectors were cut to bytes and bits, counts |
+| `meta` | a fact about this build | key, value: layout version, build time, the date up to which the archive was read, the archive's root folder, analyzer name and version, meaning model name and version, how vectors were cut to bytes and bits, counts |
 | `project` | a project | project_id, folder name, name, start month, period, use, size, kind of client |
 | `project_alias` | a name the office uses for a project | alias (normalized), alias as written, project_id, source |
-| `card` | one basic fact of a project | project_id, field, text, the documents it rests on |
-| `file` | every file of the archive, read or not | file_id (stable hash of its address), project_id, path, folder, name, extension, state (read, not read), reason (model, photograph, render, duplicate, too large, error, no reader, empty), date, date precision |
-| `document` | a file whose text was read, or a sheet of the shared spreadsheet | doc_id = file_id, project_id, date, kind, pages, character count, copy_group (same text), version_group (same project and file-name skeleton) |
+| `card` | one basic fact of a project | project_id, field, text; the documents it rests on are rows of `card_source` (card, document) |
+| `file` | every file of the archive, read or not | file_id (stable hash of its address), project_id, path, folder, name, extension, size, modification time, state (read, not read), reason (model, photograph, render, duplicate, too large, error, no reader, empty), date, date precision |
+| `document` | a file whose text was read, or one part of a file: a sheet of the shared spreadsheet, an attachment of a mail | doc_id (= file_id for a whole file, a stable hash of the file and the part's name for a part), file_id, part, project_id, date, kind, pages, character count, byte count, copy_group (same text), version_group (same project and file-name skeleton) |
 | `passage` | a cut of a document | passage_id, doc_id, project_id, date, start byte, byte length |
 | `passage_text` | the text of a passage, as extracted | passage_id, text. A document's text is its passages in order; quotes are checked against it |
 | `document_index` | word index of a document | full-text index without stored content: file name, folder path, first line, body, body bigrams |
@@ -38,7 +38,7 @@ One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The l
 
 ## Answering a question
 
-AI is called once per question, to write the answer (ADR-003). The formulas are ADR-005's. Every number in the steps below is a setting with its starting value; how the settings are cut and chosen is under "Settings of the search".
+AI is called once per question to write the answer, and a second time when it asks for more passages (ADR-003, ADR-012). The formulas are ADR-005's. Every number in the steps below is a setting with its starting value; how the settings are cut and chosen is under "Settings of the search".
 
 | Step | Done by | What happens |
 |---|---|---|
@@ -48,8 +48,8 @@ AI is called once per question, to write the answer (ADR-003). The formulas are 
 | 4. Meaning list | code and the meaning model | the question is turned into a vector on the PC; the nearest passages give the best documents (starting value 200) |
 | 5. Fuse | code | the two lists are merged into one order |
 | 6. Reorder | code, on a PC with a graphics card only | a reordering model sorts the first documents again; a PC without one skips this step |
-| 7. Pick passages | code | the best passages of the documents, in their order, with project, file name and date in front, until the reading budget is full (starting value about 20,000 characters); the project's basic facts are added when the question names a project |
-| 8. Write the answer | AI | one call reads the passages, answers, and names only the sources it used, at most 10 (`docs/PRD.md`). When the passages do not hold the answer, it says so |
+| 7. Pick passages | code | the best passages of the first 3 documents of the fused order (starting value 5 each) and the best passage of each further document (ADR-007, ADR-012), with project, file name and date in front, until the reading budget is full (30,000 characters, ADR-011); the project's basic facts are added when the question names a project |
+| 8. Write the answer | AI | one call reads the passages, answers, and names only the sources it used, at most 10 (`docs/PRD.md`). When the passages do not hold the answer, it says so. Instead of saying so, it may ask once for more of up to 3 documents it was given; it then gets their next best passages (starting value 5 each, in the order of step 7) and answers in a second call, inside the same time limit (ADR-012) |
 | 9. Check the quotes | code | every quoted passage is looked up word for word in its document |
 
 Nothing judges who may see a document: everyone sees every document (`docs/PRD.md`).
@@ -70,7 +70,12 @@ Each step is cut by what is scarce in it, never by a score: a score's size diffe
 | What the AI reads | the AI's reading: longer is slower, and a long text gets its middle overlooked | a number of characters, filled in the fused order |
 | Sources shown | the person's attention | the sources the AI used, at most 10 |
 
-The values are chosen by a multi-objective search over the settings (list sizes, reading budget, weights) on the made question set split into a tuning half and a judging half: the settings on the best trade-off between the share of answering documents the AI picks and the time to answer are kept, the one within 30 seconds with the highest share is chosen, and every share is reported with its margin of error. The search runs again on the staff question set when the beta has built it (`docs/PLAN.md`).
+The values are chosen in two steps, with the rule fixed before the numbers are seen (user, 2026-12-16):
+
+1. A multi-objective search over the settings (list sizes, reading budget, weights) on the tuning half of the made question set keeps the settings on the best trade-off between the share of answering documents inside what the AI reads and the time, and narrows the reading budget to a few candidates.
+2. The candidates are run end to end on the judging half, every candidate on the same questions. The measure is the share of answerable questions whose answering document the AI names as a source. A candidate qualifies when at least 95% of its answers come within 30 seconds. Candidates are compared in pairs on the same questions (McNemar's test). The chosen value is the smallest reading budget whose share is not more than 2 points below the best qualifying candidate's, the 2 points being the difference the office treats as the same. The judging half is enlarged when it is too small to tell 2 points apart.
+
+Every share is reported with its 95% interval. The search runs again on the staff question set when the beta has built it (`docs/PLAN.md`).
 
 Words that differ but mean the same are found by the meaning list; no dictionary is kept. When the answer says the passages do not hold the answer, the reader offers to try again: one more AI call writes about 8 other words for the question, they are added to the word list at a lower weight, and steps 3 to 9 run again.
 
@@ -93,11 +98,11 @@ There are two ways to ask, over the same search:
 
 The reader opens itself to the AI program as the office rule says (code-manager skill, `references/ai-access.md`): one API that its own window also uses, an MCP server that wraps it, and a skill. It has no command for a terminal: people ask in the window and the AI program uses the MCP tools, so nobody needs one.
 
-Not specified yet: whether the AI program can be called without the person's own settings and skills (if it cannot, that call uses a key of the office).
+The answer call uses Claude Code with none of the person's settings, memory, skills, hooks or MCP servers and no tools; when Claude Code is missing or fails, Codex, which also reads the office's shared global instructions (ADR-010). The instruction asks for quotes exact to spacing and punctuation and never shortened. When no answer has come after 30 seconds, the reader shows the sources it found and says that the AI did not answer in time.
 
 ## API and MCP tools
 
-Each program serves its API and its MCP server on `127.0.0.1` only, checks the `Origin` header, and has no sign-in (ADR-006). The MCP tools are one per API operation, named as the office rule says. Every tool of the reader only reads.
+Each program serves its API and its MCP server on `127.0.0.1` only, checks the `Origin` header, and has no sign-in (ADR-006). The MCP tools are one per API operation, named as the office rule says, except the two operations of the window below. Every tool of the reader only reads. The operations, their inputs, outputs and errors are written once in `contracts/reader.openapi.json` and `contracts/admin.openapi.json`; the server answers them and owns the files. The core answers the server with the same shapes for what it computes (search, documents, projects, files, quotes, the update); it has no contract of its own. How the server reaches the core is decided with the core's first code (milestone 5).
 
 | Program | Port | MCP server |
 |---|---|---|
@@ -115,8 +120,9 @@ Reader:
 | `get_file` | whether a file of the archive was read, and why not if it was not |
 | `check_quote` | whether a text occurs word for word in a document, and where |
 | `list_questions` | entries of the office's question log, by date, person or rating |
+| `get_database` | the version the reader answers from, the date up to which the archive was read, and whether a newer version is being copied |
 
-Asking for an answer and rating it are done in the window only: an AI program that asks through the tools writes its own answer.
+Asking for an answer and rating it are done in the window only: an AI program that asks through the tools writes its own answer. They are the API operations `create_answer` and `update_answer`, which have no MCP tool.
 
 Keeper's program:
 
@@ -136,4 +142,4 @@ A skill for each program tells the AI program when to use which tool; the reader
 - Every answer can be rated good or bad, once, by the person who asked. Nothing else is asked of them.
 - The keeper's program lists the answers rated bad. For each, the keeper either picks the document that answers it, from candidates an AI program finds with the reader's search, or marks it as having no answer in the archive. The keeper's choice is added to the log as a new entry.
 
-The log is a folder on the file server with one file per PC per day, so that no two PCs write the same file. It is kept as long as the archive is. A follow-up question carries the last three questions and answers of its conversation.
+The log is a folder on the file server with one file per PC per day, so that no two PCs write the same file. Its entries are a question with its answer, a rating, and the keeper's resolution, each a line of JSON in the form of `contracts/question-log.schema.json`, which also says how the files are named and how the entries of one question are read together. It is kept as long as the archive is. A follow-up question carries the last three questions and answers of its conversation.

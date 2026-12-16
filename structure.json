@@ -2,7 +2,13 @@
   "version": 1,
   "parts": [
     {
-      "root": "."
+      "root": ".",
+      "check": "node --test \"tests/*.test.mjs\""
+    },
+    {
+      "root": "core",
+      "language": "rust",
+      "check": ["cargo clippy --workspace --all-targets -- -D warnings", "cargo test --workspace"]
     }
   ],
   "allow": []
