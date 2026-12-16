@@ -1,0 +1,291 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "core.schema.json",
+  "title": "One server / Rust child message",
+  "description": "One UTF-8 JSON object per line. stdin: Request. stdout: Reply only. Each executable supports Shared and its own group only, plus ErrorReply. Reject other operations with bad_input. Flush each line. Requests may interleave. For each id send zero or more progress replies and exactly one result or error. Match op to the request. On stdin EOF release sessions and exit.",
+  "oneOf": [{ "$ref": "#/$defs/Request" }, { "$ref": "#/$defs/Reply" }],
+  "$defs": {
+    "Id": { "type": "string", "minLength": 1, "description": "Unique among outstanding requests to this child. Every reply echoes it." },
+    "Turn": {
+      "type": "object",
+      "required": ["request", "question_id"],
+      "additionalProperties": false,
+      "properties": {
+        "request": { "$ref": "reader.openapi.json#/components/schemas/CreateAnswerInput" },
+        "question_id": { "$ref": "question-log.schema.json#/$defs/QuestionId" },
+        "history": { "$ref": "reader.openapi.json#/components/schemas/GetConversationOutput/properties/entries" }
+      },
+      "description": "The server allocates the log id. It is also the conversation id for a new conversation. Supply history in order to restore a session, omit for a new or still-open session. Progress follows create_answer. The server records any standalone rewrite with the completed answer."
+    },
+    "SharedRequest": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["id", "op", "input"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "get_document" }, "input": { "$ref": "reader.openapi.json#/components/schemas/GetDocumentInput" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "input"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "op": { "const": "stop" },
+            "input": {
+              "type": "object",
+              "required": ["target_id"],
+              "additionalProperties": false,
+              "properties": { "target_id": { "$ref": "#/$defs/Id" } },
+              "description": "Use a fresh id. Target the pending create_answer or live update_database id. On success terminate the target with stopped (answer error or stopped UpdateRun), then acknowledge. Unknown or finished target: not_found. Never stop after publication. Reads of stdin continue during work."
+            }
+          }
+        }
+      ]
+    },
+    "SharedReply": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["id", "op", "result"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "get_document" }, "result": { "$ref": "reader.openapi.json#/components/schemas/Document" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "result"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "stop" }, "result": { "$ref": "reader.openapi.json#/components/schemas/Empty" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "result"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "list_project_files" }, "result": { "$ref": "reader.openapi.json#/components/schemas/ListProjectFilesOutput" } }
+        }
+      ]
+    },
+    "ReaderRequest": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["id", "op", "input"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "op": { "const": "open_database" },
+            "input": {
+              "type": "object",
+              "required": ["database_file", "model_file"],
+              "additionalProperties": false,
+              "properties": { "database_file": { "type": "string", "minLength": 1 }, "model_file": { "type": "string", "minLength": 1 } },
+              "description": "Local checked copies on startup or switch. The database file name identifies its version. Keep the old version active on failure and pin in-flight requests to their starting version."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "input"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "search_documents" }, "input": { "$ref": "reader.openapi.json#/components/schemas/SearchDocumentsInput" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "input"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "list_projects" }, "input": { "$ref": "reader.openapi.json#/components/schemas/ListProjectsInput" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "input"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "get_project" }, "input": { "$ref": "reader.openapi.json#/components/schemas/GetProjectInput" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "input"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "get_file" }, "input": { "$ref": "reader.openapi.json#/components/schemas/GetFileInput" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "input"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "list_project_files" }, "input": { "$ref": "reader.openapi.json#/components/schemas/ListProjectFilesInput" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "input"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "check_quote" }, "input": { "$ref": "reader.openapi.json#/components/schemas/CheckQuoteInput" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "input"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "create_answer" }, "input": { "$ref": "#/$defs/Turn" } }
+        }
+      ]
+    },
+    "ReaderReply": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["id", "op", "result"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "op": { "const": "open_database" },
+            "result": { "$ref": "reader.openapi.json#/components/schemas/DatabaseState", "description": "New active version and dates, copying and progress null." }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "result"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "search_documents" }, "result": { "$ref": "reader.openapi.json#/components/schemas/SearchDocumentsOutput" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "result"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "list_projects" }, "result": { "$ref": "reader.openapi.json#/components/schemas/ListProjectsOutput" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "result"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "get_project" }, "result": { "$ref": "reader.openapi.json#/components/schemas/Project" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "result"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "get_file" }, "result": { "$ref": "reader.openapi.json#/components/schemas/File" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "result"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "check_quote" }, "result": { "$ref": "reader.openapi.json#/components/schemas/CheckQuoteOutput" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "progress"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "create_answer" }, "progress": { "$ref": "reader.openapi.json#/components/schemas/AnswerProgress" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "result"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "create_answer" }, "result": { "$ref": "reader.openapi.json#/components/schemas/Answer" } }
+        }
+      ]
+    },
+    "KeeperRequest": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["id", "op", "input"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "op": { "const": "configure" },
+            "input": { "$ref": "admin.openapi.json#/components/schemas/KeeperSettings", "description": "Sent at startup and after saving settings. A running update retains its original settings." }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "input"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "get_archive" }, "input": { "$ref": "reader.openapi.json#/components/schemas/Empty" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "input"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "list_project_files" }, "input": { "$ref": "admin.openapi.json#/components/schemas/ListProjectFilesInput" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "input"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "op": { "const": "list_candidates" },
+            "input": { "$ref": "reader.openapi.json#/components/schemas/QuestionEntry", "description": "The server looks up the unresolved question by id. The keeper uses the published database." }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "input"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "update_database" }, "input": { "$ref": "admin.openapi.json#/components/schemas/UpdateDatabaseInput" } }
+        }
+      ]
+    },
+    "KeeperReply": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["id", "op", "result"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "configure" }, "result": { "$ref": "reader.openapi.json#/components/schemas/Empty" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "result"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "get_archive" }, "result": { "$ref": "admin.openapi.json#/components/schemas/Archive" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "result"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "list_candidates" }, "result": { "$ref": "reader.openapi.json#/components/schemas/SearchDocumentsOutput" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "progress"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "op": { "const": "update_database" },
+            "progress": {
+              "oneOf": [
+                { "$ref": "admin.openapi.json#/components/schemas/UpdateDatabaseOutput", "properties": { "dry_run": { "const": false } } },
+                { "$ref": "admin.openapi.json#/components/schemas/UpdateRun", "properties": { "state": { "enum": ["running"] } } }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "result"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "op": { "const": "update_database" },
+            "result": {
+              "oneOf": [
+                { "$ref": "admin.openapi.json#/components/schemas/UpdateDatabaseOutput", "properties": { "dry_run": { "const": true } } },
+                { "$ref": "admin.openapi.json#/components/schemas/UpdateRun", "properties": { "state": { "enum": ["done", "failed", "stopped"] } } }
+              ]
+            }
+          }
+        }
+      ],
+      "description": "For dry_run return only the preview. For a live update emit the plan with dry_run false first (the HTTP start response), then running snapshots and one terminal UpdateRun. The server retains the last snapshot for get_update, even after the window closes. Report a run failure in failed state. Before start use an error reply."
+    },
+    "ErrorReply": {
+      "type": "object",
+      "required": ["id", "error"],
+      "additionalProperties": false,
+      "properties": { "id": { "$ref": "#/$defs/Id" }, "error": { "$ref": "reader.openapi.json#/components/schemas/Error" } },
+      "description": "Terminal for any request. Invalid input with a usable id: bad_input. The server fails outstanding requests with core_failed on child exit or invalid output."
+    },
+    "Request": { "oneOf": [{ "$ref": "#/$defs/SharedRequest" }, { "$ref": "#/$defs/ReaderRequest" }, { "$ref": "#/$defs/KeeperRequest" }] },
+    "Reply": { "oneOf": [{ "$ref": "#/$defs/SharedReply" }, { "$ref": "#/$defs/ReaderReply" }, { "$ref": "#/$defs/KeeperReply" }, { "$ref": "#/$defs/ErrorReply" }] }
+  }
+}

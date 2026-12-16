@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { BackNavigation } from '../../components/back-navigation/BackNavigation';
 import { ErrorState } from '../../components/error-state/ErrorState';
-import { FileTable } from '../../components/file-table/FileTable';
+import { FileTable, projectFiles } from '../../components/file-table/FileTable';
 import { PageHeader } from '../../components/page-header/PageHeader';
 import { PassagePanel } from '../../components/passage-panel/PassagePanel';
 import { Spinner } from '../../components/spinner/Spinner';
@@ -12,7 +12,7 @@ import { go } from '../../lib/use-route';
 
 export function ArchiveProject({ folder }: { folder: string }) {
   const { data, error } = useLoaded(
-    () => keeperApi.list_project_files({ folder_name: folder }),
+    () => projectFiles((cursor) => keeperApi.list_project_files({ folder_name: folder, cursor })),
     [folder],
   );
   const [openId, open] = useState<number | null>(null);

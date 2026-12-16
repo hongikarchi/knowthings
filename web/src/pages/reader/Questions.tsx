@@ -11,7 +11,7 @@ import { SearchBar } from '../../components/search-bar/SearchBar';
 import { Select } from '../../components/select/Select';
 import { Table, TableCell, TableHead, TableRow } from '../../components/table/Table';
 import { readerApi } from '../../lib/reader-api';
-import type { ListQuestionsInput, QuestionEntry } from '../../lib/reader-types';
+import type { ListQuestionsInput } from '../../lib/reader-types';
 import { useLoaded } from '../../lib/use-loaded';
 import { go } from '../../lib/use-route';
 import { timeWords } from '../../lib/words';
@@ -25,12 +25,6 @@ interface Filters {
 }
 const none: Filters = { text: '', person: '', rating: '', range: null };
 
-/** The text search is the window's own: the contract filters by date, person and rating only. */
-export const holds = (e: QuestionEntry, text: string): boolean =>
-  [e.question, ...e.sentences.map((s) => s.text)].some((t) =>
-    t.toLowerCase().includes(text.trim().toLowerCase()),
-  );
-
 export function Questions() {
   const [filters, setFilters] = useState(none);
   const [cleared, setCleared] = useState(0);
@@ -43,13 +37,14 @@ export function Questions() {
   const { data, error } = useLoaded(
     () =>
       readerApi.list_questions({
+        ...(text.trim() ? { text: text.trim() } : {}),
         ...(person ? { person } : {}),
         ...(rating ? { rating: rating as NonNullable<ListQuestionsInput['rating']> } : {}),
         ...(range ?? {}),
       }),
-    [person, rating, range],
+    [text, person, rating, range],
   );
-  const rows = data?.entries.filter((e) => holds(e, text));
+  const rows = data?.entries;
   const filtered = filters !== none;
   const clear = () => {
     setFilters(none);

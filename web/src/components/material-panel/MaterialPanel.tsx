@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { ArchiveDocument, DocumentRef } from '../../lib/reader-types';
+import type { ReaderApi, DocumentRef } from '../../lib/reader-types';
 import { DetailPanel } from '../detail-panel/DetailPanel';
 import { DocumentList } from '../document-list/DocumentList';
 import { PassagePanel, type PassageTarget } from '../passage-panel/PassagePanel';
@@ -25,8 +25,8 @@ export interface MaterialPanelProps {
   onOpen: (doc_id: number) => void;
   onBack: () => void;
   onClose: () => void;
-  load: (input: { doc_id: number }) => Promise<ArchiveDocument>;
-  open: (input: { doc_id: number; what: 'file' | 'folder' }) => Promise<void>;
+  load: ReaderApi['get_document'];
+  open: ReaderApi['open_file'];
   /** The actions of an open document, after those that open the original. */
   actions?: (doc_id: number) => ReactNode;
 }

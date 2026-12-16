@@ -3,7 +3,7 @@
   "info": {
     "title": "knowthings keeper's program API",
     "version": "1",
-    "description": "The keeper's program's API (docs/SPEC.md, \"API and MCP tools\"). Its own window and the MCP server `knowthings-admin` both call it. The same rules as reader.openapi.json: POST /api/<operationId> with a JSON body, an operation marked `x-mcp` is an MCP tool of the same name, 127.0.0.1 only, Origin checked, no sign-in. Shapes shared with the reader are taken from reader.openapi.json.",
+    "description": "The keeper's program's API (docs/SPEC.md, \"API and MCP tools\"). Its own window and the MCP server `knowthings-admin` both call it. The same rules as reader.openapi.json: POST /api/<operationId> with a JSON body, only operations marked `x-mcp` are also tools of the same name, 127.0.0.1 only, Origin checked, no sign-in. Shapes shared with the reader are taken from reader.openapi.json.",
     "x-mcp-server": "knowthings-admin"
   },
   "servers": [{ "url": "http://127.0.0.1:47191" }],
@@ -16,21 +16,23 @@
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "reader.openapi.json#/components/schemas/Empty" } } } },
         "responses": {
           "200": { "description": "The archive's state.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Archive" } } } },
-          "403": { "$ref": "reader.openapi.json#/components/responses/OriginRefused" }
+          "403": { "$ref": "reader.openapi.json#/components/responses/OriginRefused" },
+          "503": { "$ref": "reader.openapi.json#/components/responses/Unavailable" }
         }
       }
     },
     "/api/update_database": {
       "post": {
         "operationId": "update_database",
-        "summary": "Starts an update: reads the new, changed, moved and removed files and publishes a new database version. With `dry_run` it only returns what would be added, changed, moved and removed. Call get_archive to follow a started update.",
+        "summary": "Starts an update and publishes a new version, or with dry_run only previews file changes and estimated minutes. Follow a started update with get_update.",
         "x-mcp": { "readOnlyHint": false, "destructiveHint": true },
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateDatabaseInput" } } } },
         "responses": {
           "200": { "description": "What would change (dry_run), or that the update has started.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateDatabaseOutput" } } } },
           "400": { "$ref": "reader.openapi.json#/components/responses/BadInput" },
           "403": { "$ref": "reader.openapi.json#/components/responses/OriginRefused" },
-          "409": { "$ref": "reader.openapi.json#/components/responses/Conflict" }
+          "409": { "$ref": "reader.openapi.json#/components/responses/Conflict" },
+          "503": { "$ref": "reader.openapi.json#/components/responses/Unavailable" }
         }
       }
     },
@@ -42,21 +44,130 @@
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "reader.openapi.json#/components/schemas/Empty" } } } },
         "responses": {
           "200": { "description": "The unresolved entries.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListBadAnswersOutput" } } } },
-          "403": { "$ref": "reader.openapi.json#/components/responses/OriginRefused" }
+          "403": { "$ref": "reader.openapi.json#/components/responses/OriginRefused" },
+          "503": { "$ref": "reader.openapi.json#/components/responses/Unavailable" }
         }
       }
     },
     "/api/update_bad_answer": {
       "post": {
         "operationId": "update_bad_answer",
-        "summary": "Records the document that answers a question rated bad, or that the archive has no answer; adds the choice to the log as a new entry. Candidates come from the reader's search_documents.",
+        "summary": "Records the document that answers a question rated bad, or that the archive has no answer; adds the choice to the log as a new entry. Call list_candidates first to see possible documents.",
         "x-mcp": { "readOnlyHint": false, "destructiveHint": true },
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateBadAnswerInput" } } } },
         "responses": {
           "200": { "description": "The entry with its resolution.", "content": { "application/json": { "schema": { "$ref": "reader.openapi.json#/components/schemas/QuestionEntry" } } } },
           "400": { "$ref": "reader.openapi.json#/components/responses/BadInput" },
           "403": { "$ref": "reader.openapi.json#/components/responses/OriginRefused" },
-          "404": { "$ref": "reader.openapi.json#/components/responses/NotFound" }
+          "404": { "$ref": "reader.openapi.json#/components/responses/NotFound" },
+          "503": { "$ref": "reader.openapi.json#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/api/list_project_files": {
+      "post": {
+        "operationId": "list_project_files",
+        "summary": "Call get_archive first. Lists a page of files by folder name, including unread files and their reasons.",
+        "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListProjectFilesInput" } } } },
+        "responses": {
+          "200": { "description": "Files in a stable order within one database version.", "content": { "application/json": { "schema": { "$ref": "reader.openapi.json#/components/schemas/ListProjectFilesOutput" } } } },
+          "400": { "$ref": "reader.openapi.json#/components/responses/BadInput" },
+          "403": { "$ref": "reader.openapi.json#/components/responses/OriginRefused" },
+          "404": { "$ref": "reader.openapi.json#/components/responses/NotFound" },
+          "503": { "$ref": "reader.openapi.json#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/api/open_file": {
+      "post": {
+        "operationId": "open_file",
+        "summary": "Window only. Opens the indexed original or its containing folder by document id. Never accepts a path from the caller.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "reader.openapi.json#/components/schemas/OpenFileInput" } } } },
+        "responses": {
+          "200": { "description": "Opened.", "content": { "application/json": { "schema": { "$ref": "reader.openapi.json#/components/schemas/Empty" } } } },
+          "400": { "$ref": "reader.openapi.json#/components/responses/BadInput" },
+          "403": { "$ref": "reader.openapi.json#/components/responses/OriginRefused" },
+          "404": { "$ref": "reader.openapi.json#/components/responses/NotFound" },
+          "503": { "$ref": "reader.openapi.json#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/api/get_settings": {
+      "post": {
+        "operationId": "get_settings",
+        "summary": "Window only. Reads the local settings including installer defaults.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "reader.openapi.json#/components/schemas/Empty" } } } },
+        "responses": {
+          "200": { "description": "Current settings.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/KeeperSettings" } } } },
+          "403": { "$ref": "reader.openapi.json#/components/responses/OriginRefused" }
+        }
+      }
+    },
+    "/api/update_settings": {
+      "post": {
+        "operationId": "update_settings",
+        "summary": "Window only. Replaces the local settings.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/KeeperSettings" } } } },
+        "responses": {
+          "200": { "description": "Saved settings.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/KeeperSettings" } } } },
+          "400": { "$ref": "reader.openapi.json#/components/responses/BadInput" },
+          "403": { "$ref": "reader.openapi.json#/components/responses/OriginRefused" }
+        }
+      }
+    },
+    "/api/get_document": {
+      "post": {
+        "operationId": "get_document",
+        "summary": "Reads an indexed document or byte range from the published version by document id.",
+        "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "reader.openapi.json#/components/schemas/GetDocumentInput" } } } },
+        "responses": {
+          "200": { "description": "Document and text.", "content": { "application/json": { "schema": { "$ref": "reader.openapi.json#/components/schemas/Document" } } } },
+          "400": { "$ref": "reader.openapi.json#/components/responses/BadInput" },
+          "403": { "$ref": "reader.openapi.json#/components/responses/OriginRefused" },
+          "404": { "$ref": "reader.openapi.json#/components/responses/NotFound" },
+          "503": { "$ref": "reader.openapi.json#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/api/list_candidates": {
+      "post": {
+        "operationId": "list_candidates",
+        "summary": "Call list_bad_answers first. Finds candidate documents for one unresolved entry using AI and the same search as the reader.",
+        "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListCandidatesInput" } } } },
+        "responses": {
+          "200": { "description": "Ranked candidates with passages, best first.", "content": { "application/json": { "schema": { "$ref": "reader.openapi.json#/components/schemas/SearchDocumentsOutput" } } } },
+          "400": { "$ref": "reader.openapi.json#/components/responses/BadInput" },
+          "403": { "$ref": "reader.openapi.json#/components/responses/OriginRefused" },
+          "404": { "$ref": "reader.openapi.json#/components/responses/NotFound" },
+          "503": { "$ref": "reader.openapi.json#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/api/get_update": {
+      "post": {
+        "operationId": "get_update",
+        "summary": "Returns the current or last update, including progress and file failures. Poll after update_database or when reopening the window.",
+        "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "reader.openapi.json#/components/schemas/Empty" } } } },
+        "responses": {
+          "200": { "description": "The update state, none before any run.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateRun" } } } },
+          "403": { "$ref": "reader.openapi.json#/components/responses/OriginRefused" }
+        }
+      }
+    },
+    "/api/stop_update": {
+      "post": {
+        "operationId": "stop_update",
+        "summary": "Window only. Stops the running update before publication. A finished publication cannot be stopped.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "reader.openapi.json#/components/schemas/Empty" } } } },
+        "responses": {
+          "200": { "description": "Stopped. Read the result with get_update.", "content": { "application/json": { "schema": { "$ref": "reader.openapi.json#/components/schemas/Empty" } } } },
+          "403": { "$ref": "reader.openapi.json#/components/responses/OriginRefused" },
+          "404": { "$ref": "reader.openapi.json#/components/responses/NotFound" },
+          "503": { "$ref": "reader.openapi.json#/components/responses/Unavailable" }
         }
       }
     }
@@ -107,11 +218,12 @@
       },
       "UpdateDatabaseOutput": {
         "type": "object",
-        "required": ["dry_run", "added", "changed", "moved", "removed"],
+        "required": ["dry_run", "added", "changed", "moved", "removed", "minutes"],
         "additionalProperties": false,
         "description": "The files the update reads. Paths are relative to the archive root.",
         "properties": {
           "dry_run": { "type": "boolean" },
+          "minutes": { "type": "integer", "minimum": 0, "description": "Estimated duration in whole minutes, rounded up." },
           "added": { "type": "array", "items": { "type": "string" } },
           "changed": { "type": "array", "items": { "type": "string" } },
           "moved": {
@@ -140,6 +252,60 @@
           "question_id": { "type": "string" },
           "doc_id": { "oneOf": [{ "$ref": "reader.openapi.json#/components/schemas/Id" }, { "type": "null" }], "description": "The document that answers it; null when the archive has no answer." }
         }
+      },
+      "ListProjectFilesInput": {
+        "type": "object",
+        "required": ["folder_name"],
+        "additionalProperties": false,
+        "properties": {
+          "folder_name": { "type": "string", "description": "The folder_name returned by get_archive, also for files outside projects." },
+          "cursor": { "$ref": "reader.openapi.json#/components/schemas/ListProjectFilesInput/properties/cursor" },
+          "limit": { "$ref": "reader.openapi.json#/components/schemas/ListProjectFilesInput/properties/limit" }
+        }
+      },
+      "ListCandidatesInput": {
+        "type": "object",
+        "required": ["question_id"],
+        "additionalProperties": false,
+        "properties": { "question_id": { "type": "string", "minLength": 1 } }
+      },
+      "KeeperSettings": {
+        "type": "object",
+        "required": ["archive_folders", "publish_folder", "spreadsheet"],
+        "additionalProperties": false,
+        "properties": {
+          "archive_folders": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+          "publish_folder": { "type": "string" },
+          "spreadsheet": { "type": "string" }
+        }
+      },
+      "UpdateRun": {
+        "description": "One run at a time. Only done means published, even when individual files failed. Stopped and failed never publish. Counts are snapshots, files_to_do is the total, seconds_left is zero after the run. Before the first run use none, list and zero counts.",
+        "type": "object",
+        "required": ["state", "step", "files_done", "files_to_do", "seconds_left", "read", "failed"],
+        "additionalProperties": false,
+        "properties": {
+          "state": { "enum": ["none", "running", "done", "stopped", "failed"] },
+          "step": { "enum": ["list", "read", "index", "publish"] },
+          "files_done": { "type": "integer", "minimum": 0 },
+          "files_to_do": { "type": "integer", "minimum": 0 },
+          "seconds_left": { "type": "integer", "minimum": 0 },
+          "read": { "type": "integer", "minimum": 0, "description": "Files successfully read." },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["path", "why"],
+              "additionalProperties": false,
+              "properties": { "path": { "type": "string", "minLength": 1 }, "why": { "type": "string", "minLength": 1 } }
+            }
+          },
+          "error": { "$ref": "reader.openapi.json#/components/schemas/Error" }
+        },
+        "oneOf": [
+          { "properties": { "state": { "const": "failed" } }, "required": ["error"] },
+          { "properties": { "state": { "enum": ["none", "running", "done", "stopped"] }, "error": false } }
+        ]
       }
     }
   }

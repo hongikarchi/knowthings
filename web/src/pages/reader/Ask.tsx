@@ -15,7 +15,7 @@ import { StepList } from '../../components/step-list/StepList';
 import { Workspace } from '../../components/workspace/Workspace';
 import {
   isRunning,
-  quoteFrom,
+  citationFrom,
   shownDocuments,
   targetOf,
   type Conversation,
@@ -119,7 +119,12 @@ export function Ask(props: AskProps) {
             onOpen={(doc_id) =>
               pick(
                 followed.key,
-                targetOf(doc_id, followed.found, quoteFrom(doc_id, followed.answer)),
+                targetOf(
+                  doc_id,
+                  followed.found,
+                  citationFrom(doc_id, followed.answer),
+                  followed.answer?.database_version,
+                ),
               )
             }
             onBack={() => pick(followed.key, null)}
@@ -215,7 +220,7 @@ function TurnView({ turn, ref, followUp, busy, followed, onPick, onAsk, onRate }
             sentences={answer.sentences}
             onCite={(c) => {
               const source = answer.sources.find((s) => s.number === c.source);
-              if (source) onPick(targetOf(source.doc_id, found, c.quote));
+              if (source) onPick(targetOf(source.doc_id, found, c, answer.database_version));
             }}
           />
         )}

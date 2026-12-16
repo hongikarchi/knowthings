@@ -12,7 +12,7 @@ const html = (target: { doc_id: number; mark: null } | null) =>
       onBack={() => {}}
       onClose={() => {}}
       load={() => new Promise(() => {})}
-      open={async () => {}}
+      open={async () => ({})}
     />,
   );
 

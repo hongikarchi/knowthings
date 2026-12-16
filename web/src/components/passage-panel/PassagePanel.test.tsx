@@ -7,7 +7,7 @@ test('until the document has come the panel says so and offers nothing to open',
     <PassagePanel
       target={{ doc_id: 101, mark: null }}
       load={() => new Promise(() => {})}
-      open={async () => {}}
+      open={async () => ({})}
       onClose={() => {}}
     />,
   );

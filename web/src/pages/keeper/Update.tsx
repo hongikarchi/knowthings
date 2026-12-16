@@ -29,12 +29,13 @@ const leftWords = (seconds: number): string =>
     window does not stop it; the screen asks after it. */
 export function Update({ onPublished }: { onPublished: () => void }) {
   const [run, setRun] = useState<UpdateRun | null>(null);
-  const [preview, setPreview] = useState<(UpdateDatabaseOutput & { minutes: number }) | null>(null);
+  const [preview, setPreview] = useState<UpdateDatabaseOutput | null>(null);
   /** The result of an update that ended before is left behind by looking at a new preview. */
   const [again, setAgain] = useState(false);
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const state = run?.state;
+  const failure = error ?? (run?.state === 'failed' ? run.error.message : null);
   const showing = state === 'running' || (state && state !== 'none' && !again) ? 'run' : 'preview';
 
   useEffect(() => {
@@ -52,8 +53,8 @@ export function Update({ onPublished }: { onPublished: () => void }) {
   useEffect(() => {
     if (!state || showing !== 'preview') return;
     let live = true;
-    Promise.all([keeperApi.update_database({ dry_run: true }), keeperApi.estimate_update()]).then(
-      ([changes, time]) => live && setPreview({ ...changes, ...time }),
+    keeperApi.update_database({ dry_run: true }).then(
+      (changes) => live && setPreview(changes),
       (e: unknown) => live && setError(errorWords(e)),
     );
     return () => {
@@ -82,7 +83,7 @@ export function Update({ onPublished }: { onPublished: () => void }) {
       <PageHeader line="회사 서버에서 새로 생기거나 바뀐 파일을 읽어, 알것이 찾아볼 자료를 새로 만듭니다.">
         업데이트
       </PageHeader>
-      {error && <ErrorState cause={error}>업데이트하지 못했습니다.</ErrorState>}
+      {failure && <ErrorState cause={failure}>업데이트하지 못했습니다.</ErrorState>}
 
       {showing === 'preview' && !preview && !error && (
         <Spinner label="true">바뀐 파일을 확인하는 중</Spinner>

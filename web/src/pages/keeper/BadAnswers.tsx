@@ -72,7 +72,7 @@ function Open({
   children: ReactNode;
 }) {
   const candidates = useLoaded(
-    async () => (await keeperApi.search_documents({ question: entry.question })).documents,
+    () => keeperApi.list_candidates({ question_id: entry.question_id }),
     [entry.question_id],
   );
   const [target, setTarget] = useState<PassageTarget | null>(null);
@@ -93,7 +93,7 @@ function Open({
       setError(errorWords(e));
     }
   };
-  const found = candidates.data ?? [];
+  const found = candidates.data?.documents ?? [];
   const material = {
     question: entry.question,
     kind: '답이 있을 만한 문서',
@@ -108,7 +108,9 @@ function Open({
         <MaterialPanel
           material={material}
           target={target}
-          onOpen={(doc_id) => open(targetOf(doc_id, found, null))}
+          onOpen={(doc_id) =>
+            open(targetOf(doc_id, found, null, candidates.data?.database_version))
+          }
           onBack={() => setTarget(null)}
           onClose={close}
           load={keeperApi.get_document}
@@ -130,7 +132,7 @@ function Open({
               sentences={entry.sentences}
               onCite={(c) => {
                 const source = entry.sources.find((s) => s.number === c.source);
-                if (source) open(targetOf(source.doc_id, found, c.quote));
+                if (source) open(targetOf(source.doc_id, found, c, entry.database_version));
               }}
             />
           ) : (

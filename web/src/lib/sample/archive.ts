@@ -8,6 +8,7 @@ import type {
   DatePrecision,
   DocumentRef,
   FileCounts,
+  FilePageInput,
   GetDocumentInput,
   Passage,
   ProjectFacts,
@@ -329,6 +330,8 @@ export function place(doc_id: number, text: string): Passage {
 
 export async function getDocument(input: GetDocumentInput): Promise<ArchiveDocument> {
   await wait(250);
+  if (input.database_version !== undefined && input.database_version !== VERSION)
+    fail('not_found', '답변에 사용한 자료를 찾을 수 없습니다.');
   const d = documentOf(input.doc_id);
   const bytes = byteLength(d.text);
   const start = input.start_byte ?? 0;
@@ -350,7 +353,7 @@ export async function getDocument(input: GetDocumentInput): Promise<ArchiveDocum
 }
 
 /** The best passage of each document, as the search gives it. */
-const bestPassage: Record<number, string> = {
+export const bestPassage: Record<number, string> = {
   101: '설계비는 금 사천팔백만 원(₩48,000,000)으로 하고 부가가치세는 따로 계산한다.',
   102: '추가 설계비를 계산하여 다음 회의 전에 보내기로 하였다.',
   103: '설계비를 육백만 원 늘려 모두 오천사백만 원(₩54,000,000)으로 한다.',
@@ -444,3 +447,17 @@ export const countsOf = (list: ArchiveFile[]): FileCounts => {
 
 export const filesOf = (project_id: number): ArchiveFile[] =>
   files.filter((f) => f.project?.project_id === project_id);
+
+export function filePage(project_id: number, { cursor, limit = 100 }: FilePageInput) {
+  if (!projects.some((p) => p.project_id === project_id))
+    fail('not_found', '프로젝트를 찾을 수 없습니다.');
+  const rows = filesOf(project_id);
+  const start = cursor === undefined ? 0 : rows.findIndex((f) => String(f.file_id) === cursor);
+  if (start < 0 || !Number.isInteger(limit) || limit < 1 || limit > 200)
+    fail('bad_input', '잘못된 파일 목록 범위입니다.');
+  const next = rows[start + limit];
+  return {
+    files: rows.slice(start, start + limit),
+    next_cursor: next ? String(next.file_id) : null,
+  };
+}

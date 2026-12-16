@@ -62,6 +62,7 @@ export interface SearchDocumentsOutput {
 }
 
 export interface GetDocumentInput {
+  database_version?: string;
   doc_id: number;
   start_byte?: number;
   end_byte?: number;
@@ -126,6 +127,7 @@ export interface Source extends DocumentRef {
 
 export interface Citation {
   source: number;
+  passage: Pick<Passage, 'start_byte' | 'byte_length'>;
   quote: { text: string; start_byte: number } | null;
 }
 
@@ -149,12 +151,15 @@ export interface Answer {
 }
 
 export interface CreateAnswerInput {
+  request_id: string;
   question: string;
   conversation_id?: string;
   widen?: string;
 }
 
 export interface QuestionEntry {
+  database_version: string;
+  standalone?: string;
   question_id: string;
   conversation_id: string;
   asked_at: string;
@@ -168,6 +173,8 @@ export interface QuestionEntry {
 }
 
 export interface ListQuestionsInput {
+  question_id?: string;
+  text?: string;
   from?: string;
   to?: string;
   person?: string;
@@ -175,39 +182,39 @@ export interface ListQuestionsInput {
   cursor?: string;
 }
 
+export interface CopyProgress {
+  what: 'documents' | 'search';
+  percent: number;
+}
+
 export interface DatabaseState {
+  progress: CopyProgress | null;
   database_version: string | null;
   built_at: string | null;
   read_up_to: string | null;
   copying: string | null;
 }
 
-/** The operations of the contract the reader's window calls. */
-export interface ReaderOperations {
-  search_documents(input: SearchDocumentsInput): Promise<SearchDocumentsOutput>;
-  get_document(input: GetDocumentInput): Promise<ArchiveDocument>;
-  list_projects(input: { text?: string }): Promise<{ projects: ProjectFacts[] }>;
-  get_project(input: { project_id: number }): Promise<Project>;
-  list_questions(
-    input: ListQuestionsInput,
-  ): Promise<{ entries: QuestionEntry[]; next_cursor: string | null }>;
-  get_database(): Promise<DatabaseState>;
-  /** `onProgress` is not in the contract: see AnswerProgress. */
-  create_answer(
-    input: CreateAnswerInput,
-    onProgress?: (progress: AnswerProgress) => void,
-  ): Promise<Answer>;
-  update_answer(input: { question_id: string; rating: Rating }): Promise<QuestionEntry>;
+export type AnswerProgress =
+  | { step: 'understand' | 'check' }
+  | { step: 'search'; standalone?: string }
+  | { step: 'write'; documents: RankedDocument[] };
+
+export interface ConversationSummary {
+  conversation_id: string;
+  title: string;
+  last: string;
+  count: number;
 }
 
-// What SPEC's screens need and the contract does not say yet. Each is a question for the contract, to be settled
-// before the server is written.
+export interface FilePageInput {
+  cursor?: string;
+  limit?: number;
+}
 
-/** Which step of a question is running, the question a follow-up was turned into, and the documents found. */
-export interface AnswerProgress {
-  step: 'understand' | 'search' | 'write' | 'check';
-  standalone?: string;
-  documents?: RankedDocument[];
+export interface FilePage {
+  files: ArchiveFile[];
+  next_cursor: string | null;
 }
 
 export interface ReaderSettings {
@@ -221,14 +228,28 @@ export interface Connection {
   file_server: boolean;
 }
 
-export interface ReaderExtras {
-  list_project_files(input: { project_id: number }): Promise<{ files: ArchiveFile[] }>;
+/** The window receives progress lines through callbacks and the terminal result through the promise. */
+export interface ReaderApi {
+  search_documents(input: SearchDocumentsInput): Promise<SearchDocumentsOutput>;
+  get_document(input: GetDocumentInput): Promise<ArchiveDocument>;
+  list_projects(input: { text?: string }): Promise<{ projects: ProjectFacts[] }>;
+  get_project(input: { project_id: number }): Promise<Project>;
+  list_project_files(input: { project_id: number } & FilePageInput): Promise<FilePage>;
+  list_questions(
+    input: ListQuestionsInput,
+  ): Promise<{ entries: QuestionEntry[]; next_cursor: string | null }>;
+  list_conversations(): Promise<{ conversations: ConversationSummary[] }>;
+  get_conversation(input: { conversation_id: string }): Promise<{ entries: QuestionEntry[] }>;
+  get_database(): Promise<DatabaseState>;
+  create_answer(
+    input: CreateAnswerInput,
+    onProgress?: (progress: AnswerProgress) => void,
+  ): Promise<Answer>;
+  stop_answer(input: { request_id: string }): Promise<Record<string, never>>;
+  update_answer(input: { question_id: string; rating: Rating }): Promise<QuestionEntry>;
   get_settings(): Promise<ReaderSettings>;
   update_settings(input: ReaderSettings): Promise<ReaderSettings>;
   get_connection(): Promise<Connection>;
-  /** Copies the database and then the search file for the first time; calls back with 0 to 100 for each. */
-  copy_database(onProgress: (what: 'documents' | 'search', percent: number) => void): Promise<void>;
-  open_file(input: { doc_id: number; what: 'file' | 'folder' }): Promise<void>;
+  copy_database(onProgress: (progress: CopyProgress) => void): Promise<DatabaseState>;
+  open_file(input: { doc_id: number; what: 'file' | 'folder' }): Promise<Record<string, never>>;
 }
-
-export type ReaderApi = ReaderOperations & ReaderExtras;

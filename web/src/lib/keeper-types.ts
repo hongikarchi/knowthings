@@ -1,13 +1,13 @@
 // The shapes of contracts/admin.openapi.json, by the same names. Shapes shared with the reader come from its file,
 // as in the contracts.
 import type {
-  ArchiveDocument,
-  ArchiveFile,
+  ApiError,
+  FilePage,
+  FilePageInput,
   FileCounts,
-  GetDocumentInput,
+  ReaderApi,
   ProjectRef,
   QuestionEntry,
-  SearchDocumentsInput,
   SearchDocumentsOutput,
 } from './reader-types';
 
@@ -27,32 +27,25 @@ export interface Archive {
 
 export interface UpdateDatabaseOutput {
   dry_run: boolean;
+  minutes: number;
   added: string[];
   changed: string[];
   moved: { from: string; to: string }[];
   removed: string[];
 }
 
-export interface KeeperOperations {
-  get_archive(): Promise<Archive>;
-  update_database(input: { dry_run?: boolean }): Promise<UpdateDatabaseOutput>;
-  list_bad_answers(): Promise<{ entries: QuestionEntry[] }>;
-  update_bad_answer(input: { question_id: string; doc_id: number | null }): Promise<QuestionEntry>;
-}
-
-// What SPEC's screens need and the contract does not say yet, as in reader-types.ts.
-
 export type UpdateStep = 'list' | 'read' | 'index' | 'publish';
 
-export interface UpdateRun {
-  state: 'none' | 'running' | 'done' | 'stopped';
+export type UpdateRun = (
+  { state: 'none' | 'running' | 'done' | 'stopped' } | { state: 'failed'; error: ApiError }
+) & {
   step: UpdateStep;
   files_done: number;
   files_to_do: number;
   seconds_left: number;
   read: number;
   failed: { path: string; why: string }[];
-}
+};
 
 export interface KeeperSettings {
   archive_folders: string[];
@@ -60,17 +53,15 @@ export interface KeeperSettings {
   spreadsheet: string;
 }
 
-export interface KeeperExtras {
-  list_project_files(input: { folder_name: string }): Promise<{ files: ArchiveFile[] }>;
-  estimate_update(): Promise<{ minutes: number }>;
+export interface KeeperApi extends Pick<ReaderApi, 'get_document' | 'open_file'> {
+  get_archive(): Promise<Archive>;
+  update_database(input: { dry_run?: boolean }): Promise<UpdateDatabaseOutput>;
+  list_bad_answers(): Promise<{ entries: QuestionEntry[] }>;
+  update_bad_answer(input: { question_id: string; doc_id: number | null }): Promise<QuestionEntry>;
+  list_project_files(input: { folder_name: string } & FilePageInput): Promise<FilePage>;
   get_update(): Promise<UpdateRun>;
-  stop_update(): Promise<void>;
+  stop_update(): Promise<Record<string, never>>;
   get_settings(): Promise<KeeperSettings>;
   update_settings(input: KeeperSettings): Promise<KeeperSettings>;
-  /** The reader's operations the keeper's program uses for the bad answers. */
-  search_documents(input: SearchDocumentsInput): Promise<SearchDocumentsOutput>;
-  get_document(input: GetDocumentInput): Promise<ArchiveDocument>;
-  open_file(input: { doc_id: number; what: 'file' | 'folder' }): Promise<void>;
+  list_candidates(input: { question_id: string }): Promise<SearchDocumentsOutput>;
 }
-
-export type KeeperApi = KeeperOperations & KeeperExtras;

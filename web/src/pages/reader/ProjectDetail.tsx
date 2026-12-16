@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { BackNavigation } from '../../components/back-navigation/BackNavigation';
 import { Button } from '../../components/button/Button';
 import { ErrorState } from '../../components/error-state/ErrorState';
-import { FileTable } from '../../components/file-table/FileTable';
+import { FileTable, projectFiles } from '../../components/file-table/FileTable';
 import { KeyValueList } from '../../components/key-value-list/KeyValueList';
 import { PageHeader } from '../../components/page-header/PageHeader';
 import { PassagePanel } from '../../components/passage-panel/PassagePanel';
@@ -23,7 +23,7 @@ export function ProjectDetail({ id, onAsk }: ProjectDetailProps) {
     () =>
       Promise.all([
         readerApi.get_project({ project_id: id }),
-        readerApi.list_project_files({ project_id: id }),
+        projectFiles((cursor) => readerApi.list_project_files({ project_id: id, cursor })),
       ]),
     [id],
   );
