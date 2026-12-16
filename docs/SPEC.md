@@ -155,6 +155,7 @@ Each TypeScript server starts its own Rust executable as a long-lived child (ADR
 - A follow-up such as "and when did it start?" holds no words to search by. Before the search the AI turns it, inside the same session, into a question that stands alone; the person sees that question.
 - A conversation opened again later, or one that moves from Claude Code to Codex because a call failed, starts a new session that is first given the conversation's questions and answers from the log.
 - Every question and its answer are kept in one record for the whole office: everyone can read what was asked, by whom and when, and the answer given. It is a log on the file server: entries are only added, never changed.
+- While the file server is unreachable, completed entries wait on this PC for the same database folder to return. The reader never sends them to a different folder.
 - Every answer can be rated good or bad, once, by the person who asked. Nothing else is asked of them.
 - The keeper's program lists the answers rated bad. For each, the keeper either picks the document that answers it, from candidates an AI program finds with the same search in the keeper's program, or marks it as having no answer in the archive. The keeper's choice is added to the log as a new entry.
 

@@ -25,27 +25,37 @@ interface Filters {
 }
 const none: Filters = { text: '', person: '', rating: '', range: null };
 
+async function questions(input: ListQuestionsInput) {
+  let { entries, next_cursor } = await readerApi.list_questions(input);
+  while (next_cursor !== null) {
+    const page = await readerApi.list_questions({ ...input, cursor: next_cursor });
+    entries.push(...page.entries);
+    next_cursor = page.next_cursor;
+  }
+  return entries;
+}
+
 export function Questions() {
   const [filters, setFilters] = useState(none);
   const [cleared, setCleared] = useState(0);
   const { text, person, rating, range } = filters;
   const change = (part: Partial<Filters>) => setFilters((f) => ({ ...f, ...part }));
-  const people = useLoaded(
-    async () => [...new Set((await readerApi.list_questions({})).entries.map((e) => e.person))],
-    [],
-  );
-  const { data, error } = useLoaded(
+  const all = useLoaded(() => questions({}), []);
+  const people = [...new Set(all.data?.map((e) => e.person))];
+  const filtered = !!(text.trim() || person || rating || range);
+  const matches = useLoaded(
     () =>
-      readerApi.list_questions({
-        ...(text.trim() ? { text: text.trim() } : {}),
-        ...(person ? { person } : {}),
-        ...(rating ? { rating: rating as NonNullable<ListQuestionsInput['rating']> } : {}),
-        ...(range ?? {}),
-      }),
+      filtered
+        ? questions({
+            ...(text.trim() ? { text: text.trim() } : {}),
+            ...(person ? { person } : {}),
+            ...(rating ? { rating: rating as NonNullable<ListQuestionsInput['rating']> } : {}),
+            ...(range ?? {}),
+          })
+        : Promise.resolve([]),
     [text, person, rating, range],
   );
-  const rows = data?.entries;
-  const filtered = filters !== none;
+  const { data: rows, error } = filtered ? matches : all;
   const clear = () => {
     setFilters(none);
     setCleared((n) => n + 1);
@@ -76,7 +86,7 @@ export function Questions() {
           aria-label="사람"
           value={person}
           onChange={(v) => change({ person: v })}
-          options={[{ value: '', label: '모든 사람' }, ...(people.data ?? [])]}
+          options={[{ value: '', label: '모든 사람' }, ...people]}
         />
         <Select
           aria-label="평가"

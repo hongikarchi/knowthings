@@ -1,5 +1,10 @@
 import { expect, test } from 'vitest';
-import { archiveNote, spokenDay } from './words';
+import { archiveNote, folderOf, spokenDay } from './words';
+
+test('database paths and Windows paths show the same folder', () => {
+  expect(folderOf('가나다/회의/기록.txt')).toBe('가나다 › 회의');
+  expect(folderOf('가나다\\회의\\기록.txt')).toBe('가나다 › 회의');
+});
 
 test('a day is said with its year only when it is not this year', () => {
   expect(spokenDay('2026-12-14', new Date(2026, 11, 16))).toBe('12월 14일');

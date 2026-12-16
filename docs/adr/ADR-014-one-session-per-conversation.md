@@ -16,7 +16,9 @@ Status: accepted, 2026-12-16 (the user, issue #19).
 
 ## Checked
 
-Three turns with made-up text in one Claude Code process with ADR-010's flags: the second and third answers used text given only in the first turn; 1.6, 0.8 and 2.9 seconds. Not checked: `codex exec resume` with ADR-010's flags, which keep no session (`--ephemeral`) and so must change.
+Three turns with made-up text in one Claude Code process with ADR-010's flags: the second and third answers used text given only in the first turn; 1.6, 0.8 and 2.9 seconds.
+
+Tested with a made-up memory task on Windows. With ADR-010's flags including `--ephemeral`, the first Codex call succeeded but `resume <thread_id> -` exited 1. With only `--ephemeral` removed, it returned the same thread id and remembered the word. The reader therefore omits that flag for Codex conversations. Codex keeps its own local transcript including passages. The reader never searches that history or resumes by "last". It holds the exact id in memory only and restores reopened conversations from the question log.
 
 ## Consequences
 

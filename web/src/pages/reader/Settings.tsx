@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ButtonLoading } from '../../components/button-loading/ButtonLoading';
+import { InlineError } from '../../components/inline-error/InlineError';
 import { PageHeader } from '../../components/page-header/PageHeader';
 import { StatusDot } from '../../components/status-dot/StatusDot';
 import { TextField } from '../../components/text-field/TextField';
 import { readerApi } from '../../lib/reader-api';
 import type { Connection, ReaderSettings } from '../../lib/reader-types';
+import { errorWords, useLoaded } from '../../lib/use-loaded';
 
 const programs = { claude: 'Claude Code', codex: 'Codex' };
 
@@ -56,25 +58,32 @@ export function Settings({
   connection: Connection | null;
   onSaved: () => void;
 }) {
-  const [value, setValue] = useState<ReaderSettings | null>(null);
+  const loaded = useLoaded(readerApi.get_settings, []);
+  const [edited, setEdited] = useState<ReaderSettings | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const value = edited ?? loaded.data;
   const [state, setState] = useState<'default' | 'loading' | 'success'>('default');
-  useEffect(() => {
-    void readerApi.get_settings().then(setValue);
-  }, []);
   const save = async () => {
     if (!value) return;
     setState('loading');
-    await readerApi.update_settings(value);
-    onSaved();
-    setState('success');
-    setTimeout(() => setState('default'), 1500);
+    setError(null);
+    try {
+      await readerApi.update_settings(value);
+      onSaved();
+      setState('success');
+      setTimeout(() => setState('default'), 1500);
+    } catch (e) {
+      setError(errorWords(e));
+      setState('default');
+    }
   };
   return (
     <div className="kt-page" data-width="text">
       <PageHeader>설정</PageHeader>
+      {(error || loaded.error) && <InlineError>{error ?? loaded.error}</InlineError>}
       {value && (
         <>
-          <SettingsFields value={value} onChange={setValue} />
+          <SettingsFields value={value} onChange={setEdited} />
           <div className="kt-part">
             <b>답을 쓰는 AI</b>
             <SignedIn connection={connection} />

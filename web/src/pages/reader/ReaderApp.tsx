@@ -1,4 +1,5 @@
-import { lazy, Suspense, useReducer, useState } from 'react';
+import { lazy, Suspense, useEffect, useReducer, useState } from 'react';
+import { Banner } from '../../components/banner/Banner';
 import { ProgramFrame } from '../../components/program-frame/ProgramFrame';
 import { SideNavGroup, SideNavItem } from '../../components/side-nav/SideNav';
 import { conversation, emptyConversation, isRunning, type Turn } from '../../lib/conversation';
@@ -28,11 +29,24 @@ export function ReaderApp() {
   const [talk, dispatch] = useReducer(conversation, emptyConversation);
   const [draft, setDraft] = useState({ text: '', turn: 0 });
 
-  const state = useLoaded(
-    () => Promise.all([readerApi.get_database(), readerApi.get_connection()]),
-    [],
-  );
-  const [database, connection] = state.data ?? [];
+  const { data: database, reload: checkDatabase, error } = useLoaded(readerApi.get_database, []);
+  const { data: connection, reload: checkConnection } = useLoaded(readerApi.get_connection, []);
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (import.meta.env.DEV) return;
+    const copy = setInterval(checkDatabase, 3000);
+    const server = setInterval(checkConnection, 30000);
+    window.addEventListener('focus', checkConnection);
+    return () => {
+      clearInterval(copy);
+      clearInterval(server);
+      window.removeEventListener('focus', checkConnection);
+    };
+  }, [checkDatabase, checkConnection]);
+  const refresh = () => {
+    checkDatabase();
+    checkConnection();
+  };
   const past = useLoaded(async () => {
     const { person } = await readerApi.get_settings();
     const { conversations } = await readerApi.list_conversations();
@@ -56,7 +70,8 @@ export function ReaderApp() {
         async (answer) => {
           // the contract says only that no AI program could answer; whether one is signed in is asked for then
           const signedOut =
-            answer.status === 'ai_failed' && !(await readerApi.get_connection()).ai_program;
+            answer.status === 'ai_failed' &&
+            (await readerApi.get_connection().catch(() => connection))?.ai_program === null;
           dispatch({ type: 'answered', key, answer, signedOut });
           past.reload();
         },
@@ -64,9 +79,10 @@ export function ReaderApp() {
       );
   };
   const rate = (question_id: string, rating: Rating) =>
-    readerApi
-      .update_answer({ question_id, rating })
-      .then(() => dispatch({ type: 'rated', question_id, rating }));
+    readerApi.update_answer({ question_id, rating }).then(
+      () => dispatch({ type: 'rated', question_id, rating }),
+      (e) => setNotice(errorWords(e)),
+    );
   const startNew = (text = '') => {
     dispatch({ type: 'closed' });
     setDraft((d) => ({ text, turn: d.turn + 1 }));
@@ -77,7 +93,7 @@ export function ReaderApp() {
     return (
       <FirstStart
         onDone={() => {
-          state.reload();
+          refresh();
           past.reload();
           go('ask');
         }}
@@ -135,9 +151,13 @@ export function ReaderApp() {
                     close();
                     // the open conversation goes on as it is, with the documents its questions found
                     if (c.conversation_id !== talkId)
-                      void readerApi
-                        .get_conversation({ conversation_id: c.conversation_id })
-                        .then(({ entries }) => dispatch({ type: 'opened', entries }), past.reload);
+                      void readerApi.get_conversation({ conversation_id: c.conversation_id }).then(
+                        ({ entries }) => dispatch({ type: 'opened', entries }),
+                        (e) => {
+                          setNotice(errorWords(e));
+                          past.reload();
+                        },
+                      );
                     go('ask');
                   }}
                 >
@@ -148,12 +168,17 @@ export function ReaderApp() {
           )
         }
       >
+        {(error || notice) && (
+          <Banner type="warn" hasAction="false" onDismiss={() => setNotice(null)}>
+            {error ?? notice}
+          </Banner>
+        )}
         {current === 'ask' && (
           <Ask
             talk={talk}
             draft={draft}
-            database={database ?? null}
-            connection={connection ?? null}
+            database={database}
+            connection={connection}
             onAsk={ask}
             onRate={rate}
           />
@@ -167,12 +192,19 @@ export function ReaderApp() {
         {current === 'questions' &&
           (id ? <QuestionDetail id={id} onAskAgain={startNew} /> : <Questions />)}
         {current === 'settings' && (
-          <Settings connection={connection ?? null} onSaved={past.reload} />
+          <Settings
+            connection={connection}
+            onSaved={() => {
+              refresh();
+              past.reload();
+              dispatch({ type: 'closed' });
+            }}
+          />
         )}
       </ProgramFrame>
       {DevSwitch && (
         <Suspense>
-          <DevSwitch onChange={state.reload} />
+          <DevSwitch onChange={refresh} />
         </Suspense>
       )}
     </>
