@@ -32,13 +32,22 @@ export function readerApi(home: string, call: Call) {
   const db = database(home, call, report);
   let live: string | undefined;
   const pending = new Map<string, () => Promise<unknown>>();
+  let quitting = false;
+  // Check and close both entry points in one turn, before the shell gets the reply.
+  function prepareQuit() {
+    if (pending.size || db.busy()) return false;
+    quitting = true;
+    return true;
+  }
   function refresh() {
+    if (quitting) return;
     void report.sync();
     if (!settings.person || !settings.database_folder) return;
     void db.update(locate).catch(() => {});
     void log.sync().catch(report.error);
   }
   const handle: Handler = async (op, input, progress) => {
+    if (quitting) throw running;
     const { person, database_folder } = settings;
     const current = log;
     const mine = async () => (await current.list()).filter((e) => e.person === person);
@@ -151,6 +160,7 @@ export function readerApi(home: string, call: Call) {
   };
   return {
     handle: report.monitor(handle),
+    prepareQuit,
     diagnostics: report.export,
     syncDiagnostics: report.sync,
     startDiagnostics: report.start,

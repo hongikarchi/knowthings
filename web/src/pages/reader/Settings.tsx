@@ -4,8 +4,10 @@ import { ButtonLoading } from '../../components/button-loading/ButtonLoading';
 import { InlineError } from '../../components/inline-error/InlineError';
 import { PageHeader } from '../../components/page-header/PageHeader';
 import { StatusDot } from '../../components/status-dot/StatusDot';
+import { Switch } from '../../components/switch/Switch';
 import { TextField } from '../../components/text-field/TextField';
 import { readerApi } from '../../lib/reader-api';
+import { tell, type ShellState } from '../../lib/reader-shell';
 import type { Connection, ReaderSettings } from '../../lib/reader-types';
 import { errorWords, useLoaded } from '../../lib/use-loaded';
 
@@ -57,9 +59,11 @@ export const complete = (v: ReaderSettings): boolean =>
   v.database_folder.split(';').every((address) => !!address.trim()) && !!v.person.trim();
 
 export function Settings({
+  shell,
   connection,
   onSaved,
 }: {
+  shell: ShellState | null;
   connection: Connection | null;
   onSaved: () => void;
 }) {
@@ -85,6 +89,26 @@ export function Settings({
   return (
     <div className="kt-page" data-width="text">
       <PageHeader>설정</PageHeader>
+      {shell && (
+        <div className="kt-part">
+          <div className="kt-row" aria-live="polite">
+            <b>알것 {shell.version}</b>
+            <Button
+              variant="secondary"
+              disabled={!shell.enabled}
+              onClick={() => tell('update-now')}
+            >
+              {shell.label}
+            </Button>
+          </div>
+          <Switch
+            checked={shell.autostart}
+            onChange={(e) => tell(e.target.checked ? 'autostart-on' : 'autostart-off')}
+          >
+            PC를 켤 때 같이 켜기
+          </Switch>
+        </div>
+      )}
       {(error || loaded.error) && <InlineError>{error ?? loaded.error}</InlineError>}
       {value && (
         <>

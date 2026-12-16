@@ -8,6 +8,22 @@ Only reader entry points and public, hash-checked language assets enter the buil
 ONNX Runtime is linked into search. The publication pair stays on the file server.
 Settings and copies live outside the installation so an update preserves them.
 
+Use the [reader's tray and settings](../SPEC.md#reader) as two views of one
+Windows state. Only the local reader origin can exchange WebView2 messages.
+The per-user Run value points to the stable launcher beside `current`.
+Disable Velopack's automatic apply on launch so a second launch cannot bypass
+the running reader. On its private standard input the first line starts the
+server inside the job. Each subsequent line asks to exit. The server answers
+`busy` or atomically closes admission to new work and answers `ok`. This
+covers automatic copies even when no window has opened. Only after server
+shutdown does Velopack apply the download, with restart chosen by the action.
+
+The [icon artwork](../../desktop/windows/assets/) uses the office mark's
+outlines. Use the app-icons skill's resvg renderer and ICO encoder with its
+Windows sizes. Render small.svg below 48 px and app.svg otherwise. For both
+tray sets use the small drawing in colour (the monochrome mode loses the
+white disc), lightening its edge from #999999 to #bbbbbb on dark taskbars.
+
 [The workflow](../../.github/workflows/release.yml) builds on manual dispatch and
 publishes only tags on main. Use ordinary releases v0.9.0, v0.9.1 and so on, then
 v1.0.0, so one stable feed covers both beta and general use. No signing key.

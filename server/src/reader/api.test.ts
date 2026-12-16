@@ -136,14 +136,36 @@ test('reject duplicate request ids and cancel the right answer without a log ent
     rejectAnswer({ code: 'stopped' });
     return {} as T;
   };
-  const { handle } = readerApi(home, call);
+  const { handle, prepareQuit } = readerApi(home, call);
   const use = (op: string, input: unknown = {}) => handle(op, input, () => {});
   await use('update_settings', { person: '예시', database_folder: home });
   const ask = () => use('create_answer', { request_id: 'r', question: '언제?' });
   const answer = ask();
+  assert.equal(prepareQuit(), false);
   await assert.rejects(ask(), { code: 'request_running' });
   await assert.rejects(use('stop_answer', { request_id: 'wrong' }), { code: 'not_found' });
   await use('stop_answer', { request_id: 'r' });
   await assert.rejects(answer, { code: 'stopped' });
   assert.deepEqual(await use('list_questions'), { entries: [], next_cursor: null });
+  assert.equal(prepareQuit(), true);
+  await assert.rejects(ask(), { code: 'request_running' });
+});
+
+test('guard manual and automatic copies from folder lookup through exit', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'quit-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const api = readerApi(home, async () => assert.fail('No published database'));
+  const use = (op: string, input: unknown = {}) => api.handle(op, input, () => {});
+  await use('update_settings', { person: '예시', database_folder: home });
+  const copy = use('copy_database');
+  assert.equal(api.prepareQuit(), false);
+  await assert.rejects(copy, { code: 'no_server' });
+  api.refresh();
+  assert.equal(api.prepareQuit(), false);
+  await assert.rejects(use('copy_database'), { code: 'no_server' });
+  assert.equal(api.prepareQuit(), true);
+  api.refresh();
+  assert.equal(api.prepareQuit(), true);
+  await assert.rejects(use('copy_database'), { code: 'request_running' });
+  await api.syncDiagnostics();
 });

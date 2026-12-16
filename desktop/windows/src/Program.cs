@@ -10,15 +10,19 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-        VelopackApp.Build().Run();
-        const string name = @"Local\KnowThings.Reader";
+        // Even a second launch or --quit must go through the running server's guard.
+        VelopackApp.Build().SetAutoApplyOnStartup(false)
+            .OnBeforeUninstallFastCallback(_ => Startup.Set(false))
+            .OnAfterUpdateFastCallback(_ => Startup.RefreshIcons()).Run();
+        string name = @"Local\" + Startup.Name;
         using var show = new EventWaitHandle(false, EventResetMode.AutoReset, name + ".Show");
         using var quit = new EventWaitHandle(false, EventResetMode.AutoReset, name + ".Quit");
         using var one = new Mutex(true, name, out bool first);
         bool stop = Array.IndexOf(args, "--quit") >= 0;
+        bool background = Array.IndexOf(args, Startup.Background) >= 0;
         if (!first)
         {
-            (stop ? quit : show).Set();
+            if (stop || !background) (stop ? quit : show).Set();
             return;
         }
         if (stop) return;
@@ -30,9 +34,10 @@ internal static class Program
         signals.Tick += (_, _) =>
         {
             if (show.WaitOne(0)) form.ComeForward();
-            if (quit.WaitOne(0)) Application.Exit();
+            if (quit.WaitOne(0)) form.Quit();
         };
         signals.Start();
-        Application.Run(form);
+        if (!background) form.Show();
+        Application.Run();
     }
 }
