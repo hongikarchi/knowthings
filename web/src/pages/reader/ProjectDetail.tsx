@@ -23,7 +23,9 @@ export function ProjectDetail({ id, onAsk }: ProjectDetailProps) {
     () =>
       Promise.all([
         readerApi.get_project({ project_id: id }),
-        projectFiles((cursor) => readerApi.list_project_files({ project_id: id, cursor })),
+        projectFiles((cursor) =>
+          readerApi.list_project_files({ project_id: id, cursor, limit: 200 }),
+        ),
       ]),
     [id],
   );

@@ -50,7 +50,7 @@ export const documentLine = (d: DocumentRef): string =>
 export const notRead = (c: FileCounts): number => c.files - c.read;
 
 /** The last folder names of a path, for a narrow place. */
-export const folderOf = (path: string): string => path.split('\\').slice(0, -1).join(' › ');
+export const folderOf = (path: string): string => path.split(/[\\/]/).slice(0, -1).join(' › ');
 
 /** A day as it is said: with its year only when that is not this year. */
 export function spokenDay(date: string, now = new Date()): string {

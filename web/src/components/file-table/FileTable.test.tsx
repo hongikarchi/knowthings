@@ -9,3 +9,12 @@ test('a file that was not read says why and cannot be opened', () => {
   expect(html).toContain('읽지 않음: 사진');
   expect(html).not.toContain(`<button type="button">${unread[0]!.name}`);
 });
+
+test('a large project shows totals for all files without rendering every row', () => {
+  const file = filesOf(1)[0]!;
+  const files = Array.from({ length: 201 }, (_, i) => ({ ...file, file_id: i + 1 }));
+  const html = renderToStaticMarkup(<FileTable files={files} onOpen={() => {}} />);
+  expect(html).toContain('전체 201');
+  expect(html).toContain('파일 더 보기');
+  expect(html.match(/scope="row"/g)).toHaveLength(200);
+});

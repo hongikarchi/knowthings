@@ -45,4 +45,4 @@ Work is tracked in GitHub issues (`hongikarchi/knowthings`), written in easy Kor
 
 ## Environment
 
-The core (`core/`): what it needs and how to run it alone is in `core/README.md`. The screens (`web/`): `web/README.md`. The rest is not described yet.
+To run the reader on this PC, build the search executable and reader screen, set the build folder and start the server as in [server/README.md](server/README.md). For the core alone see [core/README.md](core/README.md), and for the sample screens see [web/README.md](web/README.md).

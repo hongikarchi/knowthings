@@ -28,6 +28,11 @@
       "language": "typescript",
       "check": "npm run check",
       "rules": { "rootFiles": ["keeper.html"] }
+    },
+    {
+      "root": "server",
+      "language": "typescript",
+      "check": "npm run check"
     }
   ],
   "allow": []
