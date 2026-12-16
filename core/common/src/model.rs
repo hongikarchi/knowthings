@@ -3,6 +3,7 @@
 //! 8-bit file on the CPU. Output `sentence_embedding`, normalized to length 1.
 
 use std::path::Path;
+use std::sync::LazyLock;
 
 use anyhow::{Result, anyhow};
 use ort::session::Session;
@@ -13,6 +14,11 @@ use tokenizers::{Tokenizer, TruncationParams};
 pub const DIMS: usize = 1024;
 /// Longest input in tokens; longer passages are cut, as the study's model did.
 const MAX_TOKENS: usize = 512;
+
+// ONNX Runtime permits only one environment per process, across all
+// database versions and both the keeper's GPU and candidate search sessions.
+static ENV: LazyLock<ort::Result<ort::environment::Environment>> =
+    LazyLock::new(|| ort::init().with_name("knowthings").build());
 
 pub struct Model {
     session: Session,
@@ -32,8 +38,8 @@ impl Model {
         tokenizer
             .with_truncation(Some(TruncationParams { max_length: MAX_TOKENS, ..Default::default() }))
             .map_err(|e| anyhow!("tokenizer: {e}"))?;
-        let env = ort::init().with_name("knowthings").build()?;
-        let mut builder = Session::builder(&env)?
+        let env = ENV.as_ref().map_err(|e| anyhow!("{e}"))?;
+        let mut builder = Session::builder(env)?
             .with_optimization_level(GraphOptimizationLevel::Level3)
             .map_err(|e| anyhow!("{e}"))?
             .with_intra_threads(threads)
@@ -51,6 +57,25 @@ impl Model {
             return Ok(Vec::new());
         }
         let enc = self.tokenizer.encode_batch(texts.to_vec(), true).map_err(|e| anyhow!("tokenizer: {e}"))?;
+        self.run(&enc)
+    }
+
+    /// Group by token count to avoid padding every GPU batch to the longest passage.
+    pub fn embed_sorted(&mut self, texts: &[&str], batch: usize) -> Result<Vec<Vec<f32>>> {
+        let enc = self.tokenizer.encode_batch(texts.to_vec(), true).map_err(|e| anyhow!("tokenizer: {e}"))?;
+        let mut order: Vec<_> = enc.into_iter().enumerate().collect();
+        order.sort_unstable_by_key(|(_, e)| e.len());
+        let (ids, enc): (Vec<_>, Vec<_>) = order.into_iter().unzip();
+        let mut out = vec![Vec::new(); texts.len()];
+        for (indices, chunk) in ids.chunks(batch).zip(enc.chunks(batch)) {
+            for (&i, vector) in indices.iter().zip(self.run(chunk)?) {
+                out[i] = vector;
+            }
+        }
+        Ok(out)
+    }
+
+    fn run(&mut self, enc: &[tokenizers::Encoding]) -> Result<Vec<Vec<f32>>> {
         let n = enc.len();
         let len = enc.iter().map(|e| e.get_ids().len()).max().unwrap_or(1).max(1);
         let mut ids = vec![1i64; n * len]; // 1 = <pad> in bge-m3's vocabulary

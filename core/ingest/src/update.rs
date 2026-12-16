@@ -1,0 +1,234 @@
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::Instant;
+
+use anyhow::{Result, ensure};
+use common::analyzer::Analyzer;
+use ingest::{delta, extract, index, publish, walk};
+use rayon::prelude::*;
+use rusqlite::{Connection, params};
+use serde::Serialize;
+use serde_json::{Value, json};
+
+use super::{Settings, error, send};
+
+#[derive(Serialize, Default)]
+struct Run {
+    state: &'static str,
+    step: &'static str,
+    files_done: usize,
+    files_to_do: usize,
+    seconds_left: usize,
+    read: usize,
+    partial: Vec<String>,
+    failed: Vec<Value>,
+}
+
+struct Job<'a> {
+    id: &'a str,
+    build: &'a Path,
+    gate: &'a Mutex<bool>,
+    snapshot: &'a Mutex<Value>,
+    started: Instant,
+    started_at: String,
+    run: Run,
+}
+
+pub fn run(id: &str, build: &Path, settings: Settings, dry: bool, gate: &Mutex<bool>, snapshot: &Mutex<Value>) {
+    let mut job = Job {
+        id,
+        build,
+        gate,
+        snapshot,
+        started: Instant::now(),
+        started_at: chrono::Local::now().to_rfc3339(),
+        run: Run::default(),
+    };
+    let outcome = job.execute(settings, dry);
+    let mut closed = gate.lock().unwrap();
+    *snapshot.lock().unwrap() = Value::Null;
+    let stopped = *closed && outcome.is_err();
+    *closed = true;
+    let result = match outcome {
+        Ok(Some(plan)) => plan,
+        outcome => {
+            job.run.seconds_left = 0;
+            job.run.state = if stopped {
+                "stopped"
+            } else if outcome.is_ok() {
+                "done"
+            } else {
+                "failed"
+            };
+            let mut result = json!(job.run);
+            if outcome.is_err() && !stopped {
+                let err = error("core_failed");
+                if job.run.step.is_empty() {
+                    send(json!({"id":id,"error":err}));
+                    return;
+                }
+                result["error"] = err;
+            }
+            if job.run.step.is_empty() {
+                result["step"] = json!("list");
+            }
+            result
+        }
+    };
+    send(json!({"id":id,"op":"update_database","result":result}));
+}
+
+impl Job<'_> {
+    fn progress(&mut self, step: &'static str) {
+        let run = &mut self.run;
+        run.step = step;
+        if step == "read" && run.files_done > 0 {
+            run.seconds_left = (self.started.elapsed().as_secs_f64() * (run.files_to_do - run.files_done) as f64
+                / run.files_done as f64)
+                .ceil() as usize
+                + run.read / 4
+                + 40;
+        }
+        *self.snapshot.lock().unwrap() =
+            json!({"started_at":self.started_at,"files_done":run.files_done,"files_to_do":run.files_to_do});
+        send(json!({"id":self.id,"op":"update_database","progress":run}));
+    }
+
+    fn execute(&mut self, settings: Settings, dry: bool) -> Result<Option<Value>> {
+        let folders = &settings.archive_folders;
+        if !dry {
+            // Resolve junctions and existing ancestors before creating any output.
+            for output in [self.build, settings.publish_folder.as_path()] {
+                let output = std::path::absolute(output)?;
+                let mut parent = output.as_path();
+                while !parent.try_exists()? {
+                    parent = parent.parent().ok_or_else(|| anyhow::anyhow!("missing output parent"))?;
+                }
+                let target = parent.canonicalize()?.to_string_lossy().to_lowercase();
+                for folder in folders {
+                    let source = folder.canonicalize()?.to_string_lossy().to_lowercase();
+                    ensure!(!Path::new(&target).starts_with(source), "archive is read-only");
+                }
+            }
+        }
+        let mut scan = walk::scan(folders, self.gate)?;
+        let mut db = index::open(self.build, dry)?;
+        walk::match_existing(&db, &mut scan)?;
+        let plan = delta::compare(&db, &scan, folders, dry, self.gate)?;
+        eprintln!("listed {} in {:.2}s", scan.files.len(), self.started.elapsed().as_secs_f64());
+        if dry {
+            return Ok(Some(json!(plan)));
+        }
+        self.started = Instant::now();
+        self.run =
+            Run { state: "running", files_to_do: plan.count(), seconds_left: plan.minutes * 60, ..Run::default() };
+        send(json!({"id":self.id,"op":"update_database","progress":plan}));
+        self.progress("list");
+        let analyzer = Analyzer::load(&self.build.join("kiwi"))?;
+        let tx = db.transaction()?;
+        let new = walk::projects(&tx, &scan)?;
+        eprintln!("new projects without cards: {new}");
+        for path in plan.adopt {
+            let e = &scan.files[&path];
+            tx.prepare_cached("UPDATE file SET size_bytes=?,modified_at=? WHERE path=?")?
+                .execute(params![e.size, e.modified, path])?;
+        }
+        let mut bits = index::Bits::default();
+        for path in plan.removed {
+            ensure!(!*self.gate.lock().unwrap(), "stopped");
+            index::remove(&tx, &path, &mut bits)?;
+            self.run.files_done += 1;
+        }
+        bits.save(&tx)?;
+        for m in plan.moved {
+            ensure!(!*self.gate.lock().unwrap(), "stopped");
+            index::relocate(&tx, &m.from, &m.to, &scan.files[&m.to], &analyzer)?;
+            self.run.files_done += 1;
+        }
+        tx.commit()?;
+        self.progress("read");
+        let paths = plan.added.into_iter().chain(plan.changed).collect();
+        let script =
+            std::env::var_os("KNOWTHINGS_EXTRACT").map(PathBuf::from).unwrap_or_else(|| "extract/src/main.ts".into());
+        let mut batch = Vec::new();
+        let mut bytes = 0;
+        let t = Instant::now();
+        let mut next = db.query_row("SELECT coalesce(max(passage_id),0)+1 FROM passage", [], |r| r.get(0))?;
+        extract::run(&scan.root, paths, &script, self.gate, |path, out| {
+            bytes += out.documents.iter().map(|d| d.text.len()).sum::<usize>();
+            batch.push((path, out));
+            if batch.len() >= 64 || bytes >= 4_000_000 {
+                self.batch(&mut db, &scan, &analyzer, std::mem::take(&mut batch), &mut next)?;
+                bytes = 0;
+            }
+            Ok(())
+        })?;
+        if !batch.is_empty() {
+            self.batch(&mut db, &scan, &analyzer, batch, &mut next)?;
+        }
+        eprintln!("read and indexed {} in {:.2}s", self.run.read, t.elapsed().as_secs_f64());
+        let missing: usize =
+            db.query_row("SELECT (SELECT count(*) FROM passage)-(SELECT count(*) FROM passage_vector)", [], |r| {
+                r.get(0)
+            })?;
+        self.run.seconds_left = missing / 65 + 40;
+        self.progress("index");
+        index::groups(&mut db, self.gate)?;
+        let start = Instant::now();
+        index::vectors(&mut db, self.build, self.gate, |n| {
+            self.run.seconds_left =
+                (start.elapsed().as_secs_f64() * missing.saturating_sub(n) as f64 / n as f64) as usize + 40;
+            self.progress("index")
+        })?;
+        index::finish(&mut db, &scan.root, &self.started_at[..10], &analyzer)?;
+        drop(db);
+        self.run.seconds_left = 10;
+        self.progress("publish");
+        publish::publish(
+            &self.build.join("working.sqlite"),
+            &self.build.join("model/bge-m3-int8.onnx"),
+            &settings.publish_folder,
+            self.gate,
+        )?;
+        Ok(None)
+    }
+
+    fn batch(
+        &mut self,
+        db: &mut Connection,
+        scan: &walk::Scan,
+        analyzer: &Analyzer,
+        batch: Vec<(String, extract::Output)>,
+        next: &mut i64,
+    ) -> Result<()> {
+        let prepared = batch
+            .into_par_iter()
+            .map(|(path, mut out)| {
+                let docs = index::prepare(analyzer, &path, &scan.files[&path], &mut out)?;
+                let hash = if docs.is_empty() { None } else { Some(delta::digest(&scan.root.join(&path))?) };
+                Ok((path, out, docs, hash))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let tx = db.transaction()?;
+        let mut bits = index::Bits::default();
+        for (path, out, docs, hash) in prepared {
+            index::remove(&tx, &path, &mut bits)?;
+            index::insert(&tx, &path, &scan.files[&path], &out, docs, hash, next)?;
+            self.run.files_done += 1;
+            if let Some(why) = out.reason {
+                if matches!(why.as_str(), "error" | "empty" | "too_large") {
+                    self.run.failed.push(json!({"path":path,"why":why}));
+                }
+            } else {
+                if out.partial {
+                    self.run.partial.push(path);
+                }
+                self.run.read += 1;
+            }
+        }
+        bits.save(&tx)?;
+        tx.commit()?;
+        self.progress("read");
+        Ok(())
+    }
+}

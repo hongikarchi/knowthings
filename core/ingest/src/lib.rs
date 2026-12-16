@@ -5,6 +5,12 @@
 
 pub mod bundle;
 pub mod passages;
+pub mod publish;
+pub mod queries;
+pub mod walk;
+pub mod delta;
+pub mod index;
+pub mod extract;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -19,7 +25,7 @@ use common::vectors::{BITS_BLOCK_PASSAGES, BITS_BYTES, BITS_METHOD, BYTES_METHOD
 use rayon::prelude::*;
 use regex::Regex;
 use rusqlite::{Connection, params};
-use sha2::{Digest, Sha256};
+
 
 use bundle::{ProjectSource, date_of, doc_text, is_resource_fork, reason_of, read_project};
 
@@ -67,11 +73,12 @@ pub struct Report {
     pub bytes: u64,
 }
 
-struct DocOut {
+pub struct DocOut {
     doc_id: i64,
     bundle_id: String,
     file_id: i64,
-    project_id: i64,
+    project_id: Option<i64>,
+    part: Option<String>,
     date: Option<String>,
     prec: Option<&'static str>,
     kind: String,
@@ -289,56 +296,67 @@ fn process_project(bundle_dir: &Path, slug: &str, analyzer: &Analyzer) -> Result
         let off: usize = d.get("off").and_then(|v| v.parse().ok()).unwrap_or(0);
         let len: usize = d.get("len").and_then(|v| v.parse().ok()).unwrap_or(0);
         let text = doc_text(&body, off, len);
-        let ps = passages::passages(&text);
-        let terms = analyzer.text_terms(&text)?;
-        let mut p_body = vec![Vec::new(); ps.len()];
-        let mut p_grams = vec![Vec::new(); ps.len()];
-        let mut k = 0;
-        for t in &terms {
-            while k + 1 < ps.len() && t.byte >= ps[k].end {
-                k += 1;
-            }
-            if ps.is_empty() {
-                break;
-            }
-            p_body[k].push(t.form.as_str());
-            if let Some(g) = &t.gram {
-                p_grams[k].push(g.as_str());
-            }
-        }
-        let stem = EXT_SUFFIX.replace(&name, "").to_string();
-        let folder_field = d.get("folder").cloned().unwrap_or_default();
-        let head = d.get("head").cloned().unwrap_or_default();
-        let f_name = analyzer.terms(&NAME_SEP.replace_all(&stem, " "))?;
-        let f_folder = analyzer.terms(&FOLDER_SEP.replace_all(&folder_field, " "))?;
-        let f_head = analyzer.terms(&head)?;
-        let norm = text.split_whitespace().collect::<Vec<_>>().join(" ");
-        let copy_key: [u8; 32] = Sha256::digest(norm.as_bytes()).into();
-        let skel = VERSION_NOISE.replace_all(&stem.to_lowercase(), "").to_string();
-        let version_key = (skel.chars().count() >= 4).then(|| format!("{slug}\u{1}{skel}"));
-        docs.push(DocOut {
-            doc_id: file_id,
-            bundle_id: d.get("id").cloned().unwrap_or_default(),
-            file_id,
-            project_id,
-            date,
-            prec,
-            kind: ext,
-            pages: d.get("pages").and_then(|v| v.parse().ok()),
-            idx_name: join_terms(f_name.iter().map(|t| t.form.as_str())),
-            idx_folder: join_terms(f_folder.iter().map(|t| t.form.as_str())),
-            idx_head: join_terms(f_head.iter().map(|t| t.form.as_str())),
-            idx_body: join_terms(terms.iter().map(|t| t.form.as_str())),
-            idx_grams: join_terms(terms.iter().filter_map(|t| t.gram.as_deref())),
-            p_body: p_body.into_iter().map(join_terms).collect(),
-            p_grams: p_grams.into_iter().map(join_terms).collect(),
-            passages: ps,
-            text,
-            copy_key,
-            version_key,
-        });
+        docs.push(prepare_doc(
+            analyzer, &path, &name, d.get("folder").map_or("",String::as_str),
+            d.get("head").map_or("",String::as_str), Some(project_id), None, date, prec, ext,
+            d.get("pages").and_then(|v| v.parse().ok()), text, d.get("id").cloned().unwrap_or_default(),
+        )?);
     }
     Ok(ProjectOut { src, project_id, files, docs })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn prepare_doc(
+    analyzer: &Analyzer, path: &str, name: &str, folder_field: &str, head: &str, project_id: Option<i64>,
+    part: Option<String>, date: Option<String>, prec: Option<&'static str>, kind: String, pages: Option<i64>,
+    text: String, bundle_id: String,
+) -> Result<DocOut> {
+    let file_id = stable_id(path);
+    let ps = passages::passages(&text);
+    let terms = analyzer.text_terms(&text)?;
+    let mut p_body = vec![Vec::new(); ps.len()];
+    let mut p_grams = vec![Vec::new(); ps.len()];
+    let mut k = 0;
+    for t in &terms {
+        while k + 1 < ps.len() && t.byte >= ps[k].end {
+            k += 1;
+        }
+        if ps.is_empty() {
+            break;
+        }
+        p_body[k].push(t.form.as_str());
+        if let Some(g) = &t.gram {
+            p_grams[k].push(g.as_str());
+        }
+    }
+    let stem = EXT_SUFFIX.replace(name, "").to_string();
+    let f_name = analyzer.terms(&NAME_SEP.replace_all(&stem, " "))?;
+    let f_folder = analyzer.terms(&FOLDER_SEP.replace_all(folder_field, " "))?;
+    let f_head = analyzer.terms(head)?;
+    let copy_key = index::copy_key(&text);
+    let version_key = index::version(name, project_id);
+    Ok(DocOut {
+        doc_id: part.as_ref().map_or(file_id, |p| stable_id(&format!("{path}\0{p}"))),
+        part,
+        bundle_id,
+        file_id,
+        project_id,
+        date,
+        prec,
+        kind,
+        pages,
+        idx_name: join_terms(f_name.iter().map(|t| t.form.as_str())),
+        idx_folder: join_terms(f_folder.iter().map(|t| t.form.as_str())),
+        idx_head: join_terms(f_head.iter().map(|t| t.form.as_str())),
+        idx_body: join_terms(terms.iter().map(|t| t.form.as_str())),
+        idx_grams: join_terms(terms.iter().filter_map(|t| t.gram.as_deref())),
+        p_body: p_body.into_iter().map(join_terms).collect(),
+        p_grams: p_grams.into_iter().map(join_terms).collect(),
+        passages: ps,
+        text,
+        copy_key,
+        version_key,
+    })
 }
 
 type CardRow = (i64, String, String, Vec<String>);
@@ -385,24 +403,29 @@ fn write_project(
     for f in &p.files {
         fs.execute(params![f.file_id, p.project_id, f.path, f.folder, f.name, f.ext, built_at, if f.read { "read" } else { "not_read" }, f.reason, f.date, f.prec])?;
     }
+    for d in &p.docs {
+        insert_doc(tx, d, next_passage)?;
+        passage_keys.extend(d.passages.iter().map(|ps| (d.bundle_id.clone(), ps.chars.0, ps.chars.1)));
+    }
+    Ok(())
+}
+
+fn insert_doc(tx: &Connection, d: &DocOut, next_passage: &mut i64) -> Result<()> {
     let mut ds = tx.prepare_cached(
-        "INSERT INTO document (doc_id, file_id, part, project_id, date, date_precision, kind, pages, char_count, byte_count, copy_group, version_group) VALUES (?1,?2,NULL,?3,?4,?5,?6,?7,?8,?9,?1,NULL)",
+        "INSERT INTO document (doc_id, file_id, part, project_id, date, date_precision, kind, pages, char_count, byte_count, copy_group, version_group) VALUES (?1,?2,?10,?3,?4,?5,?6,?7,?8,?9,?1,NULL)",
     )?;
     let mut di = tx.prepare_cached("INSERT INTO document_index (rowid, file_name, folder_path, first_line, body, body_bigrams) VALUES (?1,?2,?3,?4,?5,?6)")?;
     let mut pp = tx.prepare_cached("INSERT INTO passage (passage_id, doc_id, project_id, date, start_byte, byte_length) VALUES (?1,?2,?3,?4,?5,?6)")?;
     let mut pt = tx.prepare_cached("INSERT INTO passage_text (passage_id, text) VALUES (?1,?2)")?;
     let mut pi = tx.prepare_cached("INSERT INTO passage_index (rowid, body, body_bigrams) VALUES (?1,?2,?3)")?;
-    for d in &p.docs {
-        ds.execute(params![d.doc_id, d.file_id, d.project_id, d.date, d.prec, d.kind, d.pages, d.text.chars().count() as i64, d.text.len() as i64])?;
-        di.execute(params![d.doc_id, d.idx_name, d.idx_folder, d.idx_head, d.idx_body, d.idx_grams])?;
-        for (k, ps) in d.passages.iter().enumerate() {
-            let id = *next_passage;
-            *next_passage += 1;
-            pp.execute(params![id, d.doc_id, d.project_id, d.date, ps.start as i64, (ps.end - ps.start) as i64])?;
-            pt.execute(params![id, &d.text[ps.start..ps.end]])?;
-            pi.execute(params![id, d.p_body[k], d.p_grams[k]])?;
-            passage_keys.push((d.bundle_id.clone(), ps.chars.0, ps.chars.1));
-        }
+    ds.execute(params![d.doc_id, d.file_id, d.project_id, d.date, d.prec, d.kind, d.pages, d.text.chars().count() as i64, d.text.len() as i64, d.part])?;
+    di.execute(params![d.doc_id, d.idx_name, d.idx_folder, d.idx_head, d.idx_body, d.idx_grams])?;
+    for (k, ps) in d.passages.iter().enumerate() {
+        let id = *next_passage;
+        *next_passage += 1;
+        pp.execute(params![id, d.doc_id, d.project_id, d.date, ps.start as i64, (ps.end - ps.start) as i64])?;
+        pt.execute(params![id, &d.text[ps.start..ps.end]])?;
+        pi.execute(params![id, d.p_body[k], d.p_grams[k]])?;
     }
     Ok(())
 }

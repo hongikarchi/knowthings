@@ -103,6 +103,11 @@ CREATE TABLE file (
 );
 CREATE INDEX file_by_project ON file (project_id, state);
 
+-- Optional on older layout-1 files. The keeper also runs this statement on its working copy.
+CREATE TABLE IF NOT EXISTS partial_file (
+  file_id INTEGER PRIMARY KEY REFERENCES file ON UPDATE CASCADE ON DELETE CASCADE
+);
+
 -- A text that was read: a whole file, or one part of it (a sheet of the shared spreadsheet, an
 -- attachment of a mail). A whole file's doc_id is its file_id; a part's doc_id is a stable hash of
 -- the file's path and the part's name.

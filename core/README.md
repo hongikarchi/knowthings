@@ -17,6 +17,29 @@ In one folder (here `data\build`, outside git):
 
 Claude Code (`claude`) and Codex (`codex`) signed in, for the answer call.
 
+## Keeper child
+
+Prepare [both extractors](../extract/README.md) and keep the drawing command in the environment
+as described there. From the repository root on Windows, with a writable local build folder:
+
+```powershell
+cargo build --manifest-path core/Cargo.toml --release -p ingest -p search --features ingest/gpu --target-dir core/target-gpu
+core/target-gpu/release/ingest.exe $env:KNOWTHINGS_BUILD
+```
+
+Set `KNOWTHINGS_BUILD` to the build folder before starting the child.
+Use [the keeper messages](../contracts/core.schema.json) on standard input and output. Set
+`KNOWTHINGS_EXTRACT` to the absolute path to the Node entry point when starting elsewhere.
+Keep `search.exe` beside the keeper for candidate lookup. The build folder and publication
+folder must be separate from the folders being scanned. Use a separate build folder per archive.
+An optional `knowthings-v1.sqlite` seeds the first update. Keep `working.sqlite` and
+`cache.sqlite` together between runs. A preview leaves them alone. Diagnostics on standard
+error include the count of new projects without cards. See [the update rules](../docs/SPEC.md#taking-the-database).
+
+The GPU integration test uses made-up files. From `core`, set `KNOWTHINGS_TEST_MODELS` to the
+absolute path of the local model folder containing `kiwi` and `model` on the worktree volume, then run
+`cargo test --release --target-dir target-gpu -p ingest --features gpu --test keeper resume_with_real_models`.
+
 ## Running the harness alone
 
 From `core\`:

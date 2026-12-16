@@ -22,6 +22,7 @@ One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The l
 | `project_alias` | a name the office uses for a project | alias (normalized), alias as written, project_id, source |
 | `card` | one basic fact of a project | project_id, field, text; the documents it rests on are rows of `card_source` (card, document) |
 | `file` | every file of the archive, read or not | file_id (stable hash of its address), project_id, path, folder, name, extension, size, modification time, state (read, not read), reason (model, photograph, render, duplicate, too large, error, no reader, empty), date, date precision |
+| `partial_file` | a read file for which the extractor returned only part of the text | file_id. The keeper lists these paths separately from failures. Exclude documents marked `broken_korean` before indexing. If no usable document remains, record an error. |
 | `document` | a file whose text was read, or one part of a file: a sheet of the shared spreadsheet, an attachment of a mail | doc_id (= file_id for a whole file, a stable hash of the file and the part's name for a part), file_id, part, project_id, date, kind, pages, character count, byte count, copy_group (same text), version_group (same project and file-name skeleton) |
 | `passage` | a cut of a document | passage_id, doc_id, project_id, date, start byte, byte length |
 | `passage_text` | the text of a passage, as extracted | passage_id, text. A document's text is its passages in order; quotes are checked against it |
@@ -31,6 +32,8 @@ One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The l
 | `passage_bits` | the same vectors as bits, in blocks | first passage_id of the block, bits of 4,096 passages; read once when the reader starts |
 
 ## Taking the database
+
+The keeper checkpoints completed batches locally, including their file stamps. A restart lists the folders again and finishes the remaining changes. For the handover database, which has placeholder stamps (ADR-011), it adopts real stamps for existing readable files no newer than the handover and retries deferred reads. Files outside the configured folders are left alone. A move needs matching content when a previous fingerprint exists. New projects get folder aliases and no generated card. The keeper reports their count in its local log. The spreadsheet setting is reserved until the sheet is identified.
 
 - The builder writes every version under a new file name in one folder on the file server, then atomically replaces the pointer `current.json` ([schema](../contracts/current.schema.json)). It never changes a file it has published. The meaning model file is published the same way, once.
 - The reader reads the pointer when it starts and every hour. When it names a new version, the reader copies it to its own disk in the background, keeps answering from the old one, and switches when the copy is complete and checked. It keeps one older version and deletes the rest.

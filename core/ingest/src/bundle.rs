@@ -72,7 +72,7 @@ pub fn doc_text(body: &[u8], off: usize, len: usize) -> String {
 
 /// macOS resource forks are skipped by path (SPEC, ADR-009).
 pub fn is_resource_fork(key: &str) -> bool {
-    key.split(['\\', '/']).any(|s| s == ".AppleDouble" || s == "__MACOSX" || s.starts_with("._"))
+    key.split(['\\', '/']).any(|s| s.eq_ignore_ascii_case(".AppleDouble") || s.eq_ignore_ascii_case("__MACOSX") || s.starts_with("._"))
 }
 
 /// Date and precision from the corpus' `date` field (`YYYY-MM-DD`, `YYYY-MM`, `YYYY`, `-`).
