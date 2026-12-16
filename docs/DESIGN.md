@@ -25,4 +25,17 @@ Design system: Design System, the office preset.
 
 ## Screens
 
-None yet. The parts each screen is made of are written here when the screen plan is in `docs/SPEC.md`.
+What each screen holds is in `docs/SPEC.md`, "Screens". Both programs stand in `ProgramFrame` (the preset's AppFrame and TopTabs), which puts `PassagePanel` (DetailPanel, PageHeader, KeyValueList, FilePath) beside the screen, or over it where the window has no room.
+
+| Screen | Made of |
+|---|---|
+| Ask | AskBox, StepList, AnswerView, DocumentList, Button, Banner; the earlier conversations in SideNav |
+| Projects | SearchBar, Table, NoSearchResults; one project: PageHeader, KeyValueList, FileTable |
+| Questions | SearchBar, Select, DateRangePicker, Table, Tag; one question: AnswerView, DocumentList |
+| First start, Settings | SingleColumnFrame (first start), TextField, StatusDot, ProgressBar, ButtonLoading |
+| Archive | StatRow, StatTile, Table; one project: FileTable |
+| Update | Accordion, StepList, ProgressBar, Table, Banner, AlertDialog |
+| Bad answers | Box, List, AnswerView, DocumentList, AllDone |
+| Settings (keeper) | TextArea, TextField, ButtonLoading |
+
+The project's own parts, beside the preset's in `web/src/components/`: `program-frame`, `passage-panel`, `ask-box`, `answer-view`, `step-list`, `document-list`, `file-table`, `dev-switch`. The preset draws a prompt input, citations and agent steps but has no React part for them; `ask-box`, `answer-view` and `step-list` give them one with the preset's own classes.

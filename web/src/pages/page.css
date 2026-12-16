@@ -1,0 +1,43 @@
+/* What the screens of both programs share: a column of parts, as wide as a table needs or as a text reads well. */
+.kt-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: calc(var(--screen-column) * 3);
+  margin-inline: auto;
+}
+.kt-page[data-width='text'] {
+  max-width: calc(var(--screen-column) * 2);
+}
+.kt-part {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.kt-part > h2 {
+  font-size: var(--type-title);
+}
+.kt-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* fields side by side, their boxes on one line */
+.kt-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  align-items: end;
+  gap: var(--space-3);
+  width: 100%;
+}
+.kt-paths {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--type-label);
+  color: var(--color-ink-2);
+  overflow-wrap: anywhere;
+}

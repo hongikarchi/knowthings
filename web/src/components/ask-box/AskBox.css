@@ -1,0 +1,4 @@
+.kt-ask-box textarea {
+  max-height: 9rem;
+  overflow-y: auto;
+}

@@ -1,0 +1,16 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { expect, test } from 'vitest';
+import { AnswerView } from './AnswerView';
+
+test('only a sentence whose quote was not found is marked as not checked', () => {
+  const html = (checked: boolean) =>
+    renderToStaticMarkup(
+      <AnswerView
+        sentences={[{ text: '문장', checked, citations: [{ source: 2, quote: null }] }]}
+        onCite={() => {}}
+      />,
+    );
+  expect(html(false)).toContain('원문과 대조되지 않음');
+  expect(html(true)).not.toContain('원문과 대조되지 않음');
+  expect(html(true)).toContain('출처 2 열기');
+});

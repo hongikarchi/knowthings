@@ -1,0 +1,5 @@
+/* the document's text keeps its own lines */
+.kt-passage {
+  white-space: pre-wrap;
+  line-height: 1.6;
+}

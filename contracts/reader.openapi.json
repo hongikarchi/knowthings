@@ -490,7 +490,7 @@
         "additionalProperties": false,
         "properties": {
           "question": { "type": "string", "minLength": 1 },
-          "conversation_id": { "type": "string", "description": "Goes on a conversation; its last three questions and answers are taken into account. A new conversation when absent." },
+          "conversation_id": { "type": "string", "description": "Goes on a conversation; all of it so far is taken into account. A new conversation when absent." },
           "widen": { "type": "string", "description": "The question_id of an answer with can_widen: asks it again with wider words." }
         }
       },
