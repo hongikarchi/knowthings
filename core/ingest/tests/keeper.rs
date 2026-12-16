@@ -42,9 +42,9 @@ fn changed_moved_removed_and_same_size_impostor() -> Result<()> {
     let folders = std::slice::from_ref(&archive);
     let scan = walk::scan(folders, &gate)?;
     let db = index::open(dir.path(), false)?;
-    let plan = delta::compare(&db, &scan, folders, false, &gate)?;
+    let plan = delta::compare(&db, &scan, false, &gate)?;
     assert_eq!(plan.added.len(), 7);
-    extract::run(&scan.root, plan.added, &script, &gate, |path, out| {
+    extract::run(&scan, plan.added, &script, &gate, |path, out| {
         let e = &scan.files[&path];
         let id = stable_id(&path);
         assert_eq!(out.reason.is_some(), path.ends_with("broken") || path.ends_with("broken_korean"));
@@ -55,9 +55,11 @@ fn changed_moved_removed_and_same_size_impostor() -> Result<()> {
          VALUES(?,?,'file','archive','',?,?,?,?)",
             params![id, path, e.size, e.modified, if out.reason.is_none() { "read" } else { "not_read" }, out.reason],
         )?;
-        db.execute("INSERT INTO local.fingerprint VALUES(?,?)", params![id, delta::digest(&scan.root.join(path))?])?;
+        db.execute("INSERT INTO local.fingerprint VALUES(?,?)", params![id, delta::digest(&scan.root.join(path), &gate)?])?;
         Ok(())
     })?;
+    let stopped = delta::digest(&archive.join("one"), &Mutex::new(true)).unwrap_err();
+    assert_eq!(stopped.to_string(), "stopped");
     fs::rename(archive.join("one"), archive.join("moved"))?;
     fs::write(archive.join("two"), "longer")?;
     fs::remove_file(archive.join("three"))?;
@@ -65,7 +67,7 @@ fn changed_moved_removed_and_same_size_impostor() -> Result<()> {
     drop(db);
     let db = index::open(dir.path(), true)?;
     let scan = walk::scan(folders, &gate)?;
-    let plan = delta::compare(&db, &scan, folders, true, &gate)?;
+    let plan = delta::compare(&db, &scan, true, &gate)?;
     assert_eq!(plan.added, ["archive/added"]);
     assert_eq!(plan.changed, ["archive/two"]);
     assert_eq!(plan.moved.len(), 1);

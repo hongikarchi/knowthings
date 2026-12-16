@@ -109,7 +109,7 @@ impl Drop for Worker {
 }
 
 pub fn run(
-    root: &Path,
+    scan: &crate::walk::Scan,
     paths: Vec<String>,
     script: &Path,
     gate: &Mutex<bool>,
@@ -149,7 +149,7 @@ pub fn run(
                                 processes::add(job, &worker.as_ref().unwrap().child)?;
                             }
                             ensure!(!*gate.lock().unwrap(), "stopped");
-                            let output = worker.as_mut().unwrap().read(&root.join(&path), stable_id(&path))?;
+                            let output = worker.as_mut().unwrap().read(&scan.original(&path), stable_id(&path))?;
                             Ok::<_, anyhow::Error>((path, output))
                         })();
                         let failed = result.is_err();

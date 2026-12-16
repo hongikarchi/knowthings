@@ -1,13 +1,12 @@
 use std::collections::{BTreeSet, HashMap};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Mutex;
 
 use anyhow::{Result, ensure};
 use rusqlite::Connection;
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 
-use crate::walk::{self, Scan};
+use crate::walk::Scan;
 
 #[derive(Default, Serialize)]
 pub struct Plan {
@@ -35,14 +34,11 @@ impl Plan {
 
 // Only files the extractor read get a baseline. Never open the archive's
 // photographs and models just to fingerprint them.
-pub fn digest(path: &Path) -> Result<Vec<u8>> {
-    let mut hash = Sha256::new();
-    std::io::copy(&mut std::fs::File::open(path)?, &mut hash)?;
-    Ok(hash.finalize().to_vec())
+pub fn digest(path: &Path, gate: &Mutex<bool>) -> Result<Vec<u8>> {
+    Ok(crate::publish::fingerprint(path, std::io::sink(), gate)?.to_vec())
 }
 
-pub fn compare(db: &Connection, scan: &Scan, folders: &[PathBuf], dry_run: bool, gate: &Mutex<bool>) -> Result<Plan> {
-    let prefixes = walk::prefixes(folders, &scan.root)?;
+pub fn compare(db: &Connection, scan: &Scan, dry_run: bool, gate: &Mutex<bool>) -> Result<Plan> {
     let mut plan = Plan { dry_run, ..Plan::default() };
     let mut added: BTreeSet<_> = scan.files.keys().map(String::as_str).collect();
     let mut missing = HashMap::<u64, HashMap<Vec<u8>, Vec<String>>>::new();
@@ -54,7 +50,7 @@ pub fn compare(db: &Connection, scan: &Scan, folders: &[PathBuf], dry_run: bool,
         let size: u64 = row.get(1)?;
         let modified = row.get_ref(2)?.as_str()?;
         if !added.remove(path) {
-            if prefixes.iter().any(|p| path.starts_with(p)) {
+            if scan.sources.iter().any(|(prefix, _)| path.starts_with(prefix)) {
                 plan.removed.insert(path.into());
                 if let Some(hash) = row.get::<_, Option<Vec<u8>>>(4)? {
                     missing.entry(size).or_default().entry(hash).or_default().push(path.into());
@@ -79,7 +75,7 @@ pub fn compare(db: &Connection, scan: &Scan, folders: &[PathBuf], dry_run: bool,
     for path in added {
         ensure!(!*gate.lock().unwrap(), "stopped");
         if let Some(group) = missing.get_mut(&scan.files[path].size)
-            && let Ok(hash) = digest(&scan.root.join(path))
+            && let Ok(hash) = digest(&scan.original(path), gate)
             && let Some(old) = group.get_mut(&hash).and_then(Vec::pop)
         {
             plan.removed.remove(&old);

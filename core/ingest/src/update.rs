@@ -12,6 +12,45 @@ use serde_json::{Value, json};
 
 use super::{Settings, error, send};
 
+#[cfg(windows)]
+mod power {
+    use anyhow::{Result, ensure};
+    use windows_sys::Win32::System::Power::{ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState};
+
+    pub struct Awake;
+
+    pub fn keep_awake(dry: bool) -> Result<Option<Awake>> {
+        if dry {
+            return Ok(None);
+        }
+        // SAFETY: the dedicated update thread sets only its own idle sleep request.
+        let previous = unsafe { SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED) };
+        ensure!(previous != 0, "cannot prevent sleep");
+        Ok(Some(Awake))
+    }
+
+    impl Drop for Awake {
+        fn drop(&mut self) {
+            // SAFETY: execute returns on the same thread, including on stop or error.
+            unsafe { SetThreadExecutionState(ES_CONTINUOUS) };
+        }
+    }
+
+    #[test]
+    fn only_live_updates_prevent_idle_sleep() -> Result<()> {
+        // SAFETY: a continuous request returns the previous flags on this test thread.
+        let set = |flags| unsafe { SetThreadExecutionState(flags) };
+        assert!(keep_awake(true)?.is_none());
+        assert_eq!(set(ES_CONTINUOUS), ES_CONTINUOUS);
+        let live = keep_awake(false)?;
+        let required = ES_CONTINUOUS | ES_SYSTEM_REQUIRED;
+        assert_eq!(set(required), required);
+        drop(live);
+        assert_eq!(set(ES_CONTINUOUS), ES_CONTINUOUS);
+        Ok(())
+    }
+}
+
 #[derive(Serialize, Default)]
 struct Run {
     state: &'static str,
@@ -95,6 +134,8 @@ impl Job<'_> {
     }
 
     fn execute(&mut self, settings: Settings, dry: bool) -> Result<Option<Value>> {
+        #[cfg(windows)]
+        let _awake = power::keep_awake(dry)?;
         let folders = &settings.archive_folders;
         if !dry {
             // Resolve junctions and existing ancestors before creating any output.
@@ -114,7 +155,7 @@ impl Job<'_> {
         let mut scan = walk::scan(folders, self.gate)?;
         let mut db = index::open(self.build, dry)?;
         walk::match_existing(&db, &mut scan)?;
-        let plan = delta::compare(&db, &scan, folders, dry, self.gate)?;
+        let plan = delta::compare(&db, &scan, dry, self.gate)?;
         eprintln!("listed {} in {:.2}s", scan.files.len(), self.started.elapsed().as_secs_f64());
         if dry {
             return Ok(Some(json!(plan)));
@@ -129,6 +170,7 @@ impl Job<'_> {
         let new = walk::projects(&tx, &scan)?;
         eprintln!("new projects without cards: {new}");
         for path in plan.adopt {
+            ensure!(!*self.gate.lock().unwrap(), "stopped");
             let e = &scan.files[&path];
             tx.prepare_cached("UPDATE file SET size_bytes=?,modified_at=? WHERE path=?")?
                 .execute(params![e.size, e.modified, path])?;
@@ -154,7 +196,7 @@ impl Job<'_> {
         let mut bytes = 0;
         let t = Instant::now();
         let mut next = db.query_row("SELECT coalesce(max(passage_id),0)+1 FROM passage", [], |r| r.get(0))?;
-        extract::run(&scan.root, paths, &script, self.gate, |path, out| {
+        extract::run(&scan, paths, &script, self.gate, |path, out| {
             bytes += out.documents.iter().map(|d| d.text.len()).sum::<usize>();
             batch.push((path, out));
             if batch.len() >= 64 || bytes >= 4_000_000 {
@@ -204,8 +246,9 @@ impl Job<'_> {
         let prepared = batch
             .into_par_iter()
             .map(|(path, mut out)| {
+                ensure!(!*self.gate.lock().unwrap(), "stopped");
                 let docs = index::prepare(analyzer, &path, &scan.files[&path], &mut out)?;
-                let hash = if docs.is_empty() { None } else { Some(delta::digest(&scan.root.join(&path))?) };
+                let hash = if docs.is_empty() { None } else { Some(delta::digest(&scan.original(&path), self.gate)?) };
                 Ok((path, out, docs, hash))
             })
             .collect::<Result<Vec<_>>>()?;
