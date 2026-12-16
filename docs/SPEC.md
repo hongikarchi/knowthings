@@ -159,7 +159,7 @@ Keeper's program:
 
 The keeper window can also call `stop_update`. Closing the window leaves the update running. Only a completed publication counts as done.
 
-A skill for each program tells the AI program when to use which tool; the reader's skill also tells it to cite every sentence and to check quotes with `check_quote`.
+A skill for each program tells the AI program when to use which tool. The [reader skill in AccountSwitch](https://github.com/hongikarchi/AccountSwitch/blob/main/setup-content/claude/skills/knowthings/SKILL.md) also tells it to cite every sentence and to check quotes with `check_quote`.
 
 ### Server and core
 
