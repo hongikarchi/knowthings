@@ -9,6 +9,39 @@ use common::layout::stable_id;
 use serde::Deserialize;
 use serde_json::json;
 
+// An explicit stop must reach the parsers' children too, even while a
+// worker is blocked reading a response. The parsers own all time limits.
+#[cfg(windows)]
+mod processes {
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+    use std::process::Child;
+    use windows_sys::Win32::System::JobObjects::{AssignProcessToJobObject, CreateJobObjectW, TerminateJobObject};
+
+    pub fn new() -> std::io::Result<OwnedHandle> {
+        // SAFETY: default attributes, unnamed job. Only the returned owner closes it.
+        let handle = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
+        if handle.is_null() {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(unsafe { OwnedHandle::from_raw_handle(handle) })
+    }
+
+    pub fn add(job: &OwnedHandle, child: &Child) -> std::io::Result<()> {
+        // SAFETY: both handles remain borrowed for the duration of the call.
+        if unsafe { AssignProcessToJobObject(job.as_raw_handle(), child.as_raw_handle()) } == 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(())
+    }
+
+    pub fn stop(job: &OwnedHandle) {
+        // SAFETY: this unnamed job contains only this run's extractor trees.
+        unsafe {
+            TerminateJobObject(job.as_raw_handle(), 1);
+        }
+    }
+}
+
 #[derive(Deserialize)]
 pub struct Output {
     id: i64,
@@ -16,6 +49,8 @@ pub struct Output {
     pub reason: Option<String>,
     pub date: Option<String>,
     pub documents: Vec<Document>,
+    #[serde(skip)]
+    pub partial: bool,
 }
 
 #[derive(Deserialize)]
@@ -55,7 +90,10 @@ impl Worker {
                 },
             "invalid extractor result"
         );
+        let count = out.documents.len();
         out.documents.retain(|d| !d.flags.iter().any(|s| s == "broken_korean") && !d.text.trim().is_empty());
+        out.partial = !out.documents.is_empty()
+            && (count != out.documents.len() || out.documents.iter().any(|d| d.flags.iter().any(|s| s == "partial")));
         if out.reason.is_none() && out.documents.is_empty() {
             out.reason = Some("error".into());
         }
@@ -80,8 +118,12 @@ pub fn run(
     let (drawings, others): (Vec<_>, Vec<_>) =
         paths.into_iter().partition(|p| Path::new(p).extension().is_some_and(|e| e.eq_ignore_ascii_case("dwg")));
     let groups = [(true, Mutex::new(drawings.into_iter())), (false, Mutex::new(others.into_iter()))];
+    #[cfg(windows)]
+    let job = processes::new()?;
     std::thread::scope(|scope| {
         let (send, recv) = sync_channel(8);
+        #[cfg(windows)]
+        let job = &job;
         for (drawing, jobs) in &groups {
             for _ in 0..4 {
                 let send = send.clone();
@@ -103,7 +145,10 @@ pub fn run(
                                     node
                                 };
                                 worker = Some(Worker::start(&mut command)?);
+                                #[cfg(windows)]
+                                processes::add(job, &worker.as_ref().unwrap().child)?;
                             }
+                            ensure!(!*gate.lock().unwrap(), "stopped");
                             let output = worker.as_mut().unwrap().read(&root.join(&path), stable_id(&path))?;
                             Ok::<_, anyhow::Error>((path, output))
                         })();
@@ -116,11 +161,19 @@ pub fn run(
             }
         }
         drop(send);
-        for result in recv {
-            let (path, out) = result?;
-            ensure!(!*gate.lock().unwrap(), "stopped");
-            accept(path, out)?;
+        loop {
+            use std::sync::mpsc::RecvTimeoutError;
+            let result = match recv.recv_timeout(std::time::Duration::from_millis(200)) {
+                _ if *gate.lock().unwrap() => Err(anyhow::anyhow!("stopped")),
+                Ok(item) => item.and_then(|(path, out)| accept(path, out)),
+                Err(RecvTimeoutError::Timeout) => continue,
+                Err(RecvTimeoutError::Disconnected) => return Ok(()),
+            };
+            if result.is_err() {
+                #[cfg(windows)]
+                processes::stop(job);
+                return result;
+            }
         }
-        Ok(())
     })
 }

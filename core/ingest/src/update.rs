@@ -20,6 +20,7 @@ struct Run {
     files_to_do: usize,
     seconds_left: usize,
     read: usize,
+    partial: Vec<String>,
     failed: Vec<Value>,
 }
 
@@ -81,10 +82,12 @@ impl Job<'_> {
     fn progress(&mut self, step: &'static str) {
         let run = &mut self.run;
         run.step = step;
-        if run.files_done > 0 {
+        if step == "read" && run.files_done > 0 {
             run.seconds_left = (self.started.elapsed().as_secs_f64() * (run.files_to_do - run.files_done) as f64
                 / run.files_done as f64)
-                .ceil() as usize;
+                .ceil() as usize
+                + run.read / 4
+                + 40;
         }
         *self.snapshot.lock().unwrap() =
             json!({"started_at":self.started_at,"files_done":run.files_done,"files_to_do":run.files_to_do});
@@ -94,13 +97,14 @@ impl Job<'_> {
     fn execute(&mut self, settings: Settings, dry: bool) -> Result<Option<Value>> {
         let folders = &settings.archive_folders;
         let mut scan = walk::scan(folders, self.gate)?;
-        let mut db = index::open(self.build)?;
+        let mut db = index::open(self.build, dry)?;
         walk::match_existing(&db, &mut scan)?;
         let plan = delta::compare(&db, &scan, folders, dry, self.gate)?;
         eprintln!("listed {} in {:.2}s", scan.files.len(), self.started.elapsed().as_secs_f64());
         if dry {
             return Ok(Some(json!(plan)));
         }
+        self.started = Instant::now();
         self.run =
             Run { state: "running", files_to_do: plan.count(), seconds_left: plan.minutes * 60, ..Run::default() };
         send(json!({"id":self.id,"op":"update_database","progress":plan}));
@@ -148,11 +152,22 @@ impl Job<'_> {
             self.batch(&mut db, &scan, &analyzer, batch, &mut next)?;
         }
         eprintln!("read and indexed {} in {:.2}s", self.run.read, t.elapsed().as_secs_f64());
+        let missing: usize =
+            db.query_row("SELECT (SELECT count(*) FROM passage)-(SELECT count(*) FROM passage_vector)", [], |r| {
+                r.get(0)
+            })?;
+        self.run.seconds_left = missing / 65 + 40;
         self.progress("index");
         index::groups(&mut db, self.gate)?;
-        index::vectors(&mut db, self.build, self.gate, |_| self.progress("index"))?;
+        let start = Instant::now();
+        index::vectors(&mut db, self.build, self.gate, |n| {
+            self.run.seconds_left =
+                (start.elapsed().as_secs_f64() * missing.saturating_sub(n) as f64 / n as f64) as usize + 40;
+            self.progress("index")
+        })?;
         index::finish(&mut db, &scan.root, &self.started_at[..10], &analyzer)?;
         drop(db);
+        self.run.seconds_left = 10;
         self.progress("publish");
         publish::publish(
             &self.build.join("working.sqlite"),
@@ -186,8 +201,13 @@ impl Job<'_> {
             index::insert(&tx, &path, &scan.files[&path], &out, docs, hash, next)?;
             self.run.files_done += 1;
             if let Some(why) = out.reason {
-                self.run.failed.push(json!({"path":path,"why":why}));
+                if matches!(why.as_str(), "error" | "empty" | "too_large") {
+                    self.run.failed.push(json!({"path":path,"why":why}));
+                }
             } else {
+                if out.partial {
+                    self.run.partial.push(path);
+                }
                 self.run.read += 1;
             }
         }

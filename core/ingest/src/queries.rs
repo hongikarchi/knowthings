@@ -135,8 +135,13 @@ fn archive(db: &Connection, version: &str, update: Value) -> Result<Value> {
         [],
     )?;
     let meta = |k: &str| db.query_row("SELECT value FROM meta WHERE key=?1", [k], |r| r.get::<_, String>(0));
+    let partial = if db.table_exists(None, "partial_file")? {
+        rows(db, "SELECT json_quote(path) FROM partial_file JOIN file USING(file_id) ORDER BY path", [])?
+    } else {
+        vec![]
+    };
     Ok(json!({"database_version":version, "built_at":meta("built_at")?, "read_up_to":meta("read_up_to")?,
-        "projects":projects, "update":update}))
+        "projects":projects, "partial":partial, "update":update}))
 }
 
 fn files(db: &Connection, version: &str, input: &Value) -> Result<Value> {

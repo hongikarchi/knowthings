@@ -17,7 +17,8 @@ for await (const line of createInterface({input:process.stdin})) {
   const {id,path}=JSON.parse(line);
   const text=readFileSync(path,'utf8');
   const broken=text==='broken';
-  const documents=broken ? [] : [{name:null,kind:'txt',text,pages:null,flags:[]}];
+  const flags=['partial','broken_korean'].includes(text)?[text]:[];
+  const documents=broken ? [] : [{name:null,kind:'txt',text,pages:null,flags}];
   console.log(JSON.stringify({id,state:broken?'not_read':'read',reason:broken?'error':null,date:null,documents}));
 }"#;
 
@@ -34,19 +35,21 @@ fn changed_moved_removed_and_same_size_impostor() -> Result<()> {
     let script = dir.path().join("fake.mjs");
     fs::write(&script, EXTRACT)?;
     fs::create_dir(&archive)?;
-    for name in ["one", "two", "three", "four", "broken"] {
+    for name in ["one", "two", "three", "four", "broken", "partial", "broken_korean"] {
         fs::write(archive.join(name), name)?;
     }
     let gate = Mutex::new(false);
     let folders = std::slice::from_ref(&archive);
     let scan = walk::scan(folders, &gate)?;
-    let db = index::open(dir.path())?;
+    let db = index::open(dir.path(), false)?;
     let plan = delta::compare(&db, &scan, folders, false, &gate)?;
-    assert_eq!(plan.added.len(), 5);
+    assert_eq!(plan.added.len(), 7);
     extract::run(&scan.root, plan.added, &script, &gate, |path, out| {
         let e = &scan.files[&path];
         let id = stable_id(&path);
-        assert_eq!(out.reason.is_some(), path.ends_with("broken"));
+        assert_eq!(out.reason.is_some(), path.ends_with("broken") || path.ends_with("broken_korean"));
+        assert_eq!(out.partial, path.ends_with("partial"));
+        assert_eq!(out.documents.is_empty(), out.reason.is_some());
         db.execute(
             "INSERT INTO file(file_id,path,name,folder,extension,size_bytes,modified_at,state,reason)
          VALUES(?,?,'file','archive','',?,?,?,?)",
@@ -60,7 +63,7 @@ fn changed_moved_removed_and_same_size_impostor() -> Result<()> {
     fs::remove_file(archive.join("three"))?;
     fs::write(archive.join("added"), "other")?;
     drop(db);
-    let db = index::open(dir.path())?;
+    let db = index::open(dir.path(), true)?;
     let scan = walk::scan(folders, &gate)?;
     let plan = delta::compare(&db, &scan, folders, true, &gate)?;
     assert_eq!(plan.added, ["archive/added"]);
@@ -164,5 +167,65 @@ fn seed_keeps_existing_text_and_retries_deferred_files() -> Result<()> {
     let plan = client.line()?;
     assert_eq!(plan["result"]["changed"], json!(["archive/b"]));
     assert_eq!(plan["result"]["removed"], json!([]));
+    Ok(())
+}
+
+#[cfg(feature = "gpu")]
+#[test]
+fn resume_with_real_models_and_publish_only_checked_work() -> Result<()> {
+    let Some(source) = std::env::var_os("KNOWTHINGS_TEST_MODELS") else { return Ok(()) };
+    let dir = scratch()?;
+    let root = dir.path();
+    for folder in ["kiwi", "kiwi/model", "model", "model/fp32"] {
+        fs::create_dir(root.join(folder))?;
+        for file in fs::read_dir(Path::new(&source).join(folder))? {
+            let file = file?;
+            if file.file_type()?.is_file() {
+                fs::hard_link(file.path(), root.join(folder).join(file.file_name()))?;
+            }
+        }
+    }
+    let archive = root.join("archive/2505-Garden");
+    fs::create_dir_all(&archive)?;
+    fs::write(root.join("fake.mjs"), EXTRACT)?;
+    for (name, text) in [("a", "first"), ("b", "partial"), ("c", "broken_korean"), ("d", "broken")] {
+        fs::write(archive.join(name), text)?;
+    }
+    let mut client = Client::start(root)?;
+    client.send("run", "update_database", json!({}))?;
+    loop {
+        let event = client.line()?;
+        assert!(event.get("progress").is_some(), "{event}");
+        if event["progress"]["step"] == "index" {
+            break;
+        }
+    }
+    client.send("stop", "stop", json!({"target_id":"run"}))?;
+    assert_eq!(client.terminal()?["result"]["state"], "stopped");
+    assert_eq!(client.line()?["result"], json!({}));
+    drop(client);
+    assert!(!root.join("out/current.json").exists());
+    let mut client = Client::start(root)?;
+    client.send("resume", "update_database", json!({}))?;
+    assert_eq!(client.line()?["progress"]["added"], json!([]));
+    let result = client.terminal()?;
+    assert_eq!(result["result"]["state"], "done", "{result}");
+    assert_eq!(result["result"]["read"], 0);
+    client.send("info", "get_archive", json!({}))?;
+    let info = client.line()?;
+    assert_eq!(info["result"]["partial"], json!(["archive/2505-Garden/b"]));
+    assert_eq!(info["result"]["projects"][0]["counts"]["read"], 2);
+    let old = fs::read(root.join("out/current.json"))?;
+    fs::rename(archive.join("b"), archive.join("moved"))?;
+    fs::write(archive.join("a"), "a changed document")?;
+    fs::remove_file(archive.join("c"))?;
+    client.send("next", "update_database", json!({}))?;
+    let plan = client.line()?;
+    assert_eq!(plan["progress"]["moved"].as_array().unwrap().len(), 1);
+    let result = client.terminal()?;
+    assert_eq!(result["result"]["state"], "done", "{result}");
+    assert_ne!(fs::read(root.join("out/current.json"))?, old);
+    client.send("info2", "get_archive", json!({}))?;
+    assert_eq!(client.line()?["result"]["partial"], json!(["archive/2505-Garden/moved"]));
     Ok(())
 }

@@ -3,6 +3,7 @@
 //! 8-bit file on the CPU. Output `sentence_embedding`, normalized to length 1.
 
 use std::path::Path;
+use std::sync::LazyLock;
 
 use anyhow::{Result, anyhow};
 use ort::session::Session;
@@ -13,6 +14,11 @@ use tokenizers::{Tokenizer, TruncationParams};
 pub const DIMS: usize = 1024;
 /// Longest input in tokens; longer passages are cut, as the study's model did.
 const MAX_TOKENS: usize = 512;
+
+// ONNX Runtime permits only one environment per process, across all
+// database versions and both the keeper's GPU and candidate search sessions.
+static ENV: LazyLock<ort::Result<ort::environment::Environment>> =
+    LazyLock::new(|| ort::init().with_name("knowthings").build());
 
 pub struct Model {
     session: Session,
@@ -32,8 +38,8 @@ impl Model {
         tokenizer
             .with_truncation(Some(TruncationParams { max_length: MAX_TOKENS, ..Default::default() }))
             .map_err(|e| anyhow!("tokenizer: {e}"))?;
-        let env = ort::init().with_name("knowthings").build()?;
-        let mut builder = Session::builder(&env)?
+        let env = ENV.as_ref().map_err(|e| anyhow!("{e}"))?;
+        let mut builder = Session::builder(env)?
             .with_optimization_level(GraphOptimizationLevel::Level3)
             .map_err(|e| anyhow!("{e}"))?
             .with_intra_threads(threads)

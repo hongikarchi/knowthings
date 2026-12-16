@@ -47,7 +47,7 @@ pub fn compare(db: &Connection, scan: &Scan, folders: &[PathBuf], dry_run: bool,
     let mut added: BTreeSet<_> = scan.files.keys().map(String::as_str).collect();
     let mut missing = HashMap::<u64, HashMap<Vec<u8>, Vec<String>>>::new();
     let mut stmt = db.prepare(
-        "SELECT path,size_bytes,modified_at,state,hash FROM file LEFT JOIN local.fingerprint USING(file_id)",
+        "SELECT path,size_bytes,modified_at,state,hash FROM file LEFT JOIN fingerprint USING(file_id)",
     )?;
     let mut rows = stmt.query([])?;
     while let Some(row) = rows.next()? {
@@ -89,7 +89,18 @@ pub fn compare(db: &Connection, scan: &Scan, folders: &[PathBuf], dry_run: bool,
             plan.added.push(path.into());
         }
     }
-    // A first estimate from the office sample. Live snapshots use elapsed time.
-    plan.minutes = (plan.added.len() + plan.changed.len()).div_ceil(60);
+    // Local sample: about 0.4 s per small document including vectors,
+    // plus checks and publication. Allow for larger files on a slow share.
+    let mut seconds = 40.;
+    for path in plan.added.iter().chain(&plan.changed) {
+        let ext = Path::new(path).extension().unwrap_or_default().to_string_lossy().to_lowercase();
+        seconds += match ext.as_str() {
+            "pdf" | "docx" | "doc" | "hwp" | "hwpx" | "pptx" | "eml" | "xls" | "xlsx" | "dwg" => {
+                0.4 + scan.files[path].size as f64 / 10_000_000.
+            }
+            _ => 0.003,
+        };
+    }
+    plan.minutes = (seconds / 60.).ceil() as usize;
     Ok(plan)
 }

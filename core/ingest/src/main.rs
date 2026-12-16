@@ -76,7 +76,7 @@ impl Keeper {
         let op = msg["op"].as_str().context("bad_input")?;
         let input = &msg["input"];
         ensure!(msg.as_object().is_some_and(|m| m.len() == 3) && input.is_object(), "bad_input");
-        if self.job.as_ref().is_some_and(|j| j.handle.is_finished()) {
+        if self.job.as_ref().is_some_and(|j| j.handle.is_finished() || *j.gate.lock().unwrap()) {
             let _ = self.job.take().unwrap().handle.join();
         }
         let result = match op {

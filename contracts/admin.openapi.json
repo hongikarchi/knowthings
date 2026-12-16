@@ -193,6 +193,7 @@
           "built_at": { "oneOf": [{ "$ref": "reader.openapi.json#/components/schemas/DateTime" }, { "type": "null" }], "description": "The date of the last update." },
           "read_up_to": { "oneOf": [{ "$ref": "reader.openapi.json#/components/schemas/Date" }, { "type": "null" }] },
           "projects": { "type": "array", "items": { "$ref": "#/components/schemas/ArchiveProject" } },
+          "partial": { "type": "array", "items": { "type": "string" }, "description": "Paths of files read only in part in the published version." },
           "update": {
             "oneOf": [
               { "type": "null" },
@@ -291,6 +292,7 @@
           "files_to_do": { "type": "integer", "minimum": 0 },
           "seconds_left": { "type": "integer", "minimum": 0 },
           "read": { "type": "integer", "minimum": 0, "description": "Files successfully read." },
+          "partial": { "type": "array", "items": { "type": "string" }, "description": "Of the files read this run, paths with incomplete text." },
           "failed": {
             "type": "array",
             "items": {

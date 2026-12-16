@@ -18,5 +18,8 @@ chrono = "0.4"
 search = { path = "../search" }
 tempfile = "3"
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_JobObjects", "Win32_Security", "Win32_System_Threading"] }
+
 [features]
 gpu = ["common/gpu"]

@@ -16,30 +16,49 @@ use crate::extract::Output;
 use crate::walk::Entry;
 use crate::{DocOut, insert_doc, prepare_doc};
 
-pub fn open(build: &Path) -> Result<Connection> {
+pub fn open(build: &Path, preview: bool) -> Result<Connection> {
     let path = build.join("working.sqlite");
     let seed = build.join("knowthings-v1.sqlite");
-    if !path.try_exists()? && seed.try_exists()? {
+    let cache = build.join("cache.sqlite");
+    if !preview && !path.try_exists()? && seed.try_exists()? {
         let mut temp = tempfile::NamedTempFile::new_in(build)?;
-        std::io::copy(&mut std::fs::File::open(seed)?, &mut temp)?;
+        std::io::copy(&mut std::fs::File::open(&seed)?, &mut temp)?;
         temp.as_file().sync_all()?;
         temp.persist_noclobber(&path)?;
     }
-    let mut db = Connection::open(path)?;
+    let mut db = if preview {
+        let source = if path.try_exists()? { &path } else { &seed };
+        if source.try_exists()? {
+            Connection::open_with_flags(source, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?
+        } else {
+            Connection::open_in_memory()?
+        }
+    } else {
+        Connection::open(&path)?
+    };
     if !db.table_exists(None, "file")? {
         let tx = db.transaction()?;
         tx.execute_batch(DATABASE_SQL)?;
         tx.commit()?;
     }
-    db.execute("ATTACH DATABASE ?1 AS local", [build.join("cache.sqlite").to_string_lossy()])?;
-    db.execute_batch(
-        "PRAGMA foreign_keys=ON; PRAGMA cache_size=-200000;
-        CREATE TABLE IF NOT EXISTS local.fingerprint(file_id INTEGER PRIMARY KEY, hash BLOB);
-        CREATE TABLE IF NOT EXISTS local.keys(doc_id INTEGER PRIMARY KEY, copy BLOB, version TEXT);",
-    )?;
+    db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA cache_size=-200000;")?;
+    if preview && !cache.try_exists()? {
+        db.execute_batch("CREATE TEMP TABLE fingerprint(file_id INTEGER PRIMARY KEY, hash BLOB)")?;
+    } else {
+        db.execute("ATTACH DATABASE ?1 AS local", [cache.to_string_lossy()])?;
+        db.execute_batch("CREATE TABLE IF NOT EXISTS local.fingerprint(file_id INTEGER PRIMARY KEY, hash BLOB);
+            CREATE TABLE IF NOT EXISTS local.keys(doc_id INTEGER PRIMARY KEY, copy BLOB, version TEXT);")?;
+    }
     let version: Option<String> =
         db.query_row("SELECT value FROM meta WHERE key='layout_version'", [], |r| r.get(0)).optional()?;
     ensure!(version.as_deref().is_none_or(|v| v == LAYOUT_VERSION), "unsupported layout");
+    if !preview && !db.table_exists(None, "partial_file")? {
+        let layout = Connection::open_in_memory()?;
+        layout.execute_batch(DATABASE_SQL)?;
+        let ddl: String =
+            layout.query_row("SELECT sql FROM sqlite_schema WHERE name='partial_file'", [], |r| r.get(0))?;
+        db.execute_batch(&ddl)?;
+    }
     Ok(db)
 }
 
@@ -111,6 +130,11 @@ impl Bits {
         }
         let max: i64 = db.query_row("SELECT coalesce(max(passage_id),0) FROM passage", [], |r| r.get(0))?;
         db.execute("DELETE FROM passage_bits WHERE first_passage_id>?", [max])?;
+        // Deleting the tail can leave an older untouched block ending in a gap.
+        db.execute(
+            "UPDATE passage_bits SET bits=substr(bits,1,?1) WHERE first_passage_id=?2 AND length(bits)>?1",
+            params![((max - 1) % BLOCK + 1) * BITS_BYTES as i64, (max - 1) / BLOCK * BLOCK + 1],
+        )?;
         let mut put = db.prepare("INSERT OR REPLACE INTO passage_bits VALUES(?,?)")?;
         for (first, mut data) in self.0 {
             if first <= max {
@@ -208,6 +232,9 @@ pub fn insert(
         out.date,
         out.date.as_ref().map(|_| "day")
     ])?;
+    if out.partial {
+        db.prepare_cached("INSERT INTO partial_file VALUES(?)")?.execute([file])?;
+    }
     if let Some(hash) = hash {
         db.prepare_cached("INSERT INTO local.fingerprint VALUES(?,?)")?.execute(params![file, hash])?;
     }
