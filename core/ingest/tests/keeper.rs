@@ -147,6 +147,42 @@ fn stop_before_publication_then_restart() -> Result<()> {
 }
 
 #[test]
+fn live_reuses_only_the_last_preview_of_the_same_folders() -> Result<()> {
+    let dir = scratch()?;
+    let root = dir.path();
+    let archive = root.join("archive");
+    fs::create_dir(&archive)?;
+    let mut client = Client::start(root)?;
+    for i in 1..=2 {
+        fs::write(archive.join(i.to_string()), "new")?;
+        client.send("p", "update_database", json!({"dry_run":true}))?;
+        assert_eq!(client.line()?["result"]["added"].as_array().unwrap().len(), i);
+    }
+    fs::write(archive.join("late"), "later")?;
+    client.send("go", "update_database", json!({}))?;
+    assert_eq!(client.line()?["progress"]["added"], json!(["archive/1","archive/2"]));
+    client.terminal()?;
+    client.send("p", "update_database", json!({"dry_run":true}))?;
+    assert_eq!(client.line()?["result"]["added"].as_array().unwrap().len(), 3);
+    let other = root.join("other");
+    fs::create_dir(&other)?;
+    client.send("init", "configure", json!({"archive_folders":[other],"publish_folder":root.join("out"),"spreadsheet":""}))?;
+    assert_eq!(client.line()?["result"], json!({}));
+    client.send("go", "update_database", json!({}))?;
+    assert_eq!(client.line()?["progress"]["added"], json!([]));
+    Ok(())
+}
+
+#[test]
+fn report_limits_only_the_list_of_new_paths() {
+    let plan = delta::Plan { added: vec!["test".to_string(); 100_001], ..Default::default() };
+    let report = plan.report();
+    assert_eq!(report["added"].as_array().unwrap().len(), 1000);
+    assert_eq!(report["added_count"], plan.count());
+    assert_eq!(plan.added.len(), 100_001);
+}
+
+#[test]
 fn seed_keeps_existing_text_and_retries_deferred_files() -> Result<()> {
     let dir = scratch()?;
     let root = dir.path();
@@ -167,7 +203,8 @@ fn seed_keeps_existing_text_and_retries_deferred_files() -> Result<()> {
     let mut client = Client::start(root)?;
     client.send("p", "update_database", json!({"dry_run":true}))?;
     let plan = client.line()?;
-    assert_eq!(plan["result"]["changed"], json!(["archive/b"]));
+    assert_eq!(plan["result"]["changed"], json!([]));
+    assert_eq!(plan["result"]["retry"], json!(["archive/b"]));
     assert_eq!(plan["result"]["removed"], json!([]));
     Ok(())
 }

@@ -61,7 +61,7 @@ struct Job {
     live: bool,
     gate: Arc<Mutex<bool>>,
     snapshot: Arc<Mutex<Value>>,
-    handle: std::thread::JoinHandle<()>,
+    handle: std::thread::JoinHandle<Option<update::Preview>>,
 }
 
 #[derive(Default)]
@@ -69,6 +69,7 @@ struct Keeper {
     settings: Option<Settings>,
     queries: Queries,
     job: Option<Job>,
+    preview: Option<update::Preview>,
 }
 
 impl Keeper {
@@ -77,7 +78,7 @@ impl Keeper {
         let input = &msg["input"];
         ensure!(msg.as_object().is_some_and(|m| m.len() == 3) && input.is_object(), "bad_input");
         if self.job.as_ref().is_some_and(|j| j.handle.is_finished() || *j.gate.lock().unwrap()) {
-            let _ = self.job.take().unwrap().handle.join();
+            self.preview = self.job.take().unwrap().handle.join().ok().flatten();
         }
         let result = match op {
             "configure" => {
@@ -109,7 +110,8 @@ impl Keeper {
                 let gate = Arc::new(Mutex::new(false));
                 let snapshot = Arc::new(Mutex::new(Value::Null));
                 let (g, s, b, key) = (gate.clone(), snapshot.clone(), build.to_owned(), id.to_owned());
-                let handle = std::thread::spawn(move || update::run(&key, &b, settings, dry, &g, &s));
+                let preview = self.preview.take();
+                let handle = std::thread::spawn(move || update::run(&key, &b, settings, dry, &g, &s, preview));
                 self.job = Some(Job { id: id.into(), live: !dry, gate, snapshot, handle });
                 return Ok(());
             }

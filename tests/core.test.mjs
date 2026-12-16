@@ -85,6 +85,9 @@ test('keeper: preview, acceptance, running snapshots and final results are disti
   const changes = { added: ['sample.txt'], changed: [], moved: [], removed: [], minutes: 2 };
   valid({ ...update, input: { dry_run: true } });
   valid({ ...update, result: { ...changes, dry_run: true } });
+    valid({ ...update, result: { ...changes, dry_run: true, retry: ['deferred.pdf'], added_count: 200000, skipped_folders: 1 } });
+    invalid({ ...update, result: { ...changes, dry_run: true, skipped_folders: -1 } });
+  invalid({ ...update, result: { ...changes, dry_run: true, retry: [1] } });
   valid({ ...update, input: {} });
   valid({ ...update, progress: { ...changes, dry_run: false } });
   invalid({ ...update, progress: { ...changes, dry_run: true } });

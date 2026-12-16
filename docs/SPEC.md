@@ -50,6 +50,10 @@ The keeper checkpoints completed batches locally, including their file stamps. A
 - The reader reads the pointer when it starts and every hour. When it names a new version, the reader copies it to its own disk in the background, keeps answering from the old one, and switches when the copy is complete and checked. It keeps one older version and deletes the rest.
 - The screen shows the date up to which the archive was read, and while a new version is being copied, that it is.
 
+A preview distinguishes retries of previously unread handover files from edits since the handover. For very large additions it shows the total and a sample of paths. Each configured folder must answer. If an individual subfolder is inaccessible, report the count and preserve its existing records. A live update may reuse the listing from the preceding preview for ten minutes after it finishes if the folders are unchanged. Its read-through date is the day the listing started.
+
+The keeper checks the working drive before and during an update. With less than 15 GiB free, it stops as for a manual stop, reports the shortage and offers to resume once space is available.
+
 ## Answering a question
 
 AI is called once per question to write the answer, and a second time when it asks for more passages (ADR-003, ADR-012). The formulas are ADR-005's. Every number in the steps below is a setting with its starting value; how the settings are cut and chosen is under "Settings of the search".

@@ -226,7 +226,10 @@
           "dry_run": { "type": "boolean" },
           "minutes": { "type": "integer", "minimum": 0, "description": "Estimated duration in whole minutes, rounded up." },
           "added": { "type": "array", "items": { "type": "string" } },
+          "added_count": { "type": "integer", "minimum": 0, "description": "Total when added contains only the first paths of a large listing." },
+          "skipped_folders": { "type": "integer", "minimum": 0, "description": "Inaccessible subfolders whose previous records were kept." },
           "changed": { "type": "array", "items": { "type": "string" } },
+          "retry": { "type": "array", "items": { "type": "string" }, "description": "Unread handover files to try again even though they are no newer than the handover." },
           "moved": {
             "type": "array",
             "items": {
