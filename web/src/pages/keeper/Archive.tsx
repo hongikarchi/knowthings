@@ -79,12 +79,12 @@ export function Archive({
         </Table>
       </section>
       <section className="kt-part">
-        <h2>읽지 않은 까닭</h2>
+        <h2>읽지 않은 이유</h2>
         <Table
           density="compact"
           headerRow={
             <>
-              <TableHead plain>까닭</TableHead>
+              <TableHead plain>이유</TableHead>
               <TableHead plain num>
                 파일
               </TableHead>

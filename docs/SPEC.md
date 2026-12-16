@@ -156,7 +156,7 @@ A screen that shows documents has three columns: the menu, the screen itself, an
 
 ### Reader
 
-Three screens in the menu, and the first start. The menu holds, from the top: a new conversation, Ask, Projects, Questions, the person's own earlier conversations, each of which opens again and goes on. The row at its foot shows the person's name and, under it, the date up to which the archive was read, or that a new database version is being copied or the file server cannot be reached.
+Three screens, and the first start. The menu holds, from the top: a new conversation, which opens Ask at its start and is the marked row there; Projects; Questions; and the person's own conversations, the running one included, each of which opens again and goes on. An open conversation is marked in that list. The row at its foot shows the person's name and, under it, the date up to which the archive was read, or that a new database version is being copied or the file server cannot be reached.
 
 | Screen | Holds | Leads to |
 |---|---|---|

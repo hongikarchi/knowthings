@@ -37,7 +37,7 @@ export function FirstStart({ onDone }: { onDone: () => void }) {
     <SingleColumnFrame heading="알것 시작하기">
       {value && <SettingsFields value={value} onChange={setEdited} />}
       <div className="kt-part">
-        <b>AI 로그인</b>
+        <b>답을 쓰는 AI</b>
         <SignedIn connection={connection.data} />
         {connection.data?.ai_program === null && (
           <Button variant="secondary" size="s" onClick={connection.reload}>
@@ -47,8 +47,8 @@ export function FirstStart({ onDone }: { onDone: () => void }) {
       </div>
       {copied && (
         <>
-          <ProgressBar value={copied.documents}>문서 자료 받기</ProgressBar>
-          <ProgressBar value={copied.search}>찾기에 쓰는 파일 받기</ProgressBar>
+          <ProgressBar value={copied.documents}>문서 내용 받기</ProgressBar>
+          <ProgressBar value={copied.search}>검색에 필요한 파일 받기</ProgressBar>
         </>
       )}
       {error && <InlineError>{error}</InlineError>}

@@ -13,11 +13,11 @@ export const reasonWords: Record<Reason, string> = {
 };
 
 export const statusWords: Record<AnswerStatus, string> = {
-  answered: '답함',
-  not_in_passages: '자료에 없음',
-  no_match: '찾은 문서 없음',
-  ai_late: '답이 늦음',
-  ai_failed: '답을 못 씀',
+  answered: '답했습니다.',
+  not_in_passages: '자료에서 답을 찾지 못했습니다.',
+  no_match: '맞는 문서를 찾지 못했습니다.',
+  ai_late: '30초 안에 답이 나오지 않아 멈췄습니다.',
+  ai_failed: '답을 쓰지 못했습니다.',
 };
 
 export const number = (n: number): string => n.toLocaleString('ko-KR');
@@ -66,6 +66,6 @@ export function archiveNote(state: {
 }): string {
   if (!state.readUpTo) return '받은 자료 없음';
   if (state.copying) return '새 자료를 받는 중';
-  if (state.serverDown) return '파일 서버에 연결 안 됨';
+  if (state.serverDown) return '회사 서버에 연결 안 됨';
   return `${spokenDay(state.readUpTo)}까지의 자료`;
 }

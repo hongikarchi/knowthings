@@ -4,6 +4,7 @@ import { SideNavGroup, SideNavItem } from '../../components/side-nav/SideNav';
 import {
   conversation,
   emptyConversation,
+  isRunning,
   pastConversations,
   type Turn,
 } from '../../lib/conversation';
@@ -88,6 +89,13 @@ export function ReaderApp() {
       />
     );
 
+  // a conversation enters the log with its first answer; until then the list shows it from here, as the way back to it
+  const talkId = talk.id ?? (talk.turns.length ? 'running' : null);
+  const logged = past.data?.talks ?? [];
+  const talks =
+    talkId && !logged.some((c) => c.id === talkId)
+      ? [{ id: talkId, title: talk.turns[0]!.question, last: '', entries: [] }, ...logged]
+      : logged;
   const current = places.includes(place) ? place : 'ask';
   return (
     <>
@@ -95,7 +103,6 @@ export function ReaderApp() {
         program="reader"
         items={[
           { id: 'new', label: '새 대화', icon: 'plus', onSelect: () => startNew() },
-          { id: 'ask', label: '묻기', icon: 'message', onSelect: () => go('ask') },
           { id: 'projects', label: '프로젝트', icon: 'folder', onSelect: () => go('projects') },
           {
             id: 'questions',
@@ -104,7 +111,7 @@ export function ReaderApp() {
             onSelect: () => go('questions'),
           },
         ]}
-        place={current}
+        place={current !== 'ask' ? current : talk.turns.length ? '' : 'new'}
         foot={{
           person: past.data?.person,
           note: archiveNote({
@@ -115,17 +122,24 @@ export function ReaderApp() {
           onSettings: () => go('settings'),
         }}
         list={(close) =>
-          !!past.data?.talks.length && (
+          talks.length > 0 && (
             <SideNavGroup label="지난 대화">
-              {past.data.talks.map((c) => (
+              {talks.map((c) => (
                 <SideNavItem
                   key={c.id}
-                  current={current === 'ask' && c.id === talk.id}
-                  meta={`${dayOf(c.last)} · 질문 ${c.entries.length}개`}
+                  current={current === 'ask' && c.id === talkId}
+                  meta={
+                    c.entries.length
+                      ? `${dayOf(c.last)} · 질문 ${c.entries.length}개`
+                      : isRunning(talk)
+                        ? '답을 쓰는 중'
+                        : '방금 물음'
+                  }
                   title={c.title}
                   onClick={() => {
                     close();
-                    dispatch({ type: 'opened', entries: c.entries });
+                    // the open conversation goes on as it is, with the documents its questions found
+                    if (c.id !== talkId) dispatch({ type: 'opened', entries: c.entries });
                     go('ask');
                   }}
                 >

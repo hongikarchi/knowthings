@@ -33,14 +33,14 @@ export function BadAnswers({ entries, error, onResolved }: BadAnswersProps) {
     return (
       <div className="kt-page">
         <PageHeader>나쁜 답</PageHeader>
-        <AllDone note="누가 답을 나쁘다고 평가하면 여기에 나옵니다.">
+        <AllDone note="직원이 답을 나쁘다고 평가하면 여기에 나옵니다.">
           처리할 나쁜 답이 없습니다.
         </AllDone>
       </div>
     );
   return (
     <Open key={entry.question_id} entry={entry} onResolved={onResolved}>
-      <PageHeader line="질문마다 답이 들어 있는 문서를 고르거나, 자료에 답이 없다고 표시합니다.">
+      <PageHeader line="직원이 나쁘다고 평가한 답입니다. 답이 들어 있는 문서를 고르거나, 자료에 답이 없다고 표시하세요.">
         나쁜 답
       </PageHeader>
       <Box heading={`처리할 질문 ${entries.length}개`}>
@@ -134,7 +134,7 @@ function Open({
               }}
             />
           ) : (
-            <p>답이 없는 질문입니다: {statusWords[entry.status]}</p>
+            <p>{statusWords[entry.status]}</p>
           )}
           {candidates.error && (
             <ErrorState cause={candidates.error}>문서를 찾지 못했습니다.</ErrorState>

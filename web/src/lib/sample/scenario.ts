@@ -4,10 +4,10 @@ export const scenarios = {
   answered: '답이 나옴',
   not_in_archive: '자료에 답이 없음',
   late: '제시간에 답이 안 옴',
-  unchecked: '원문과 대조 안 된 문장',
+  unchecked: '원문에서 확인 못 한 문장',
   nothing: '찾은 문서 없음',
   signed_out: 'AI 로그인 안 됨',
-  server_down: '파일 서버에 연결 안 됨',
+  server_down: '회사 서버에 연결 안 됨',
   no_data: '받은 자료 없음',
   copying: '새 자료 받는 중',
 } as const;

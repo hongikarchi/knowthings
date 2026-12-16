@@ -25,10 +25,11 @@ let asked = 0;
 const LATE_MS = 6000;
 
 const needData = () => {
-  if (scenario.get() === 'no_data') fail('no_database', '이 PC에 받은 자료가 아직 없습니다.');
+  if (scenario.get() === 'no_data')
+    fail('no_database', '이 PC에 알것 자료가 아직 없습니다. 먼저 받아야 물어볼 수 있습니다.');
 };
 const needServer = () => {
-  if (scenario.get() === 'server_down') fail('no_server', '파일 서버에 연결할 수 없습니다.');
+  if (scenario.get() === 'server_down') fail('no_server', '회사 서버에 연결할 수 없습니다.');
 };
 
 /** What each state makes of a question whose documents were found; every other state answers it. */

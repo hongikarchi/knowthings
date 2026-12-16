@@ -58,7 +58,7 @@ export function Questions() {
   return (
     <div className="kt-page">
       <PageHeader
-        line="사무소에서 물은 질문과 받은 답입니다."
+        line="사무소 사람들이 물은 질문과 알것이 쓴 답입니다."
         actions={
           filtered && (
             <Button variant="secondary" onClick={clear}>

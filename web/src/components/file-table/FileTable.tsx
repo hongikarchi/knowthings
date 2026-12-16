@@ -23,6 +23,7 @@ export function FileTable({ files, openId, onOpen }: FileTableProps) {
   const rows = of(shown);
   return (
     <div className="kt-files">
+      <p className="ui-quiet">알것은 내용을 읽은 파일만 찾아보고 답합니다.</p>
       <SegmentedControl
         size="s"
         aria-label="보일 파일"

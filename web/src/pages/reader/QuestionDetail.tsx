@@ -85,7 +85,7 @@ export function QuestionDetail({ id, onAskAgain }: QuestionDetailProps) {
                 }}
               />
             ) : (
-              <p>답이 없는 질문입니다: {statusWords[entry.status]}</p>
+              <p>{statusWords[entry.status]}</p>
             )}
           </>
         )}

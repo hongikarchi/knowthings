@@ -25,13 +25,14 @@ import { readerApi } from '../../lib/reader-api';
 import type { Connection, DatabaseState, Rating } from '../../lib/reader-types';
 import { uiIcon } from '../../lib/ui/react';
 import { go } from '../../lib/use-route';
+import { spokenDay } from '../../lib/words';
 import './Ask.css';
 
 const steps = [
-  { id: 'understand', label: '앞 대화에 이어 질문 풀기' },
+  { id: 'understand', label: '앞 질문과 이어서 이해하기' },
   { id: 'search', label: '문서 찾기' },
   { id: 'write', label: '답 쓰기' },
-  { id: 'check', label: '인용한 글을 원문과 대조하기' },
+  { id: 'check', label: '옮겨 쓴 문장이 원문과 같은지 확인하기' },
 ];
 
 export interface AskProps {
@@ -74,7 +75,7 @@ export function Ask(props: AskProps) {
   };
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'start' });
-  }, [last?.key, last?.found.length, last?.answer, last?.error]);
+  }, [last?.key, last?.found.length, last?.answer, last?.error, connection?.file_server]);
 
   const box = (
     <AskBox
@@ -91,16 +92,16 @@ export function Ask(props: AskProps) {
     <>
       {noData && (
         <Banner closable="false" type="warn" action="자료 받기" onAction={() => go('start')}>
-          이 PC에 받은 자료가 아직 없습니다.
+          이 PC에 알것 자료가 아직 없습니다. 먼저 받아야 물어볼 수 있습니다.
         </Banner>
       )}
       {connection?.file_server === false && !noData && (
         <Banner
           type="warn"
           hasAction="false"
-          detail={`이 PC에 받아 둔 ${database?.read_up_to ?? ''}까지의 자료로 계속 물을 수 있습니다.`}
+          detail={`이 PC에 받아 둔 ${database?.read_up_to ? `${spokenDay(database.read_up_to)}까지의 ` : ''}자료로 계속 물을 수 있습니다. 원본 파일은 다시 연결되면 열립니다.`}
         >
-          파일 서버에 연결할 수 없습니다.
+          회사 서버에 연결할 수 없습니다.
         </Banner>
       )}
     </>
@@ -197,8 +198,10 @@ function TurnView({ turn, ref, followUp, busy, followed, onPick, onAsk, onRate }
       <h2 className="ui-edit-prompt">
         <span className="ui-edit-prompt__bubble">{turn.question}</span>
       </h2>
-      {turn.widened && <p className="kt-turn__note">비슷한 다른 낱말까지 넣은 질문입니다.</p>}
-      {turn.standalone && <p className="kt-turn__note">이렇게 찾았습니다: {turn.standalone}</p>}
+      {turn.widened && <p className="kt-turn__note">비슷한 말까지 넣어 다시 찾습니다.</p>}
+      {turn.standalone && (
+        <p className="kt-turn__note">이 질문으로 찾았습니다: {turn.standalone}</p>
+      )}
 
       <div className="kt-turn__answer" aria-live="polite">
         {!answer && !error && <Waiting turn={turn} followUp={followUp} />}
@@ -228,7 +231,7 @@ function TurnView({ turn, ref, followUp, busy, followed, onPick, onAsk, onRate }
                 disabled={busy}
                 onClick={() => onAsk(turn.question, turn)}
               >
-                다른 낱말로 다시 찾기
+                비슷한 말로 다시 찾기
               </Button>
             )}
           </Say>
@@ -236,11 +239,14 @@ function TurnView({ turn, ref, followUp, busy, followed, onPick, onAsk, onRate }
         {answer?.status === 'no_match' && (
           <Say
             text="맞는 문서를 찾지 못했습니다."
-            note="프로젝트 이름이나 다른 낱말을 넣어 다시 물어보세요."
+            note="프로젝트 이름을 넣거나 다른 말로 다시 물어보세요."
           />
         )}
         {answer?.status === 'ai_late' && (
-          <Say text="30초 안에 답을 쓰지 못했습니다." note="찾은 문서는 볼 수 있습니다.">
+          <Say
+            text="30초 안에 답이 나오지 않아 멈췄습니다."
+            note="찾은 문서는 열어 볼 수 있습니다."
+          >
             {again}
           </Say>
         )}
@@ -248,12 +254,12 @@ function TurnView({ turn, ref, followUp, busy, followed, onPick, onAsk, onRate }
           (turn.signedOut ? (
             <Say
               text="이 PC에서 AI에 로그인되어 있지 않아 답을 쓰지 못했습니다."
-              note="Claude Code나 Codex를 열어 로그인한 다음 다시 물어보세요."
+              note="이 PC의 Claude Code나 Codex 프로그램을 열어 로그인한 다음 다시 물어보세요."
             >
               {again}
             </Say>
           ) : (
-            <Say text="답을 쓰지 못했습니다." note="찾은 문서는 볼 수 있습니다.">
+            <Say text="답을 쓰지 못했습니다." note="찾은 문서는 열어 볼 수 있습니다.">
               {again}
             </Say>
           ))}

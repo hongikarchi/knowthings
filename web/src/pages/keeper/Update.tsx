@@ -16,10 +16,10 @@ import { go } from '../../lib/use-route';
 import { number } from '../../lib/words';
 
 const steps = [
-  { id: 'list', label: '바뀐 파일 살피기' },
+  { id: 'list', label: '바뀐 파일 확인하기' },
   { id: 'read', label: '파일 읽기' },
   { id: 'index', label: '찾을 수 있게 정리하기' },
-  { id: 'publish', label: '파일 서버에 올리기' },
+  { id: 'publish', label: '회사 서버에 올리기' },
 ];
 
 const leftWords = (seconds: number): string =>
@@ -79,13 +79,13 @@ export function Update({ onPublished }: { onPublished: () => void }) {
 
   return (
     <div className="kt-page" data-width="text">
-      <PageHeader line="보관된 파일에서 바뀐 것을 읽어 모두가 쓰는 자료를 새로 만듭니다.">
+      <PageHeader line="회사 서버에서 새로 생기거나 바뀐 파일을 읽어, 알것이 찾아볼 자료를 새로 만듭니다.">
         업데이트
       </PageHeader>
       {error && <ErrorState cause={error}>업데이트하지 못했습니다.</ErrorState>}
 
       {showing === 'preview' && !preview && !error && (
-        <Spinner label="true">바뀐 파일을 살피는 중</Spinner>
+        <Spinner label="true">바뀐 파일을 확인하는 중</Spinner>
       )}
       {showing === 'preview' && preview && (
         <>
@@ -125,7 +125,7 @@ export function Update({ onPublished }: { onPublished: () => void }) {
             type="success"
             closable="false"
             hasAction="false"
-            detail="각 PC가 한 시간 안에 새 자료를 받습니다."
+            detail="직원 PC가 한 시간 안에 새 자료를 받아 갑니다."
           >
             새 자료를 올렸습니다.
           </Banner>
@@ -138,7 +138,7 @@ export function Update({ onPublished }: { onPublished: () => void }) {
                 headerRow={
                   <>
                     <TableHead plain>읽지 못한 파일</TableHead>
-                    <TableHead plain>까닭</TableHead>
+                    <TableHead plain>이유</TableHead>
                   </>
                 }
               >
@@ -156,7 +156,7 @@ export function Update({ onPublished }: { onPublished: () => void }) {
               자료 현황 보기
             </Button>
             <Button variant="secondary" onClick={() => setAgain(true)}>
-              바뀐 파일 다시 살피기
+              바뀐 파일 다시 확인
             </Button>
           </div>
         </>
@@ -167,13 +167,13 @@ export function Update({ onPublished }: { onPublished: () => void }) {
             type="warn"
             closable="false"
             hasAction="false"
-            detail="올린 것이 없으므로 모두가 전과 같은 자료를 씁니다."
+            detail="직원들은 전과 같은 자료를 계속 씁니다."
           >
             업데이트를 멈췄습니다.
           </Banner>
           <div>
             <Button variant="primary" onClick={() => setAgain(true)}>
-              바뀐 파일 다시 살피기
+              바뀐 파일 다시 확인
             </Button>
           </div>
         </>
@@ -195,7 +195,7 @@ export function Update({ onPublished }: { onPublished: () => void }) {
           </>
         }
       >
-        지금까지 읽은 것은 올리지 않습니다. 모두가 전과 같은 자료를 씁니다.
+        지금까지 읽은 것은 버립니다. 직원들은 전과 같은 자료를 계속 씁니다.
       </AlertDialog>
     </div>
   );
@@ -206,7 +206,7 @@ function Preview({ changes }: { changes: UpdateDatabaseOutput }) {
     { label: '새 파일', paths: changes.added },
     { label: '바뀐 파일', paths: changes.changed },
     { label: '옮긴 파일', paths: changes.moved.map((m) => `${m.from} → ${m.to}`) },
-    { label: '없어진 파일', paths: changes.removed },
+    { label: '지워진 파일', paths: changes.removed },
   ];
   if (groups.every((g) => !g.paths.length))
     return <p>마지막 업데이트 뒤로 바뀐 파일이 없습니다.</p>;

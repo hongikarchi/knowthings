@@ -32,7 +32,7 @@ export function AnswerView({ sentences, onCite }: AnswerViewProps) {
             {!s.checked && (
               <>
                 {' '}
-                <Tag tone="warn">원문과 대조되지 않음</Tag>
+                <Tag tone="warn">원문에서 확인하지 못함</Tag>
               </>
             )}
           </p>

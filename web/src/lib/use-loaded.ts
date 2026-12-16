@@ -30,4 +30,6 @@ export function useLoaded<T>(call: () => Promise<T>, deps: DependencyList): Load
 
 /** What a failed call says: the server's own message, which is safe to show. */
 export const errorWords = (e: unknown): string =>
-  e && typeof e === 'object' && 'message' in e ? String(e.message) : '알 수 없는 오류입니다.';
+  e && typeof e === 'object' && 'message' in e
+    ? String(e.message)
+    : '문제가 생겼습니다. 잠시 뒤 다시 해 보세요.';

@@ -15,7 +15,7 @@ export function SignedIn({ connection }: { connection: Connection | null }) {
     <StatusDot tone="ok">{programs[connection.ai_program]}에 로그인되어 있습니다</StatusDot>
   ) : (
     <StatusDot tone="warn">
-      로그인되어 있지 않습니다. Claude Code나 Codex를 열어 로그인하세요
+      로그인되어 있지 않습니다. 이 PC의 Claude Code나 Codex 프로그램을 열어 로그인하세요
     </StatusDot>
   );
 }
@@ -31,14 +31,14 @@ export function SettingsFields({
   return (
     <>
       <TextField
-        label="자료가 있는 폴더"
-        helperText="파일 서버에서 알것의 자료가 놓이는 폴더입니다."
+        label="알것 자료 폴더"
+        helperText="알것이 찾아볼 자료가 들어 있는 회사 서버의 폴더입니다. 보통은 바꿀 필요가 없습니다."
         value={value.database_folder}
         onChange={(e) => onChange({ ...value, database_folder: e.target.value })}
       />
       <TextField
         label="이름"
-        helperText="질문 기록에 이 이름으로 남습니다."
+        helperText="질문 기록에 이 이름이 보입니다. 질문 기록은 사무소 사람 모두가 볼 수 있습니다."
         value={value.person}
         onChange={(e) => onChange({ ...value, person: e.target.value })}
       />
@@ -76,7 +76,7 @@ export function Settings({
         <>
           <SettingsFields value={value} onChange={setValue} />
           <div className="kt-part">
-            <b>AI 로그인</b>
+            <b>답을 쓰는 AI</b>
             <SignedIn connection={connection} />
           </div>
           <div>

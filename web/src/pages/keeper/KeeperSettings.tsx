@@ -26,14 +26,14 @@ export function KeeperSettings() {
       <PageHeader>설정</PageHeader>
       <TextArea
         label="읽을 폴더"
-        helperText="프로젝트가 보관된 폴더입니다. 여럿이면 한 줄에 하나씩 적습니다."
+        helperText="프로젝트 파일이 들어 있는 회사 서버의 폴더입니다. 여러 개면 한 줄에 하나씩 적습니다."
         rows={3}
         value={value.archive_folders.join('\n')}
         onChange={(e) => change({ archive_folders: e.target.value.split('\n') })}
       />
       <TextField
-        label="자료를 올릴 폴더"
-        helperText="만든 자료를 파일 서버의 이 폴더에 올립니다. 각 PC가 여기서 받습니다."
+        label="알것 자료 폴더"
+        helperText="업데이트한 자료를 올릴 회사 서버의 폴더입니다. 직원 PC가 여기서 받아 갑니다."
         value={value.publish_folder}
         onChange={(e) => change({ publish_folder: e.target.value })}
       />

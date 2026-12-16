@@ -60,7 +60,7 @@ export function MaterialPanel({
     <DetailPanel aria-label={label} where={<b>{label}</b>} onClose={onClose} closeLabel="자료 접기">
       <p className="ui-quiet">질문: {material.question}</p>
       {material.searching && <Spinner label="true">문서를 찾는 중</Spinner>}
-      {!material.searching && !material.documents.length && <p>보일 문서가 없습니다.</p>}
+      {!material.searching && !material.documents.length && <p>보여 줄 문서가 없습니다.</p>}
       {material.documents.length > 0 && (
         <DocumentList documents={material.documents} onOpen={onOpen} />
       )}

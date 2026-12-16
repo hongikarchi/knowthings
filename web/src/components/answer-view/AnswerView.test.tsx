@@ -10,7 +10,7 @@ test('only a sentence whose quote was not found is marked as not checked', () =>
         onCite={() => {}}
       />,
     );
-  expect(html(false)).toContain('원문과 대조되지 않음');
-  expect(html(true)).not.toContain('원문과 대조되지 않음');
+  expect(html(false)).toContain('원문에서 확인하지 못함');
+  expect(html(true)).not.toContain('원문에서 확인하지 못함');
   expect(html(true)).toContain('출처 2 열기');
 });
