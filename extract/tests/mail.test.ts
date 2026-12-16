@@ -25,7 +25,7 @@ test('preserves the sender’s day, decoded mail and distinct parts after a bad 
       name: sheet ? '달' : null, kind: sheet ? 'sheet' : 'pdf',
       text: bytes.toString(), pages: sheet ? null : 1, flags: [],
     }]
-  })
+  }, () => {})
   assert.equal(date, '2024-01-02')
   assert.deepEqual(files, ['bad.pdf', 'list.xlsx', 'info.pdf', 'info.pdf'])
   assert.deepEqual(documents.map(d => [d.name, d.kind, d.text]), [
@@ -38,6 +38,6 @@ test('preserves the sender’s day, decoded mail and distinct parts after a bad 
 })
 
 test('invalid date does not become today and empty mail has no documents', async () => {
-  const result = await readMail(Buffer.from('Date: invalid\r\n\r\n'), async () => [])
+  const result = await readMail(Buffer.from('Date: invalid\r\n\r\n'), async () => [], () => {})
   assert.deepEqual(result, { date: null, documents: [] })
 })

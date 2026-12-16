@@ -1,11 +1,12 @@
 import { win32 } from 'node:path'
 import { htmlToText } from 'html-to-text'
 import { simpleParser } from 'mailparser'
-import { isResourceFork, type Document } from './document.ts'
+import { isResourceFork, type Document, type Progress } from './document.ts'
 
 export async function readMail(
   data: Buffer,
-  readAttachment: (name: string, data: Buffer) => Promise<Document[]>,
+  readAttachment: (name: string, data: Buffer, save: Progress) => Promise<Document[]>,
+  save: Progress,
 ) {
   const mail = await simpleParser(data, {
     skipImageLinks: true, skipTextToHtml: true, checksumAlgo: false, ignoreEmbedded: true,
@@ -21,6 +22,7 @@ export async function readMail(
   const documents: Document[] = []
   const flags: string[] = []
   if (text) documents.push({ name: null, kind: 'eml', text, pages: null, flags })
+  save({ date, documents })
 
   const names = new Set<string>()
   for (const part of mail.attachments) {
@@ -28,16 +30,28 @@ export async function readMail(
     const fallback = part.contentType === 'message/rfc822' ? 'attachment.eml'
       : part.contentType === 'application/pdf' ? 'attachment.pdf' : 'attachment'
     const file = win32.basename(part.filename ?? '').replace(/[\x00-\x1f:]/g, '_') || fallback
-    try {
-      for (const doc of await readAttachment(file, part.content)) {
-        const base = doc.name ? `${file}/${doc.name}` : file
-        let name = base
+    const labels = new Map<string | null, string>()
+    function attachment(doc: Document) {
+      const base = doc.name ? `${file}/${doc.name}` : file
+      let name = labels.get(doc.name)
+      if (!name) {
+        name = base
         for (let n = 2; names.has(name); n++) name = `${base} (${n})`
+        labels.set(doc.name, name)
         names.add(name)
-        documents.push({ ...doc, name, kind: doc.name ? doc.kind : 'attachment' })
       }
+      return { ...doc, name, kind: doc.name ? doc.kind : 'attachment' }
+    }
+    try {
+      const parts = await readAttachment(file, part.content, (content, append) => {
+        save({ date, documents: content.documents.map(attachment) }, append)
+      })
+      const completed = parts.map(attachment)
+      documents.push(...completed)
+      save({ date, documents: completed })
     } catch {
       if (!flags.length) flags.push('attachment_error')
+      save({ date, documents: [] })
     }
   }
   if (!documents.length && flags.length) throw new Error('No readable attachments')

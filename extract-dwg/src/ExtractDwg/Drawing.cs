@@ -68,8 +68,6 @@ static class Drawing
         }
     }
 
-    const int MaxBytes = 256 * 1024 * 1024;
-
     public static object Attachment()
     {
         using var input = Console.OpenStandardInput();
@@ -78,11 +76,11 @@ static class Drawing
         int count;
         while ((count = input.Read(chunk)) != 0)
         {
-            if (data.Length + count > MaxBytes) return Unread(0, "too_large");
+            if (data.Length + count > Limits.Current.MaxBytes) return Unread(0, "too_large");
             data.Write(chunk, 0, count);
         }
         data.Position = 0;
-        return Read(0, data);
+        return Read(0, data, Console.Error);
     }
 
     public static object Read(long id, string path)
@@ -94,14 +92,27 @@ static class Drawing
             return Unread(id, "no_reader");
 
         using var stream = File.OpenRead(path);
-        return Read(id, stream);
+        return Read(id, stream, Console.Out);
     }
 
-    static object Read(long id, Stream stream)
+    static object Read(long id, Stream stream, TextWriter progress)
     {
-        if (stream.Length > MaxBytes) return Unread(id, "too_large");
+        if (stream.Length > Limits.Current.MaxBytes) return Unread(id, "too_large");
         if (stream.Length == 0) return Unread(id, "empty");
-        var drawing = DwgReader.Read(stream);
+        using var reader = new DwgReader(stream);
+        (ReadStage, ulong?)? previous = null;
+        long next = Environment.TickCount64;
+        reader.OnProgress += (_, e) =>
+        {
+            var current = (e.Stage, e.Current.Handle);
+            if (previous == current) return;
+            previous = current;
+            long now = Environment.TickCount64;
+            if (now < next) return;
+            progress.WriteLine("progress");
+            next = now + 1000;
+        };
+        var drawing = reader.Read();
         var text = string.Join('\n', Lines(drawing).Where(line => !string.IsNullOrWhiteSpace(line)));
         if (text.Length == 0) return Unread(id, "empty");
         var updated = drawing.Header.UpdateDateTime;

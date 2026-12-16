@@ -7,6 +7,9 @@ import test from 'node:test'
 import { Ajv2020 } from 'ajv/dist/2020.js'
 import JSZip from 'jszip'
 import { markdownToHwpx } from 'kordoc'
+import { PDFDocument } from 'pdf-lib'
+import sharp from 'sharp'
+import limits from '../../contracts/extract-limits.json' with { type: 'json' }
 import { skipReason } from '../src/document.ts'
 
 const contract = JSON.parse(readFileSync(new URL('../../contracts/extract.schema.json', import.meta.url), 'utf8'))
@@ -39,7 +42,7 @@ test('one result per line, then a workbook and mail after unreadable files', asy
   writeFileSync(join(folder, 'empty.doc'), '')
   writeFileSync(join(folder, 'bad.pdf'), 'broken')
   writeFileSync(join(folder, 'big.hwp'), '')
-  truncateSync(join(folder, 'big.hwp'), 256 * 1024 * 1024 + 1)
+  truncateSync(join(folder, 'big.hwp'), limits.maxBytes + 1)
   writeFileSync(join(folder, 'book.xlsx'), await workbook())
   writeFileSync(join(folder, 'letter.eml'), [
     'Subject: Minutes', 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=test', '',
@@ -68,4 +71,44 @@ test('one result per line, then a workbook and mail after unreadable files', asy
   assert.equal(mail.name, null)
   assert.equal(attachment.name, 'notes.hwpx')
   assert.match(attachment.text, /별빛 사무소/)
+})
+
+test('keeps a long scan, preserves pages of a stalled attachment and restarts', async t => {
+  const folder = mkdtempSync(join(tmpdir(), 'scan-'))
+  t.after(() => rmSync(folder, { recursive: true }))
+  const pdf = await PDFDocument.create()
+  const image = await pdf.embedPng(await sharp({
+    text: { text: 'Moon report', font: 'sans 40', rgba: true },
+  }).png().toBuffer())
+  for (let page = 0; page < 60; page++) {
+    pdf.addPage([300, 100]).drawImage(image, { x: 10, y: 25 })
+  }
+  const data = Buffer.from(await pdf.save())
+  assert.ok(limits.pdfMaxBytes > limits.maxBytes)
+  writeFileSync(join(folder, 'scan.pdf'), data)
+  writeFileSync(join(folder, 'mail.eml'), [
+    'Subject: Night', 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=test', '',
+    '--test', 'Content-Type: text/plain', '', 'See scan.',
+    '--test', 'Content-Type: application/pdf', 'Content-Disposition: attachment; filename="moon.pdf"',
+    'Content-Transfer-Encoding: base64', '', data.toString('base64'), '--test--', '',
+  ].join('\r\n'))
+  writeFileSync(join(folder, 'large.pdf'), '')
+  truncateSync(join(folder, 'large.pdf'), limits.pdfMaxBytes + 1)
+  const input = ['scan.pdf', 'mail.eml', 'large.pdf'].map((file, id) =>
+    JSON.stringify({ id, path: join(folder, file) })).join('\n') + '\n'
+  const output = execFileSync(process.execPath, ['--import', './tests/slow-ocr.ts', 'src/main.ts'],
+    { input, encoding: 'utf8', timeout: 30000 })
+  const results = output.trimEnd().split('\n').map(line => JSON.parse(line))
+  for (const result of results) assert.ok(validate(result), JSON.stringify(validate.errors))
+  const [scan, mail, large] = results
+  assert.equal(scan.documents[0].pages, 60)
+  assert.match(scan.documents[0].text, /Moon report page 60/)
+  assert.ok(!scan.documents[0].flags.includes('partial'))
+  assert.match(mail.documents[0].text, /See scan/)
+  const part = mail.documents[1]
+  assert.equal(part.name, 'moon.pdf')
+  assert.equal(part.pages, 3)
+  assert.match(part.text, /Moon report page 63/)
+  assert.ok(part.flags.includes('partial'))
+  assert.equal(large.reason, 'too_large')
 })

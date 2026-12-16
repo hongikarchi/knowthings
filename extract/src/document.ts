@@ -6,6 +6,15 @@ export type Document = {
   flags: string[]
 }
 
+export type Content = { date: string | null, documents: Document[] }
+export type Progress = (content: Content, append?: boolean) => void
+
+export function addPage(doc: Document, page: Document) {
+  if (page.text) doc.text += (doc.text ? '\n\n' : '') + page.text
+  doc.pages = (doc.pages ?? 0) + 1
+  for (const flag of page.flags) if (!doc.flags.includes(flag)) doc.flags.push(flag)
+}
+
 export function isResourceFork(path: string) {
   return path.split(/[\\/]/).some(part => /^(\._|__MACOSX$|\.AppleDouble$)/i.test(part))
 }

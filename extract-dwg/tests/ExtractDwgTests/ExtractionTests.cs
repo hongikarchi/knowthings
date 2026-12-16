@@ -23,6 +23,7 @@ public class ExtractionTests : IDisposable
             UseShellExecute = false,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
+            RedirectStandardError = true,
             StandardInputEncoding = new UTF8Encoding(false),
             ArgumentList = { "ExtractDwg.dll" }
         };
@@ -74,7 +75,7 @@ public class ExtractionTests : IDisposable
         Assert.Equal("error", (string?)(await Send(locked))["reason"]);
         using (File.Create(invalid)) { }
         Assert.Equal("empty", (string?)(await Send(invalid))["reason"]);
-        using (var large = File.Create(invalid)) large.SetLength(256 * 1024 * 1024 + 1);
+        using (var large = File.Create(invalid)) large.SetLength(Limits.Current.MaxBytes + 1);
         Assert.Equal("too_large", (string?)(await Send(invalid))["reason"]);
         var result = await Send(file);
         process.StandardInput.Close();
@@ -97,6 +98,7 @@ public class ExtractionTests : IDisposable
         await process.StandardInput.BaseStream.WriteAsync(bytes.ToArray());
         process.StandardInput.Close();
         var result = await Response(process, 0);
+        Assert.Equal("progress", await process.StandardError.ReadLineAsync());
         Assert.Equal("broken_korean", (string?)result["documents"]![0]!["flags"]![0]);
     }
 }

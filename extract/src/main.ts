@@ -1,7 +1,26 @@
-import { type ChildProcess, execFileSync, fork } from 'node:child_process'
+import { type ChildProcess, execFile, fork } from 'node:child_process'
 import { createInterface } from 'node:readline'
-import { once } from 'node:events'
-import { unread } from './document.ts'
+import { on, once } from 'node:events'
+import limits from '../../contracts/extract-limits.json' with { type: 'json' }
+import { addPage, type Document, unread } from './document.ts'
+
+function drawing(data: Buffer, signal: AbortSignal, progress: () => void) {
+  return new Promise<object | false>(resolve => {
+    const child = execFile(process.env.EXTRACT_DWG || 'ExtractDwg.exe', ['--stdin'], {
+      signal, windowsHide: true, maxBuffer: 64 * 1024 * 1024,
+    }, (error, output) => {
+      if (error) return resolve(false)
+      try {
+        const result = JSON.parse(output)
+        resolve(result.state === 'read' ? { date: result.date, documents: result.documents } : false)
+      } catch { resolve(false) }
+    })
+    createInterface({ input: child.stderr! }).on('line', line => {
+      if (line === 'progress') progress()
+    })
+    child.stdin!.on('error', () => {}).end(data)
+  })
+}
 
 // Keep the OCR model warm. A timer in the parser itself cannot interrupt native code.
 let reader: ChildProcess | undefined
@@ -10,37 +29,46 @@ async function request(path: string) {
     env: { ...process.env, KORDOC_ORT_PROVIDERS: process.env.KORDOC_ORT_PROVIDERS || 'auto' },
     stdio: ['ignore', 'ignore', 'ignore', 'ipc'], serialization: 'advanced',
   })
-  const timeout = 120_000
-  const deadline = Date.now() + timeout
+  const saved = new Map<string | null, Document>()
+  let date: string | null = null
   const controller = new AbortController()
   const abort = () => controller.abort()
-  const timer = setTimeout(abort, timeout)
+  const idle = setTimeout(abort, limits.idleMs)
+  const cap = setTimeout(abort, limits.totalMs)
   worker.once('exit', abort)
   try {
     if (!worker.connected) throw new Error()
     worker.send(path)
-    while (true) {
-      const [message] = await once(worker, 'message', { signal: controller.signal })
-      if (!Buffer.isBuffer(message)) return message
-      let drawing: false | { date: string | null, documents: unknown[] } = false
-      try {
-        const output = execFileSync(process.env.EXTRACT_DWG || 'ExtractDwg.exe', ['--stdin'], {
-          input: message, timeout: Math.max(1, deadline - Date.now()), windowsHide: true,
-          stdio: 'pipe', maxBuffer: 64 * 1024 * 1024,
-        })
-        const result = JSON.parse(output.toString())
-        if (result.state === 'read') drawing = { date: result.date, documents: result.documents }
-      } catch { /* Keep the rest of the mail. */ }
-      worker.send(drawing)
+    for await (const [message] of on(worker, 'message', { signal: controller.signal })) {
+      if (Buffer.isBuffer(message)) {
+        const result = await drawing(message, controller.signal, () => idle.refresh())
+        controller.signal.throwIfAborted()
+        worker.send(result)
+      } else if (message.progress) {
+        idle.refresh()
+        date = message.progress.date
+        for (const doc of message.progress.documents) {
+          const previous = saved.get(doc.name)
+          if (previous && message.append) addPage(previous, doc)
+          else saved.set(doc.name, doc)
+        }
+      } else if (message.state === 'read' || message.reason === 'empty' || !saved.size) {
+        return message
+      } else {
+        break
+      }
     }
   } catch {
     worker.kill()
     reader = undefined
-    return unread('error')
   } finally {
-    clearTimeout(timer)
+    clearTimeout(idle)
+    clearTimeout(cap)
     worker.off('exit', abort)
   }
+  const documents = [...saved.values()].filter(doc => doc.text)
+  for (const doc of documents) if (!doc.flags.includes('partial')) doc.flags.push('partial')
+  return documents.length ? { state: 'read', reason: null, date, documents } : unread('error')
 }
 
 try {

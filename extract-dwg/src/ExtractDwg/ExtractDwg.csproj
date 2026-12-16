@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="../../../contracts/extract-limits.json" Link="extract-limits.json" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="ACadSharp" Version="[3.8.67]" />
   </ItemGroup>
 </Project>

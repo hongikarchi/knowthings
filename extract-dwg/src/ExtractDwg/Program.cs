@@ -30,8 +30,13 @@ try
                 // Keep ACadSharp warm, but replace the process if it hangs or crashes.
                 worker ??= StartWorker();
                 worker.StandardInput.WriteLine(line);
-                result = await worker.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(120))
-                    ?? throw new EndOfStreamException();
+                using var cap = new CancellationTokenSource(Limits.Current.TotalMs);
+                var idle = TimeSpan.FromMilliseconds(Limits.Current.IdleMs);
+                do
+                {
+                    result = await worker.StandardOutput.ReadLineAsync().WaitAsync(idle, cap.Token)
+                        ?? throw new EndOfStreamException();
+                } while (result == "progress");
             }
         }
         catch
@@ -68,4 +73,11 @@ void StopWorker()
     worker.WaitForExit();
     worker.Dispose();
     worker = null;
+}
+
+public sealed record Limits(int IdleMs, int TotalMs, long MaxBytes)
+{
+    public static readonly Limits Current = JsonSerializer.Deserialize<Limits>(
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "extract-limits.json")),
+        new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
 }
