@@ -42,9 +42,9 @@ fn changed_moved_removed_and_same_size_impostor() -> Result<()> {
     let folders = std::slice::from_ref(&archive);
     let scan = walk::scan(folders, &gate)?;
     let db = index::open(dir.path(), false)?;
-    let plan = delta::compare(&db, &scan, folders, false, &gate)?;
+    let plan = delta::compare(&db, &scan, false, &gate)?;
     assert_eq!(plan.added.len(), 7);
-    extract::run(&scan.root, plan.added, &script, &gate, |path, out| {
+    extract::run(&scan, plan.added, &script, &gate, |path, out| {
         let e = &scan.files[&path];
         let id = stable_id(&path);
         assert_eq!(out.reason.is_some(), path.ends_with("broken") || path.ends_with("broken_korean"));
@@ -55,9 +55,11 @@ fn changed_moved_removed_and_same_size_impostor() -> Result<()> {
          VALUES(?,?,'file','archive','',?,?,?,?)",
             params![id, path, e.size, e.modified, if out.reason.is_none() { "read" } else { "not_read" }, out.reason],
         )?;
-        db.execute("INSERT INTO local.fingerprint VALUES(?,?)", params![id, delta::digest(&scan.root.join(path))?])?;
+        db.execute("INSERT INTO local.fingerprint VALUES(?,?)", params![id, delta::digest(&scan.root.join(path), &gate)?])?;
         Ok(())
     })?;
+    let stopped = delta::digest(&archive.join("one"), &Mutex::new(true)).unwrap_err();
+    assert_eq!(stopped.to_string(), "stopped");
     fs::rename(archive.join("one"), archive.join("moved"))?;
     fs::write(archive.join("two"), "longer")?;
     fs::remove_file(archive.join("three"))?;
@@ -65,7 +67,7 @@ fn changed_moved_removed_and_same_size_impostor() -> Result<()> {
     drop(db);
     let db = index::open(dir.path(), true)?;
     let scan = walk::scan(folders, &gate)?;
-    let plan = delta::compare(&db, &scan, folders, true, &gate)?;
+    let plan = delta::compare(&db, &scan, true, &gate)?;
     assert_eq!(plan.added, ["archive/added"]);
     assert_eq!(plan.changed, ["archive/two"]);
     assert_eq!(plan.moved.len(), 1);
@@ -145,6 +147,42 @@ fn stop_before_publication_then_restart() -> Result<()> {
 }
 
 #[test]
+fn live_reuses_only_the_last_preview_of_the_same_folders() -> Result<()> {
+    let dir = scratch()?;
+    let root = dir.path();
+    let archive = root.join("archive");
+    fs::create_dir(&archive)?;
+    let mut client = Client::start(root)?;
+    for i in 1..=2 {
+        fs::write(archive.join(i.to_string()), "new")?;
+        client.send("p", "update_database", json!({"dry_run":true}))?;
+        assert_eq!(client.line()?["result"]["added"].as_array().unwrap().len(), i);
+    }
+    fs::write(archive.join("late"), "later")?;
+    client.send("go", "update_database", json!({}))?;
+    assert_eq!(client.line()?["progress"]["added"], json!(["archive/1","archive/2"]));
+    client.terminal()?;
+    client.send("p", "update_database", json!({"dry_run":true}))?;
+    assert_eq!(client.line()?["result"]["added"].as_array().unwrap().len(), 3);
+    let other = root.join("other");
+    fs::create_dir(&other)?;
+    client.send("init", "configure", json!({"archive_folders":[other],"publish_folder":root.join("out"),"spreadsheet":""}))?;
+    assert_eq!(client.line()?["result"], json!({}));
+    client.send("go", "update_database", json!({}))?;
+    assert_eq!(client.line()?["progress"]["added"], json!([]));
+    Ok(())
+}
+
+#[test]
+fn report_limits_only_the_list_of_new_paths() {
+    let plan = delta::Plan { added: vec!["test".to_string(); 100_001], ..Default::default() };
+    let report = plan.report();
+    assert_eq!(report["added"].as_array().unwrap().len(), 1000);
+    assert_eq!(report["added_count"], plan.count());
+    assert_eq!(plan.added.len(), 100_001);
+}
+
+#[test]
 fn seed_keeps_existing_text_and_retries_deferred_files() -> Result<()> {
     let dir = scratch()?;
     let root = dir.path();
@@ -165,7 +203,8 @@ fn seed_keeps_existing_text_and_retries_deferred_files() -> Result<()> {
     let mut client = Client::start(root)?;
     client.send("p", "update_database", json!({"dry_run":true}))?;
     let plan = client.line()?;
-    assert_eq!(plan["result"]["changed"], json!(["archive/b"]));
+    assert_eq!(plan["result"]["changed"], json!([]));
+    assert_eq!(plan["result"]["retry"], json!(["archive/b"]));
     assert_eq!(plan["result"]["removed"], json!([]));
     Ok(())
 }

@@ -38,3 +38,4 @@ Never supply credentials.
 
 The [diagnostics contract](../../contracts/diagnostics.schema.json) separates beta
 measurements from the office question log so staff can send a copy without content.
+AccountSwitch installs and updates the reader using the installer name `KnowThings.Reader-win-Setup.exe`, package ID `KnowThings.Reader`, executable `KnowThings.exe` and tag format `vX.Y.Z`. Update AccountSwitch first before changing any of them.

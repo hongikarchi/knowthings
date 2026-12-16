@@ -2,7 +2,31 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import type { UpdateRun } from '../src/lib/keeper-types';
 import { Archive } from '../src/pages/keeper/Archive';
-import { Update } from '../src/pages/keeper/Update';
+import { Preview, Update } from '../src/pages/keeper/Update';
+
+const plan = { dry_run: true, minutes: 1, added: [], changed: [], moved: [], removed: [] };
+
+test('a large preview reports the total and identifies the sample', () => {
+  const changes = { ...plan, added: ['first.txt', 'second.txt'], added_count: 42500 };
+  const html = renderToStaticMarkup(<Preview changes={changes} />);
+  expect(html).toContain('새 파일 42,500개 (처음 2개만 표시)');
+  expect(html).toContain('second.txt');
+});
+
+test('inaccessible folders are reported even if the rest did not change', () => {
+  const html = renderToStaticMarkup(<Preview changes={{ ...plan, skipped_folders: 3 }} />);
+  expect(html).toContain('하위 폴더 3개를 열지 못했습니다.');
+  expect(html).toContain('기존 기록은 그대로 둡니다.');
+  expect(html).toContain('확인한 폴더에는 바뀐 파일이 없습니다.');
+});
+
+test('deferred files alone are work to do, even without edits', () => {
+  const html = renderToStaticMarkup(<Preview changes={{ ...plan, retry: ['sample.pdf'] }} />);
+  expect(html).toContain('읽기를 미뤄 둔 파일 1개');
+  expect(html).toContain('sample.pdf');
+  expect(html).not.toContain('바뀐 파일');
+  expect(renderToStaticMarkup(<Preview changes={plan} />)).toContain('바뀐 파일이 없습니다.');
+});
 
 test('archive totals include later pages and files outside projects', () => {
   const projects = Array.from({ length: 300 }, (_, i) => ({

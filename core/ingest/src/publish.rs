@@ -13,7 +13,7 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use tempfile::{NamedTempFile, TempPath};
 
-fn hash(path: &Path, mut output: impl Write, gate: &Mutex<bool>) -> Result<String> {
+pub(crate) fn fingerprint(path: &Path, mut output: impl Write, gate: &Mutex<bool>) -> Result<sha2::digest::Output<Sha256>> {
     let mut source = File::open(path)?;
     let mut hash = Sha256::new();
     let mut buf = vec![0; 1024 * 1024];
@@ -26,7 +26,11 @@ fn hash(path: &Path, mut output: impl Write, gate: &Mutex<bool>) -> Result<Strin
         hash.update(&buf[..n]);
         output.write_all(&buf[..n])?;
     }
-    Ok(format!("{:x}", hash.finalize()))
+    Ok(hash.finalize())
+}
+
+fn hash(path: &Path, output: impl Write, gate: &Mutex<bool>) -> Result<String> {
+    Ok(format!("{:x}", fingerprint(path, output, gate)?))
 }
 
 fn stage(source: &Path, folder: &Path, gate: &Mutex<bool>) -> Result<(TempPath, String)> {

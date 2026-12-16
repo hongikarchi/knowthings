@@ -30,7 +30,10 @@ export interface UpdateDatabaseOutput {
   dry_run: boolean;
   minutes: number;
   added: string[];
+  added_count?: number;
+  skipped_folders?: number;
   changed: string[];
+  retry?: string[];
   moved: { from: string; to: string }[];
   removed: string[];
 }

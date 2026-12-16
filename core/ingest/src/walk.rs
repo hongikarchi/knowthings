@@ -15,8 +15,17 @@ use crate::bundle::is_resource_fork;
 
 pub struct Scan {
     pub root: PathBuf,
+    pub(crate) sources: Vec<(String, PathBuf)>,
     pub files: BTreeMap<String, Entry>,
     pub projects: BTreeSet<String>,
+    pub skipped: Vec<String>,
+}
+
+impl Scan {
+    pub fn original(&self, key: &str) -> PathBuf {
+        let (_, server) = self.sources.iter().find(|(prefix, _)| key.starts_with(prefix)).unwrap();
+        server.join(key)
+    }
 }
 
 pub struct Entry {
@@ -27,6 +36,38 @@ pub struct Entry {
 
 fn slash(path: &Path) -> Result<String> {
     Ok(path.to_str().context("invalid path")?.replace('\\', "/"))
+}
+
+#[cfg(windows)]
+fn mapping(drive: u8) -> Result<Option<PathBuf>> {
+    use std::os::windows::ffi::OsStringExt;
+    use windows_sys::Win32::{Foundation::ERROR_NOT_CONNECTED, NetworkManagement::WNet::WNetGetConnectionW};
+    let name = [drive as u16, b':' as u16, 0];
+    let mut target = vec![0u16; 32768];
+    let mut size = target.len() as u32;
+    // SAFETY: name is terminated, target holds size UTF-16 units for the duration of the call.
+    match unsafe { WNetGetConnectionW(name.as_ptr(), target.as_mut_ptr(), &mut size) } {
+        ERROR_NOT_CONNECTED => Ok(None),
+        0 => {
+            let len = target.iter().position(|c| *c == 0).context("invalid drive mapping")?;
+            Ok(Some(std::ffi::OsString::from_wide(&target[..len]).into()))
+        }
+        code => Err(std::io::Error::from_raw_os_error(code as i32).into()),
+    }
+}
+
+#[cfg(windows)]
+fn expand(folder: PathBuf, lookup: impl FnOnce(u8) -> Result<Option<PathBuf>>) -> Result<PathBuf> {
+    use std::path::{Component, Prefix};
+    let mut parts = folder.components();
+    if let Some(Component::Prefix(prefix)) = parts.next()
+        && let Prefix::Disk(letter) = prefix.kind()
+        && let Some(remote) = lookup(letter)?
+    {
+        ensure!(parts.next() == Some(Component::RootDir), "relative drive path");
+        return Ok(remote.join(parts.as_path()));
+    }
+    Ok(folder)
 }
 
 // The handover keys start with the share, not the server. A UNC share is itself
@@ -46,15 +87,16 @@ fn root(folders: &[PathBuf]) -> Result<PathBuf> {
         .context("no common archive root")
 }
 
-pub fn prefixes(folders: &[PathBuf], root: &Path) -> Result<Vec<String>> {
-    let base = format!("{}/", slash(root)?.trim_end_matches('/'));
+fn sources(folders: &[PathBuf], common: &Path) -> Result<Vec<(String, PathBuf)>> {
     folders
         .iter()
         .map(|folder| {
-            let path = slash(&absolute(folder)?)?;
+            let path = slash(folder)?;
+            let server = if path.starts_with("//") { root(std::slice::from_ref(folder))? } else { common.to_owned() };
+            let base = format!("{}/", slash(&server)?.trim_end_matches('/'));
             let relative = path.strip_prefix(&base).context("different archive roots")?.trim_end_matches('/');
             ensure!(!relative.is_empty() && !is_resource_fork(relative), "invalid archive folder");
-            Ok(format!("{relative}/"))
+            Ok((format!("{relative}/"), server))
         })
         .collect()
 }
@@ -81,25 +123,52 @@ fn project(folder: &str) -> Option<&str> {
 
 pub fn scan(folders: &[PathBuf], gate: &Mutex<bool>) -> Result<Scan> {
     let folders = folders.iter().map(absolute).collect::<std::io::Result<Vec<_>>>()?;
+    #[cfg(windows)]
+    let folders = folders.into_iter().map(|p| expand(p, mapping)).collect::<Result<Vec<_>>>()?;
     let root = root(&folders)?;
-    let paths = prefixes(&folders, &root)?;
-    let result = Mutex::new(Scan { root: root.clone(), files: BTreeMap::new(), projects: BTreeSet::new() });
+    let paths = sources(&folders, &root)?;
+    let result = Mutex::new(Scan {
+        root,
+        sources: paths.clone(),
+        files: BTreeMap::new(),
+        projects: BTreeSet::new(),
+        skipped: Vec::new(),
+    });
     // Bound simultaneous share calls independently of the CPU count.
-    rayon::ThreadPoolBuilder::new().num_threads(8).build()?.install(|| {
-        paths.par_iter().try_for_each(|prefix| visit(&root, prefix.trim_end_matches('/'), &result, gate))
+    rayon::ThreadPoolBuilder::new().num_threads(24).build()?.install(|| {
+        paths.par_iter().enumerate().try_for_each(|(i, (prefix, server))| {
+            let start = std::time::Instant::now();
+            let n = visit(server, prefix.trim_end_matches('/'), &result, gate, true)?;
+            eprintln!("folder {} listed {n} in {:.2}s", i + 1, start.elapsed().as_secs_f64());
+            Ok::<_, anyhow::Error>(())
+        })
     })?;
     Ok(result.into_inner().unwrap())
 }
 
-fn visit(root: &Path, folder: &str, result: &Mutex<Scan>, gate: &Mutex<bool>) -> Result<()> {
+fn visit(root: &Path, folder: &str, result: &Mutex<Scan>, gate: &Mutex<bool>, top: bool) -> Result<usize> {
     ensure!(!*gate.lock().unwrap(), "stopped");
     let project = project(folder);
     let mut children = Vec::new();
     let mut files = Vec::new();
-    for item in std::fs::read_dir(root.join(folder))? {
+    let entries = match std::fs::read_dir(root.join(folder)) {
+        Ok(entries) => entries,
+        Err(err)
+            if !top
+                && (matches!(err.kind(), std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::NotFound)
+                    || (cfg!(windows) && matches!(err.raw_os_error(), Some(123 | 206)))) =>
+        {
+            eprintln!("subfolder unavailable: {:?}", err.raw_os_error());
+            result.lock().unwrap().skipped.push(format!("{folder}/"));
+            return Ok(0);
+        }
+        Err(err) => return Err(err.into()),
+    };
+    for item in entries {
+        ensure!(!*gate.lock().unwrap(), "stopped");
         let item = item?;
         let name = item.file_name().into_string().ok().context("invalid filename")?;
-        if is_resource_fork(&name) {
+        if is_resource_fork(&name) || (!folder.contains('/') && name.eq_ignore_ascii_case("#recycle")) {
             continue;
         }
         // On Windows this uses FindFirstFile/FindNextFile data without another share call.
@@ -122,14 +191,21 @@ fn visit(root: &Path, folder: &str, result: &Mutex<Scan>, gate: &Mutex<bool>) ->
             ));
         }
     }
+    let n = files.len();
     {
         let mut scan = result.lock().unwrap();
         if let Some(name) = project {
             scan.projects.insert(name.to_owned());
         }
+        let previous = scan.files.len();
         scan.files.extend(files);
+        let total = scan.files.len();
+        if previous / 100000 != total / 100000 {
+            eprintln!("listing {total} files");
+        }
     }
-    children.par_iter().try_for_each(|path| visit(root, path, result, gate))
+    let nested: usize = children.par_iter().map(|path| visit(root, path, result, gate, false)).sum::<Result<_>>()?;
+    Ok(n + nested)
 }
 
 // Handover projects can span former names or have no project code. Retain
@@ -220,11 +296,73 @@ mod tests {
     fn project_keys() -> Result<()> {
         let folders = [PathBuf::from(r"\\example\a\Projects"), PathBuf::from(r"\\example\b")];
         assert_eq!(root(&folders)?, Path::new(r"\\example"));
-        #[cfg(windows)]
-        assert_eq!(prefixes(&folders, &root(&folders)?)?, ["a/Projects/", "b/"]);
+        let paths = sources(&folders, &root(&folders)?)?;
+        assert_eq!(paths[0].0, "a/Projects/");
+        assert_eq!(paths[1].0, "b/");
         assert_eq!(project("a/Projects/2009_project/Hall/2610-photos"), Some("Hall"));
         assert_eq!(project("a/Projects/2610-Hall/old"), Some("2610-Hall"));
         assert_eq!(project("a/ordinary"), None);
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn share_keys_survive_server_and_drive_changes() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(DATABASE_SQL)?;
+        db.execute_batch("
+            CREATE TEMP TABLE fingerprint(file_id INTEGER PRIMARY KEY, hash BLOB);
+            INSERT INTO file VALUES
+              (1,null,'team/Projects/a.txt','team/Projects','a.txt','txt',7,'2026-01-01T00:00:00Z','read',null,null,null),
+              (2,null,'team/Projects/b.txt','team/Projects','b.txt','txt',7,'2026-01-01T00:00:00Z','read',null,null,null),
+              (3,null,'other/c.txt','other','c.txt','txt',7,'2026-01-01T00:00:00Z','read',null,null,null);
+        ")?;
+        for address in [r"\\office\team\Projects", r"\\192.0.2.1\team\Projects", r"Z:\Projects", r"Y:\"] {
+            let folder = expand(address.into(), |drive| Ok(Some(match drive {
+                b'Z' => r"\\office\team".into(),
+                b'Y' => r"\\192.0.2.1\team\Projects".into(),
+                _ => unreachable!(),
+            })))?;
+            let folders = std::slice::from_ref(&folder);
+            let root = root(folders)?;
+            let sources = sources(folders, &root)?;
+            let key = format!("{}a.txt", sources[0].0);
+            let entry = Entry { size: 7, modified: "2026-01-01T00:00:00Z".into(), project: None };
+            let scan = Scan {
+                root,
+                sources,
+                files: BTreeMap::from([(key.clone(), entry)]),
+                projects: BTreeSet::new(),
+                skipped: Vec::new(),
+            };
+            assert_eq!(scan.original(&key), folder.join("a.txt"));
+            let plan = crate::delta::compare(&db, &scan, true, &Mutex::new(false))?;
+            assert_eq!(plan.count(), 1);
+            assert!(plan.removed.contains("team/Projects/b.txt"));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn unavailable_subfolder_is_not_a_removal() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let share = dir.path().join("archive");
+        fs::create_dir(&share)?;
+        let gate = Mutex::new(false);
+        let result = Mutex::new(scan(&[share], &gate)?);
+        assert_eq!(visit(dir.path(), "archive/hidden", &result, &gate, false)?, 0);
+        assert!(visit(dir.path(), "archive/hidden", &result, &gate, true).is_err());
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(DATABASE_SQL)?;
+        db.execute_batch("
+            CREATE TEMP TABLE fingerprint(file_id INTEGER PRIMARY KEY, hash BLOB);
+            INSERT INTO file VALUES
+              (1,null,'archive/hidden/a','archive/hidden','a','',1,'2026-01-01','read',null,null,null),
+              (2,null,'archive/hidden2/a','archive/hidden2','a','',1,'2026-01-01','read',null,null,null);
+        ")?;
+        let plan = crate::delta::compare(&db, &result.into_inner().unwrap(), true, &gate)?;
+        assert_eq!(plan.skipped_folders, 1);
+        assert_eq!(plan.removed, BTreeSet::from(["archive/hidden2/a".to_owned()]));
         Ok(())
     }
 
@@ -233,6 +371,8 @@ mod tests {
         let dir = tempfile::tempdir()?;
         let share = dir.path().join("archive");
         let folder = share.join("260101-Red Hall");
+        fs::create_dir_all(share.join("#recycle"))?;
+        fs::write(share.join("#recycle/old.txt"), "old")?;
         for skip in [".AppleDouble", "__MACOSX", "._sidecar"] {
             fs::create_dir_all(folder.join(skip))?;
             fs::write(folder.join(skip).join("ignore.txt"), "skip")?;

@@ -235,10 +235,19 @@ function More({ onClick }: { onClick: () => void }) {
   );
 }
 
-function Paths({ label, paths }: { label: string; paths: string[] }) {
+function Paths({
+  label,
+  paths,
+  total = paths.length,
+}: {
+  label: string;
+  paths: string[];
+  total?: number;
+}) {
   const [limit, setLimit] = useState(200);
+  const sample = total > paths.length ? ` (처음 ${number(paths.length)}개만 표시)` : '';
   return (
-    <Accordion header={`${label} ${number(paths.length)}개`}>
+    <Accordion header={`${label} ${number(total)}개${sample}`}>
       <ul className="kt-paths">
         {paths.slice(0, limit).map((path) => (
           <li key={path}>{path}</li>
@@ -249,20 +258,40 @@ function Paths({ label, paths }: { label: string; paths: string[] }) {
   );
 }
 
-function Preview({ changes }: { changes: UpdateDatabaseOutput }) {
+export function Preview({ changes }: { changes: UpdateDatabaseOutput }) {
   const groups = [
-    { label: '새 파일', paths: changes.added },
+    { label: '새 파일', paths: changes.added, total: changes.added_count },
     { label: '바뀐 파일', paths: changes.changed },
+    { label: '읽기를 미뤄 둔 파일', paths: changes.retry ?? [] },
     { label: '옮긴 파일', paths: changes.moved.map((m) => `${m.from} → ${m.to}`) },
     { label: '지워진 파일', paths: changes.removed },
   ];
-  if (groups.every((g) => !g.paths.length))
-    return <p>마지막 업데이트 뒤로 바뀐 파일이 없습니다.</p>;
+  const visible = groups.filter(({ paths, total }) => (total ?? paths.length) > 0);
   return (
-    <div>
-      {groups.map(
-        ({ label, paths }) => paths.length > 0 && <Paths key={label} label={label} paths={paths} />,
+    <>
+      {!!changes.skipped_folders && (
+        <Banner
+          type="warn"
+          closable="false"
+          hasAction="false"
+          detail="이 폴더들의 기존 기록은 그대로 둡니다."
+        >
+          하위 폴더 {number(changes.skipped_folders)}개를 열지 못했습니다.
+        </Banner>
       )}
-    </div>
+      {visible.length ? (
+        <div>
+          {visible.map((group) => (
+            <Paths key={group.label} {...group} />
+          ))}
+        </div>
+      ) : (
+        <p>
+          {changes.skipped_folders
+            ? '확인한 폴더에는 바뀐 파일이 없습니다.'
+            : '마지막 업데이트 뒤로 바뀐 파일이 없습니다.'}
+        </p>
+      )}
+    </>
   );
 }
