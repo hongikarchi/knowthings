@@ -19,6 +19,7 @@ fn main() -> Result<()> {
         "judge" => judge_cmd(&args[1..]),
         "ask" => ask(&args[1..]),
         "passages" => passages_cmd(&args[1..]),
+        "recall" => recall_cmd(&args[1..]),
         "report" => report::print(&args[1..]),
         "vector-check" => vector_check(&args[1..]),
         _ => bail!("unknown command {cmd}"),
@@ -150,4 +151,12 @@ fn passages_cmd(a: &[String]) -> Result<()> {
     let gold = judge::Gold::load(&PathBuf::from(&a[0]))?;
     let qs = judge::judging_questions(&PathBuf::from(&a[2]), "judging")?;
     judge::passages(&mut reader, &gold, &qs, &PathBuf::from(&a[3]), a[4].parse()?, &PathBuf::from(&a[5]))
+}
+
+/// recall <db> <build dir> <questions dir> <out.jsonl>
+fn recall_cmd(a: &[String]) -> Result<()> {
+    let mut reader = open_reader(&a[0], &a[1])?;
+    let gold = judge::Gold::load(&PathBuf::from(&a[0]))?;
+    let qs = judge::judging_questions(&PathBuf::from(&a[2]), "judging")?;
+    judge::recall(&mut reader, &gold, &qs, &PathBuf::from(&a[3]))
 }

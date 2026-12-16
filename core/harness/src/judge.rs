@@ -21,6 +21,8 @@ pub struct Question {
     pub q: String,
     #[serde(default)]
     pub gold_docs: Vec<String>,
+    #[serde(default)]
+    pub project_ref: String,
 }
 
 pub fn judging_questions(dir: &Path, half: &str) -> Result<Vec<Question>> {
@@ -282,4 +284,81 @@ pub fn passages(reader: &mut Reader, gold: &Gold, qs: &[Question], spans_file: &
         writeln!(w, "{}", serde_json::to_string(&row)?)?;
     }
     Ok(())
+}
+
+/// One question's document recall diagnosis (ADR-013).
+#[derive(Serialize)]
+pub struct RecallRow {
+    pub qid: String,
+    pub kind: String,
+    pub project_ref: String,
+    /// gold documents found in the database
+    pub gold_in_db: usize,
+    /// best place (0 = first) of an answering document in each list, by copy group
+    pub word_rank: Option<usize>,
+    pub meaning_rank: Option<usize>,
+    pub fused_rank: Option<usize>,
+    pub in_read: bool,
+    /// a version (same project, same file-name skeleton) of an answering document is read
+    pub version_read: bool,
+    pub docs_read: usize,
+    /// the project step's best project is the answering document's project
+    pub top_project_right: Option<bool>,
+    pub top_project_score: Option<f64>,
+}
+
+/// Best place (0 = first) of an answering copy group in a list, copies counted once.
+fn best_rank(groups: impl Iterator<Item = i64>, gold: &HashSet<i64>) -> Option<usize> {
+    let mut seen = HashSet::new();
+    groups.filter(|c| seen.insert(*c)).position(|c| gold.contains(&c))
+}
+
+/// recall <db> <build> <questions dir> <out.jsonl>: where the answering documents rank.
+pub fn recall(reader: &mut Reader, gold: &Gold, qs: &[Question], out: &Path) -> Result<()> {
+    let mut w = std::fs::File::create(out)?;
+    for q in qs.iter().filter(|q| q.kind != "D-unanswerable") {
+        let r = reader.search(&q.q, 2026)?;
+        let g = gold.groups(q);
+        let gold_docs: Vec<i64> = q.gold_docs.iter().filter_map(|b| gold.doc_of_bundle.get(b).copied()).collect();
+        let rank = |list: &[i64]| best_rank(list.iter().filter_map(|d| reader.copy_group(*d)), &g);
+        let read: Vec<i64> = r.picked.iter().map(|p| p.doc_id).collect();
+        let gold_versions: HashSet<i64> = gold_docs.iter().filter_map(|d| reader.version_group(*d)).collect();
+        let gold_projects: HashSet<i64> = gold_docs.iter().filter_map(|d| reader.project_id_of(*d)).collect();
+        let row = RecallRow {
+            qid: q.qid.clone(),
+            kind: q.kind.clone(),
+            project_ref: q.project_ref.clone(),
+            gold_in_db: gold_docs.len(),
+            word_rank: rank(&r.word_list),
+            meaning_rank: rank(&r.meaning_list),
+            fused_rank: rank(&r.ranked),
+            in_read: read.iter().filter_map(|d| reader.copy_group(*d)).any(|c| g.contains(&c)),
+            version_read: read.iter().filter_map(|d| reader.version_group(*d)).any(|v| gold_versions.contains(&v)),
+            docs_read: read.iter().collect::<HashSet<_>>().len(),
+            top_project_right: r.top_project.map(|(p, _)| gold_projects.contains(&p)),
+            top_project_score: r.top_project.map(|(_, v)| v),
+        };
+        writeln!(w, "{}", serde_json::to_string(&row)?)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn best_rank_counts_copies_once() {
+        let gold = HashSet::from([7, 9]);
+        // 3 appears twice (a copy), so 7 is in the third place
+        assert_eq!(best_rank([3, 3, 5, 7, 9].into_iter(), &gold), Some(2));
+        assert_eq!(best_rank([9, 3].into_iter(), &gold), Some(0));
+    }
+
+    #[test]
+    fn best_rank_is_none_when_the_document_is_not_listed() {
+        let gold = HashSet::from([7]);
+        assert_eq!(best_rank([1, 2, 3].into_iter(), &gold), None);
+        assert_eq!(best_rank([1].into_iter(), &HashSet::new()), None);
+    }
 }
