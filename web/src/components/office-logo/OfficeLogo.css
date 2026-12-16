@@ -1,0 +1,12 @@
+.kt-logo img {
+  display: block;
+  width: calc(var(--size-logo) * 3);
+  height: calc(var(--size-logo) * 3);
+}
+.kt-logo .kt-logo__white,
+[data-theme='dark'] .kt-logo .kt-logo__ink {
+  display: none;
+}
+[data-theme='dark'] .kt-logo .kt-logo__white {
+  display: block;
+}

@@ -14,7 +14,8 @@
       "root": "web",
       "template": "web",
       "language": "typescript",
-      "check": "npm run check"
+      "check": "npm run check",
+      "rules": { "rootFiles": ["keeper.html"] }
     }
   ],
   "allow": []

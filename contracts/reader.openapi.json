@@ -40,11 +40,11 @@
     "/api/list_projects": {
       "post": {
         "operationId": "list_projects",
-        "summary": "Projects whose names or aliases match a text, with their basic facts.",
+        "summary": "Projects whose names or aliases match a text, or every project, with their basic facts.",
         "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListProjectsInput" } } } },
         "responses": {
-          "200": { "description": "The matching projects, best match first.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListProjectsOutput" } } } },
+          "200": { "description": "The matching projects, best match first; every project, the latest start first, when no text is given.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListProjectsOutput" } } } },
           "400": { "$ref": "#/components/responses/BadInput" },
           "403": { "$ref": "#/components/responses/OriginRefused" },
           "503": { "$ref": "#/components/responses/NoDatabase" }
@@ -307,9 +307,8 @@
       },
       "ListProjectsInput": {
         "type": "object",
-        "required": ["text"],
         "additionalProperties": false,
-        "properties": { "text": { "type": "string", "minLength": 1, "description": "Part of a project's name or alias." } }
+        "properties": { "text": { "type": "string", "minLength": 1, "description": "Part of a project's name or alias. Every project when absent." } }
       },
       "ListProjectsOutput": {
         "type": "object",
@@ -490,7 +489,7 @@
         "additionalProperties": false,
         "properties": {
           "question": { "type": "string", "minLength": 1 },
-          "conversation_id": { "type": "string", "description": "Goes on a conversation; its last three questions and answers are taken into account. A new conversation when absent." },
+          "conversation_id": { "type": "string", "description": "Goes on a conversation; all of it so far is taken into account. A new conversation when absent." },
           "widen": { "type": "string", "description": "The question_id of an answer with can_widen: asks it again with wider words." }
         }
       },

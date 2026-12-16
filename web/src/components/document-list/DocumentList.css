@@ -1,0 +1,8 @@
+/* as wide as the icon the other rows lead with, so that the names line up */
+.kt-documents__number {
+  flex: none;
+  width: var(--size-icon);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
