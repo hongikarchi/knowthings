@@ -51,6 +51,25 @@ impl Model {
             return Ok(Vec::new());
         }
         let enc = self.tokenizer.encode_batch(texts.to_vec(), true).map_err(|e| anyhow!("tokenizer: {e}"))?;
+        self.run(&enc)
+    }
+
+    /// Group by token count to avoid padding every GPU batch to the longest passage.
+    pub fn embed_sorted(&mut self, texts: &[&str], batch: usize) -> Result<Vec<Vec<f32>>> {
+        let enc = self.tokenizer.encode_batch(texts.to_vec(), true).map_err(|e| anyhow!("tokenizer: {e}"))?;
+        let mut order: Vec<_> = enc.into_iter().enumerate().collect();
+        order.sort_unstable_by_key(|(_, e)| e.len());
+        let (ids, enc): (Vec<_>, Vec<_>) = order.into_iter().unzip();
+        let mut out = vec![Vec::new(); texts.len()];
+        for (indices, chunk) in ids.chunks(batch).zip(enc.chunks(batch)) {
+            for (&i, vector) in indices.iter().zip(self.run(chunk)?) {
+                out[i] = vector;
+            }
+        }
+        Ok(out)
+    }
+
+    fn run(&mut self, enc: &[tokenizers::Encoding]) -> Result<Vec<Vec<f32>>> {
         let n = enc.len();
         let len = enc.iter().map(|e| e.get_ids().len()).max().unwrap_or(1).max(1);
         let mut ids = vec![1i64; n * len]; // 1 = <pad> in bge-m3's vocabulary

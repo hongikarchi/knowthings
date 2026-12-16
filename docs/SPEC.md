@@ -32,6 +32,8 @@ One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The l
 
 ## Taking the database
 
+The keeper checkpoints completed batches locally, including their file stamps. A restart lists the folders again and finishes the remaining changes. For the handover database, which has placeholder stamps (ADR-011), it adopts real stamps for existing readable files no newer than the handover and retries deferred reads. Files outside the configured folders are left alone. A move needs matching content when a previous fingerprint exists. New projects get folder aliases and no generated card. The keeper reports their count in its local log. The spreadsheet setting is reserved until the sheet is identified.
+
 - The builder writes every version under a new file name in one folder on the file server, then atomically replaces the pointer `current.json` ([schema](../contracts/current.schema.json)). It never changes a file it has published. The meaning model file is published the same way, once.
 - The reader reads the pointer when it starts and every hour. When it names a new version, the reader copies it to its own disk in the background, keeps answering from the old one, and switches when the copy is complete and checked. It keeps one older version and deletes the rest.
 - The screen shows the date up to which the archive was read, and while a new version is being copied, that it is.

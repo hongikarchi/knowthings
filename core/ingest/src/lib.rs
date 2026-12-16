@@ -5,6 +5,7 @@
 
 pub mod bundle;
 pub mod passages;
+pub mod publish;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
