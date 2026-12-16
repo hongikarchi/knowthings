@@ -43,7 +43,7 @@
             "kind": { "const": "copy" },
             "first": { "type": "boolean" },
             "what": { "enum": ["documents", "search"] },
-            "bytes": { "$ref": "#/$defs/Bytes" },
+            "bytes": { "$ref": "#/$defs/Bytes", "description": "Bytes received for this file in this attempt, including its block manifest and any fallback, excluding local reuse." },
             "seconds": { "$ref": "#/$defs/Seconds" }
           }
         },

@@ -6,6 +6,11 @@ The order of the work and how each step is verified. Tasks and their status live
 
 `node scripts/check-structure.mjs` passes.
 
+For [block copies](adr/ADR-018-copy-by-blocks.md), test publication and backfill,
+an interrupted first copy, changed and skipped versions, damaged or missing
+sidecars and a legacy pointer. Compare the reader's byte counts with actual
+range reads on throttled local copies and verify the final whole-file hashes.
+
 ## Before the first code
 
 Checks that come before the parts they concern are built (ADR-006, SPEC "Settings of the search"):

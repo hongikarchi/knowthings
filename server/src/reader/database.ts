@@ -1,12 +1,12 @@
-import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { access, mkdir, readFile, rename, rm, stat } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import type { Call, Progress } from '../shared/core.ts';
 import { coreFailed, noServer, validPointer } from '../shared/contracts.ts';
 import { read, save } from '../shared/settings.ts';
 import type { diagnostics } from './diagnostics.ts';
+import { digest, rebuild } from './blocks.ts';
 
 type Published = { name: string; sha256: string };
 type Pointer = { database: Published; model: Published };
@@ -34,30 +34,60 @@ export async function reachable(folder: string) {
 
 async function copy(
   source: string,
-  dest: string,
   file: Published,
-  report: (percent: number) => void,
+  previous: string | undefined,
+  tmp: string,
+  report: (percent: number, minutes_left?: number) => void,
 ) {
-  const size = (await stat(join(source, file.name))).size;
-  const stream = createReadStream(join(source, file.name), { highWaterMark: 1024 * 1024 });
-  const hash = createHash('sha256');
+  const path = join(source, file.name);
+  const size = (await stat(path)).size;
+  let bytes = 0;
   let last = 0;
-  const tmp = join(dirname(dest), '.part');
-  try {
-    stream.on('data', (chunk) => {
-      hash.update(chunk);
-      const percent = Math.min(99, Math.floor((100 * stream.bytesRead) / size));
-      if (percent > last) report((last = percent));
-    });
-    await pipeline(stream, createWriteStream(tmp));
-    if (hash.digest('hex') !== file.sha256)
-      throw { code: 'no_server', message: '받은 파일이 원본과 달라서 자료를 바꾸지 않았습니다.' };
-    await rename(tmp, dest);
-    return stream.bytesRead;
-  } finally {
-    stream.destroy();
-    await rm(tmp, { force: true });
+  let start = performance.now();
+  let baseline = 0;
+  function received(n: number, left: number) {
+    if (!n) {
+      // Exclude the local scan from the transfer rate.
+      start = performance.now();
+      baseline = bytes;
+    }
+    bytes += n;
+    const percent = Math.min(99, Math.floor((100 * bytes) / (bytes + left || 1)));
+    if (percent !== last) {
+      const elapsed = performance.now() - start;
+      last = percent;
+      report(
+        percent,
+        n && left && elapsed >= 1000
+          ? Math.ceil((left * elapsed) / (bytes - baseline) / 60000)
+          : undefined,
+      );
+    }
   }
+  const result = await rebuild(source, path, file.sha256, size, tmp, previous, received);
+  if (result === 'verified') return bytes;
+  // Legacy publication: try a saved prefix once. Only the whole hash can validate it.
+  let offset =
+    result === 'legacy'
+      ? await stat(tmp).then(
+          (s) => s.size,
+          () => 0,
+        )
+      : 0;
+  if (offset > size) offset = 0;
+  for (;;) {
+    if (!offset || offset < size) {
+      received(0, size - offset);
+      const stream = createReadStream(path, { start: offset, highWaterMark: 1024 * 1024 });
+      stream.on('data', (chunk) => received(chunk.length, size - offset - stream.bytesRead));
+      await pipeline(stream, createWriteStream(tmp, { flags: offset ? 'a' : 'w' }));
+    }
+    if ((await digest(tmp)) === file.sha256) return bytes;
+    if (!offset) break;
+    offset = 0;
+  }
+  await rm(tmp, { force: true });
+  throw { code: 'no_server', message: '받은 파일이 원본과 달라서 자료를 바꾸지 않았습니다.' };
 }
 
 export function database(home: string, call: Call, metrics?: ReturnType<typeof diagnostics>) {
@@ -103,14 +133,16 @@ export function database(home: string, call: Call, metrics?: ReturnType<typeof d
       return state();
     await mkdir(join(home, 'copies'), { recursive: true });
     copying = v.database.name;
+    const staged = new Map<string, string>();
     const added: string[] = [];
+    const current = versions.find((p) => p.database.name === active.database_version);
     try {
       for (const [what, file] of [
         ['documents', v.database],
         ['search', v.model],
       ] as const) {
-        const report = (percent: number) => {
-          progress = { what, percent };
+        const report = (percent: number, minutes_left?: number) => {
+          progress = { what, percent, minutes_left };
           listeners.forEach((fn) => fn(progress!));
         };
         report(0);
@@ -122,13 +154,21 @@ export function database(home: string, call: Call, metrics?: ReturnType<typeof d
           ));
         if (!present) {
           const start = performance.now();
-          const bytes = await copy(folder, local(file), file, report).catch((e) => {
+          const tmp = join(home, 'copies', '.' + what + '.part');
+          const previous =
+            current && local(what === 'documents' ? current.database : current.model);
+          const bytes = await copy(folder, file, previous, tmp, report).catch((e) => {
             throw e.code === 'no_server' ? e : noServer;
           });
           metrics?.copy(!versions.length, what, bytes, (performance.now() - start) / 1000);
-          added.push(local(file));
+          staged.set(local(file), tmp);
         }
         report(100);
+      }
+      // Keep both parts resumable until the model and database are ready.
+      for (const [dest, tmp] of staged) {
+        await rename(tmp, dest);
+        added.push(dest);
       }
       const next = await open(v);
       if (next.database_version !== v.database.name) throw coreFailed;

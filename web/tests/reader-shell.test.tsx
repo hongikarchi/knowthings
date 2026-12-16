@@ -1,12 +1,22 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, test, vi } from 'vitest';
 import { listenToShell, type ShellState } from '../src/lib/reader-shell';
+import type { CopyProgress } from '../src/lib/reader-types';
 import { Settings } from '../src/pages/reader/Settings';
 
 afterEach(() => vi.unstubAllGlobals());
 
-const render = (shell: ShellState | null) =>
-  renderToStaticMarkup(<Settings shell={shell} connection={null} onSaved={() => {}} />);
+const render = (shell: ShellState | null, progress: CopyProgress | null = null) =>
+  renderToStaticMarkup(
+    <Settings shell={shell} connection={null} progress={progress} onSaved={() => {}} />,
+  );
+
+test('settings show the active file and its estimate only when available', () => {
+  const html = render(null, { what: 'documents', percent: 20, minutes_left: 6 });
+  expect(html).toContain('문서 내용 받기 · 약 6분 남음');
+  expect(html).toContain('20%');
+  expect(render(null, { what: 'search', percent: 0 })).not.toContain('분 남음');
+});
 
 test('plain browsers have no desktop controls', () => {
   vi.stubGlobal('window', { chrome: {} });

@@ -122,7 +122,7 @@ export const sampleReader: ReaderApi = {
       built_at: first ? null : BUILT_AT,
       read_up_to: first ? null : READ_UP_TO,
       copying: copying ? VERSION : later ? 'sample-2026-12-16' : null,
-      progress: copying ?? (later ? { what: 'documents', percent: 50 } : null),
+      progress: copying ?? (later ? { what: 'documents', percent: 50, minutes_left: 3 } : null),
     };
   },
 
@@ -255,7 +255,11 @@ export const sampleReader: ReaderApi = {
     needServer();
     for (const what of ['documents', 'search'] as const)
       for (let percent = 0; percent <= 100; percent += 10) {
-        copying = { what, percent };
+        copying = {
+          what,
+          percent,
+          minutes_left: percent < 100 ? Math.ceil((100 - percent) / 15) : undefined,
+        };
         onProgress(copying);
         await wait(180);
       }
