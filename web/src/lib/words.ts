@@ -81,6 +81,6 @@ export function archiveNote(state: {
 }): string {
   if (!state.readUpTo) return '받은 자료 없음';
   if (state.copying) return '새 자료를 받는 중';
-  if (state.serverDown) return '회사 서버에 연결 안 됨';
+  if (state.serverDown) return '사무실 네트워크 연결 필요';
   return archiveDate(state.readUpTo);
 }

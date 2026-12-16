@@ -13,8 +13,12 @@ publishes only tags on main. Use ordinary releases v0.9.0, v0.9.1 and so on, the
 v1.0.0, so one stable feed covers both beta and general use. No signing key.
 The keeper will need its own package id and feed channel.
 
-The optional repository variable `KNOWTHINGS_DATABASE_FOLDER` is a literal UNC
-path like `\\server\share\folder`, without quotes or a trailing slash. The
-installer contains this address in clear text and is public. Never supply credentials.
+The optional repository variable `KNOWTHINGS_DATABASE_FOLDER` uses the
+[reader's address list](../SPEC.md#taking-the-database), for example
+`\\server\share\folder;Z:\folder`, without quotes or trailing slashes.
+Only supply office network paths. The build cannot verify drive mappings on
+staff PCs. The public installer contains these addresses in clear text.
+Never supply credentials.
+
 The [diagnostics contract](../../contracts/diagnostics.schema.json) separates beta
 measurements from the office question log so staff can send a copy without content.

@@ -13,6 +13,11 @@ Two programs (ADR-002), both for Windows only. Which part of the code goes into 
 
 ## The database
 
+An archive path starts with the share name, never a server or drive letter
+([layout](../contracts/database.sql)). Both programs prepend the server of the
+reachable publication folder when opening an original or its folder. Resolve a
+mapped drive to UNC first. Reject traversal, absolute paths and nested servers.
+
 One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The layout is the contract between the two programs; its exact form is `contracts/database.sql`, which follows this table. Ids of projects, files and documents are stable across versions; a passage's id is not and never leaves one version.
 
 | Table | One row is | Main columns |
@@ -32,6 +37,12 @@ One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The l
 | `passage_bits` | the same vectors as bits, in blocks | first passage_id of the block, bits of 4,096 passages; read once when the reader starts |
 
 ## Taking the database
+
+The reader accepts an ordered, semicolon-separated list of addresses for the same
+publication folder in both the installer default and settings. Try the last working
+address first, including after a restart, then the alternatives in order with short
+timeouts. Copies, question logs, diagnostics and originals share this choice. Keep
+waiting records local when offline and say only that the office network is needed.
 
 The keeper checkpoints completed batches locally, including their file stamps. A restart lists the folders again and finishes the remaining changes. For the handover database, which has placeholder stamps (ADR-011), it adopts real stamps for existing readable files no newer than the handover and retries deferred reads. Files outside the configured folders are left alone. A move needs matching content when a previous fingerprint exists. New projects get folder aliases and no generated card. The keeper reports their count in its local log. The spreadsheet setting is reserved until the sheet is identified.
 

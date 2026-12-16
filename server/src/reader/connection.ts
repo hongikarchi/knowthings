@@ -1,12 +1,6 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { setTimeout } from 'node:timers/promises';
-import { reachable } from './database.ts';
-
-export function connected(folder: string) {
-  return Promise.race([reachable(folder), setTimeout(1500, false, { ref: false })]);
-}
 
 function probe(command: string, args: string[]) {
   return new Promise<'missing' | 'signed_in' | 'signed_out' | 'unknown'>((resolve) =>

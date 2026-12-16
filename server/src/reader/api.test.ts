@@ -21,7 +21,11 @@ test('store completed turns and one rating, restore the dialogue and sync offlin
   t.after(() => rm(home, { recursive: true, force: true }));
   const folder = join(home, 'office');
   await mkdir(folder);
-  await writeFile(join(folder, 'current.json'), '{}');
+  const file = (name: string) => ({ name, sha256: '0'.repeat(64) });
+  await writeFile(
+    join(folder, 'current.json'),
+    JSON.stringify({ database: file('db'), model: file('model') }),
+  );
   let historyCount = 0;
   const call: Call = async <T>(op: string, input: any, progress?: Progress) => {
     assert.equal(op, 'create_answer');
