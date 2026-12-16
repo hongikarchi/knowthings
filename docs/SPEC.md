@@ -83,7 +83,7 @@ A quote that is not found word for word in its document is not shown as a quote.
 
 When no document matches at all, the reader says so without calling the AI.
 
-What a person sees on the screen is specified in the screens stage.
+What a person sees is under "Screens".
 
 ## Who calls the AI
 
@@ -137,9 +137,53 @@ A skill for each program tells the AI program when to use which tool; the reader
 
 ## Conversations
 
-- A person can go on asking after an answer. The earlier questions and answers of the conversation are taken into account, and every follow-up question is searched again.
+- A person can go on asking after an answer. One conversation is one session of the AI program, kept open while the conversation is: the AI still has every earlier question, answer and passage of it (ADR-014). Every follow-up question is searched again, and only its new passages are added.
+- A follow-up such as "and when did it start?" holds no words to search by. Before the search the AI turns it, inside the same session, into a question that stands alone; the person sees that question.
+- A conversation opened again later, or one that moves from Claude Code to Codex because a call failed, starts a new session that is first given the conversation's questions and answers from the log.
 - Every question and its answer are kept in one record for the whole office: everyone can read what was asked, by whom and when, and the answer given. It is a log on the file server: entries are only added, never changed.
 - Every answer can be rated good or bad, once, by the person who asked. Nothing else is asked of them.
 - The keeper's program lists the answers rated bad. For each, the keeper either picks the document that answers it, from candidates an AI program finds with the reader's search, or marks it as having no answer in the archive. The keeper's choice is added to the log as a new entry.
 
-The log is a folder on the file server with one file per PC per day, so that no two PCs write the same file. Its entries are a question with its answer, a rating, and the keeper's resolution, each a line of JSON in the form of `contracts/question-log.schema.json`, which also says how the files are named and how the entries of one question are read together. It is kept as long as the archive is. A follow-up question carries the last three questions and answers of its conversation.
+The log is a folder on the file server with one file per PC per day, so that no two PCs write the same file. Its entries are a question with its answer, a rating, and the keeper's resolution, each a line of JSON in the form of `contracts/question-log.schema.json`, which also says how the files are named and how the entries of one question are read together. It is kept as long as the archive is.
+
+## Screens
+
+What each screen holds and how a person moves between them. The components a screen is made of are in `docs/DESIGN.md`.
+
+### Reader
+
+Three screens in a menu that is always visible, and the first start. The date up to which the archive was read stands beside the menu on every screen, with a note while a new database version is being copied.
+
+| Screen | Holds | Leads to |
+|---|---|---|
+| Ask (opens first) | at the start only the question box, in the middle of an otherwise empty screen; once a question is asked, the conversation with its answers and the box below it; under each answer its sources and the good and bad buttons; the person's own earlier conversations, in a list that can be folded away, each of which opens again and goes on; a button that starts a new conversation | a source opens the passage panel |
+| Passage panel, beside the conversation | the passage the sentence rests on, marked, with the text around it; project, file name, date; buttons that open the original file and its folder | closes back to the conversation |
+| Projects | a search box for a project by any of its names; for one project its basic facts with the documents they rest on, its other names, and its files: read or not read, and why not | a document opens the passage panel; "ask about this project" opens Ask with the project named |
+| Questions | the office's question log, newest first: question, person, date, rating; filters by person, date and rating, and a text search | one entry opens its answer and sources as they were; "ask again" opens Ask with the question |
+| First start | the folder on the file server that holds the database, the person's name for the question log, a check that Claude Code or Codex is signed in, and the first copy of the database and the model with its progress | Ask |
+
+The first start's values can be changed later under settings, which the menu opens.
+
+States of an answer on the Ask screen:
+
+| State | The person sees |
+|---|---|
+| Searching and writing | which step is running, and the documents found as soon as the search has them (about a second), before the answer |
+| Answered | the short answer; each sentence with the numbers of its sources; quotes set apart |
+| A quote not found in its document | the sentence marked as not checked against the original |
+| The archive does not hold it | that it does not, the documents found, and a button that tries again with wider words |
+| No document matches | that nothing was found; the AI is not called |
+| No answer within 30 seconds, or the AI failed | that the answer could not be written, the documents found, and a button that asks again |
+| No AI program is signed in | how to sign in, and the documents found |
+| No database yet, or the file server cannot be reached | what is missing; with an older copy on the PC, asking goes on from it |
+
+### Keeper's program
+
+| Screen | Holds | Leads to |
+|---|---|---|
+| Archive (opens first) | the date of the last update; totals of files, read and not read; a table of projects with the same counts, sortable; the reasons for not reading, each with its count | a project opens its files with their state and reason |
+| Update | a preview of what would be added, changed, moved and removed, with an estimate of the time; a button that starts it; while it runs, the step, the count and the time left; at the end what was read, what failed and why, and that the new version is published | Archive |
+| Bad answers | the answers rated bad that are not resolved: question, answer, sources; for the open one, candidate documents found by an AI program, and two actions: "this document answers it" and "the archive has no answer" | the next one |
+| Settings | the archive's folders, the folder on the file server where the database is published, and the shared spreadsheet | — |
+
+An update goes on when the window is closed, and can be stopped; a stopped or failed update publishes nothing.
