@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Both extractors read UTF-8 JSON lines until EOF. One request per stdin line, one result in order on stdout, logs only on stderr. Skip macOS resource forks before dispatch (no database row).",
+  "oneOf": [{ "$ref": "#/$defs/request" }, { "$ref": "#/$defs/result" }],
+  "$defs": {
+    "id": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "path"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "path": { "type": "string", "minLength": 1 }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "state", "reason", "date", "documents"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "state": { "enum": ["read", "not_read"] },
+        "reason": {
+          "description": "database.sql file.reason. Locks, timeouts and parser failures are error. Resource forks sent by mistake return no_reader.",
+          "enum": [null, "model", "photograph", "render", "duplicate", "too_large", "error", "no_reader", "empty"]
+        },
+        "date": {
+          "description": "Day from the file itself, never a filesystem timestamp.",
+          "type": ["string", "null"],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "documents": { "type": "array", "items": { "$ref": "#/$defs/document" } }
+      },
+      "if": { "properties": { "state": { "const": "read" } } },
+      "then": { "properties": { "reason": { "type": "null" }, "documents": { "type": "array", "minItems": 1 } } },
+      "else": { "properties": { "reason": { "type": "string" }, "documents": { "type": "array", "maxItems": 0 } } }
+    },
+    "document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind", "text", "pages", "flags"],
+      "properties": {
+        "name": { "description": "document.part, unique within the file. Null for the whole file.", "type": ["string", "null"], "minLength": 1 },
+        "kind": { "description": "Lowercase extension, sheet or attachment.", "type": "string", "minLength": 1 },
+        "text": { "type": "string", "minLength": 1 },
+        "pages": { "type": ["integer", "null"], "minimum": 1 },
+        "flags": {
+          "description": "Exclude broken_korean text from indexing.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["broken_korean", "ocr_low_confidence", "ocr_failed", "attachment_error", "partial"] }
+        }
+      }
+    }
+  }
+}
