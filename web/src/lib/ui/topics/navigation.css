@@ -1,0 +1,1812 @@
+/* Topic: 내비게이션 (Navigation). One marked block per component. Semantic roles only.
+   The drawer is a <dialog class="ui-layer ui-drawer"> when live and the same classes on a
+   <div data-static> when drawn in place as a specimen.
+   Where a person is now is never a colour and never a heavier weight: the current tab is ink with a strong
+   underline (or a raised surface in a trough); the current place in a bar, a rail or a menu is the faint selected
+   ground. */
+
+/* ===== tab-bar · 탭 바 =====
+   Figma: Navigation / Tab bar   Labels=Auto|True|False  Badge=False|True  Side=Bottom|Left
+   A row at the bottom of a phone, an icon over its word in each place, or a narrow rail at the left of a desktop
+   window on the quiet ground of a side column. Words show where there is room (labels=auto: under the icons of the
+   row, none on the rail); labels=true puts a short name under each icon of the rail too, which then widens to hold it.
+   The places are quiet at weight 500; the current place is ink on the selected ground: no bar, no filled icon, no
+   colour, no heavier weight. */
+.ui-tab-bar {
+  display: flex;
+  gap: var(--space-1);
+  width: 100%;
+  height: 3.5rem;
+  padding: 0.375rem var(--space-1);
+  background: var(--color-surface);
+  border-top: var(--line-hair) solid var(--color-line);
+}
+/* icons alone: the row is a finger high */
+.ui-tab-bar[data-labels='false'] {
+  height: var(--size-hit-touch);
+  padding: 0.3125rem;
+}
+.ui-tab-bar__item {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1875rem;
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+  font-size: var(--type-small);
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-decoration: none; /* an item may be a link */
+  transition:
+    background var(--motion-fast),
+    color var(--motion-fast);
+}
+/* the target reaches the edges of the bar, the ground stays small */
+.ui-tab-bar__item::after {
+  content: '';
+  position: absolute;
+  inset: -0.375rem -0.125rem;
+}
+.ui-tab-bar__item > .ui-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.ui-tab-bar__item:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-tab-bar__item:active {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-tab-bar__item:focus-visible {
+  outline-offset: -0.1875rem;
+}
+.ui-tab-bar__item[aria-current] {
+  background: var(--color-selected);
+  color: var(--color-ink);
+}
+.ui-tab-bar__badge {
+  position: absolute;
+  top: 0.25rem;
+  left: calc(50% + 0.375rem);
+  box-shadow: 0 0 0 0.125rem var(--color-surface);
+}
+/* a count sits higher than the dot and starts nearer the icon's middle */
+.ui-tab-bar__badge[data-type='count'] {
+  top: 0;
+  left: calc(50% + 0.1875rem);
+}
+.ui-tab-bar[data-side='left'] {
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: var(--screen-rail);
+  height: auto;
+  min-height: 100%;
+  padding: var(--space-2) 0;
+  background: var(--color-ground-2);
+  border-top: 0;
+  border-right: var(--line-hair) solid var(--color-line);
+}
+.ui-tab-bar[data-side='left'] .ui-tab-bar__item {
+  flex: none;
+  width: var(--size-control);
+  height: var(--size-control);
+}
+.ui-tab-bar[data-side='left'] .ui-tab-bar__item > .ui-icon {
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+.ui-tab-bar[data-side='left'] .ui-tab-bar__item::after {
+  inset: -0.125rem -0.375rem;
+}
+.ui-tab-bar[data-side='left'] .ui-tab-bar__badge[data-type='count'] {
+  top: -0.25rem;
+  left: auto;
+  right: -0.25rem; /* a count of two digits stays inside the narrow rail, and off most of the icon */
+}
+.ui-tab-bar[data-side='left'] .ui-tab-bar__badge {
+  box-shadow: 0 0 0 0.125rem var(--color-ground-2);
+}
+/* the rail with names: a little wider, each place an icon over its short name, cut if it is long */
+.ui-tab-bar[data-side='left'][data-labels='true'] {
+  width: calc(var(--screen-rail) + 1rem);
+}
+.ui-tab-bar[data-side='left'][data-labels='true'] .ui-tab-bar__item {
+  width: calc(var(--screen-rail) + 0.5rem);
+  height: auto;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.125rem;
+  gap: 0.125rem;
+}
+.ui-tab-bar[data-side='left'][data-labels='true'] .ui-tab-bar__item > span:not(.ui-badge) {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-tab-bar[data-side='left'][data-labels='true'] .ui-tab-bar__item::after {
+  inset: -0.125rem -0.25rem;
+}
+/* the dot sits by the icon, as on the row; a count keeps to the place's end, off the rail's edge */
+.ui-tab-bar[data-side='left'][data-labels='true'] .ui-tab-bar__badge {
+  top: 0.125rem;
+}
+.ui-tab-bar[data-side='left'][data-labels='true'] .ui-tab-bar__badge[data-type='count'] {
+  top: 0;
+  left: auto;
+  right: 0;
+}
+
+/* ===== top-tabs · 탭 =====
+   Figma: Navigation / Tabs   Type=Underline|Boxed  State=Default|Hover|Focus (of the second tab)  Panel=Shown|None  Badge=False|True
+   Underline: one control-high row on a hairline, the titles quiet at
+   weight 500 and a role gap apart; the current tab is ink with a strong underline in ink over the hairline. Boxed:
+   the titles in a recessed trough at the middle radius, the current one a raised surface with a
+   hairline. The current tab is never a heavier weight; a title under the pointer turns ink.
+   Badge=True: a tab may end with how many things are behind it, small and quiet, or with the dot of something new.
+   Panel=None: the row of tabs alone and as wide as it is, for a bar that draws its own line. */
+.ui-top-tabs {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+.ui-top-tabs__list {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-4);
+  padding: 0 var(--space-1);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-top-tabs [role='tab'] {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: var(--size-control);
+  margin-bottom: calc(-1 * var(--line-hair));
+  padding: 0 var(--space-1);
+  color: var(--color-ink-3);
+  font-size: var(--type-body);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background var(--motion-fast),
+    color var(--motion-fast);
+}
+.ui-top-tabs [role='tab']:hover,
+.ui-top-tabs[data-state='hover'] [role='tab']:nth-child(2) {
+  color: var(--color-ink);
+}
+.ui-top-tabs [role='tab']:active {
+  color: var(--color-ink);
+  box-shadow: inset 0 calc(-1 * var(--line-strong)) 0 var(--color-ink-3);
+} /* look: ok, the underline a pressed tab is about to take */
+.ui-top-tabs [role='tab'][aria-selected='true'] {
+  color: var(--color-ink);
+  box-shadow: inset 0 calc(-1 * var(--line-strong)) 0 var(--color-ink);
+} /* look: ok, the current-tab underline */
+.ui-top-tabs [role='tab']:focus-visible,
+.ui-top-tabs[data-state='focus'] [role='tab']:nth-child(2) {
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: 0;
+}
+.ui-top-tabs[data-state='focus'] {
+  outline: 0;
+}
+/* boxed: the tabs stand in a recessed trough as wide as they are, the current one a surface raised by a hairline */
+.ui-top-tabs[data-type='boxed'] .ui-top-tabs__list {
+  align-self: flex-start;
+  gap: 0;
+  max-width: 100%;
+  padding: 0.1875rem;
+  border-bottom: 0;
+  border-radius: var(--radius-m);
+  background: var(--color-recessed);
+  box-shadow: inset 0 0 0 var(--line-hair) var(--color-line);
+}
+.ui-top-tabs[data-type='boxed'] [role='tab'] {
+  height: calc(var(--size-control) - 0.375rem);
+  margin-bottom: 0;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-s);
+}
+.ui-top-tabs[data-type='boxed'] [role='tab']:active {
+  background: var(--color-press);
+  box-shadow: none;
+}
+.ui-top-tabs[data-type='boxed'] [role='tab'][aria-selected='true'] {
+  background: var(--color-surface);
+  box-shadow: 0 0 0 var(--line-hair) var(--color-line);
+}
+.ui-top-tabs__count {
+  font-size: var(--type-small);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+/* on the press ground of a boxed tab the third grey falls under 4.5:1 in the dark theme */
+.ui-top-tabs [role='tab']:active .ui-top-tabs__count {
+  color: var(--color-ink-2);
+}
+.ui-top-tabs__count > [aria-hidden] {
+  user-select: none;
+}
+.ui-top-tabs__dot {
+  flex: none;
+  align-self: center;
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+} /* look: ok, the dot of something new, as the tab bar's */
+.ui-top-tabs[data-panel='none'] {
+  width: auto;
+}
+.ui-top-tabs[data-panel='none'][data-type='underline'] .ui-top-tabs__list {
+  padding: 0;
+  border-bottom: 0;
+}
+.ui-top-tabs__panel {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-2) var(--space-1);
+}
+
+/* ===== drawer · 드로어 =====
+   Figma: Navigation / Drawer   Side=Left|Right
+   A panel that slides in from one edge, as high as the window, square, with a hairline on its open side and the one
+   shadow. The title at weight 600 with the close button in the corner, what it holds, then its answers at the end of
+   the foot. Its menu rows are the side navigation's: the current one on the selected ground at the same weight, with
+   no bar on the left. */
+.ui-drawer {
+  --_from: -100%;
+  width: 20rem;
+  border-radius: 0;
+  box-shadow: var(--shadow-float);
+}
+.ui-drawer[data-side='right'] {
+  --_from: 100%;
+}
+.ui-drawer[open],
+.ui-drawer[data-static] {
+  display: flex;
+  flex-direction: column;
+}
+dialog.ui-drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  height: 100vh;
+  max-height: none;
+  margin: 0;
+  border-width: 0 var(--line-hair) 0 0;
+}
+dialog.ui-drawer[data-side='right'] {
+  inset: 0 0 0 auto;
+  border-width: 0 0 0 var(--line-hair);
+}
+dialog.ui-drawer[open] {
+  animation: ui-drawer-in var(--motion-slow) var(--motion-ease);
+}
+dialog.ui-drawer.is-closing {
+  animation: ui-drawer-in var(--motion-fast) ease-in reverse forwards;
+}
+@keyframes ui-drawer-in {
+  from {
+    transform: translateX(var(--_from));
+  }
+}
+.ui-drawer[data-static] {
+  position: static;
+  width: 15rem;
+  animation: none;
+}
+.ui-drawer__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-2) var(--space-4);
+}
+.ui-drawer__head h2 {
+  font-size: var(--type-title);
+  font-weight: 600;
+}
+.ui-drawer__nav {
+  position: relative; /* words only a screen reader gets (.ui-vh) stay inside what scrolls, and do not widen the page */
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2) var(--space-3);
+}
+.ui-drawer__nav .ui-opt {
+  flex: none;
+  min-height: var(--size-hit);
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.ui-drawer__nav .ui-opt[aria-current] {
+  background: var(--color-selected);
+}
+.ui-drawer__nav .ui-opt[aria-current] > .ui-icon {
+  color: var(--color-ink);
+}
+.ui-drawer__body {
+  position: relative; /* words only a screen reader gets (.ui-vh) stay inside what scrolls, and do not widen the page */
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4) var(--space-4);
+}
+.ui-drawer__foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+@media (pointer: coarse) {
+  .ui-drawer__nav .ui-opt {
+    min-height: var(--size-hit-touch);
+  }
+}
+
+/* ===== breadcrumb · 브레드크럼 =====
+   Figma: Navigation / Breadcrumb   Type=Full|Collapsed  Separator=Chevron|Slash
+   Quiet steps at the body size with a quiet chevron between them; a step under the
+   pointer turns ink; where you are is ink at the text weight. */
+.ui-breadcrumb {
+  width: 100%;
+  min-width: 0;
+  font-size: var(--type-body);
+  line-height: 1.4;
+}
+.ui-breadcrumb ol {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--size-control-s);
+}
+.ui-breadcrumb li {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.ui-breadcrumb li:last-child {
+  flex: 0 1 auto;
+}
+.ui-breadcrumb li + li::before {
+  content: '';
+  flex: none;
+  width: 0.375rem;
+  height: 0.375rem;
+  margin: 0 0.625rem 0 var(--space-2);
+  border-top: 1.5px solid var(--color-ink-3);
+  border-right: 1.5px solid var(--color-ink-3);
+  transform: rotate(45deg); /* look: ok, chevron drawn by two borders */
+}
+.ui-breadcrumb[data-separator='slash'] li + li::before {
+  content: '/';
+  width: auto;
+  height: auto;
+  margin: 0 var(--space-2);
+  border: 0;
+  transform: none;
+  color: var(--color-ink-3);
+}
+.ui-breadcrumb a {
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--motion-fast);
+}
+.ui-breadcrumb a:hover {
+  color: var(--color-ink);
+}
+.ui-breadcrumb a:active {
+  color: var(--color-ink-2);
+}
+.ui-breadcrumb [aria-current] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+.ui-breadcrumb__more {
+  position: relative;
+  display: inline-flex;
+}
+.ui-breadcrumb__more > button {
+  display: grid;
+  place-items: center;
+  width: var(--size-control-s);
+  height: var(--size-control-s);
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+}
+.ui-breadcrumb__more > button .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-breadcrumb__more > button:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-breadcrumb__more > button[aria-expanded='true'] {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-breadcrumb__more > .ui-float {
+  display: block;
+  min-width: 7rem;
+}
+
+/* ===== sticky-header · 스티키 헤더 =====
+   Figma: Navigation / Sticky header   Scrolled=False|True
+   The thin row that stays at the top of what scrolls under it: a row high, the title at the text size and weight
+   600, the tools (small ghost buttons) together at its end. It lies on the page, so it gets no shadow: once the
+   page has moved under it, a hairline. */
+.ui-sticky-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--size-row);
+  padding: 0 var(--space-1) 0 var(--space-3);
+  background: var(--color-surface);
+  border-bottom: var(--line-hair) solid transparent;
+  transition: border-color var(--motion-fast);
+}
+.ui-sticky-header[data-scrolled='true'] {
+  border-bottom-color: var(--color-line);
+}
+.ui-sticky-header__title {
+  /* the title takes the room; the tools, however many, stay together at the end */
+  min-width: 0;
+  margin-right: auto;
+  /* cut along the line only: a back button set in the title keeps the height it is pressed at */
+  overflow-x: clip;
+  overflow-y: visible;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* ===== floating-action-button · 플로팅 버튼 =====
+   Figma: Navigation / Floating action button   Type=Icon|Extended  State=Default|Hover|Pressed|Focus
+   The one near-black action of the screen, lifted off the page: a finger-high pill with the one shadow, its words at
+   weight 500 and its icon a step larger. Its grounds are the primary button's. */
+.ui-floating-action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: var(--size-hit-touch);
+  height: var(--size-hit-touch);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-cta);
+  color: var(--color-on-cta);
+  box-shadow: var(--shadow-float);
+  font-size: var(--type-body);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--motion-fast);
+}
+.ui-floating-action-button > .ui-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.ui-floating-action-button[data-type='extended'] {
+  padding: 0 var(--space-5) 0 var(--space-4);
+}
+.ui-floating-action-button[data-type='extended'] > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-floating-action-button:hover,
+.ui-floating-action-button[data-state='hover'] {
+  background: var(--color-cta-hover);
+}
+.ui-floating-action-button:active,
+.ui-floating-action-button[data-state='pressed'] {
+  background: color-mix(in srgb, var(--color-cta) 80%, var(--color-surface));
+  box-shadow: none;
+}
+
+/* ===== pagination · 페이지네이션 =====
+   Figma: Navigation / Pagination   Type=Numbers|Simple  Position=First|Middle|Last
+   Ghost buttons a small control square, their numbers in tabular figures of the text face at weight 500. The current
+   page stands on the press ground in ink, at the same weight. The steps at the ends are a chevron; in the simple form
+   they are small outlined buttons with their words, around the count. Under a finger every one is a finger's size. */
+.ui-pagination {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.ui-pagination button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: var(--size-control-s);
+  height: var(--size-control-s);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-s);
+  color: var(--color-ink-2);
+  font-size: var(--type-body);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background var(--motion-fast);
+}
+.ui-pagination button > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-pagination button:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-pagination button:active {
+  background: var(--color-press);
+}
+.ui-pagination .ui-pagination__step {
+  color: var(--color-ink);
+}
+.ui-pagination[data-type='simple'] {
+  gap: var(--space-3);
+}
+.ui-pagination[data-type='simple'] .ui-pagination__step {
+  padding: 0 0.625rem;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+}
+.ui-pagination[data-type='simple'] .ui-pagination__step:hover {
+  background: var(--color-hover);
+}
+.ui-pagination[data-type='simple'] .ui-pagination__step:active {
+  background: var(--color-press);
+}
+.ui-pagination button.ui-pagination__page[aria-current] {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-pagination button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ui-pagination button:disabled:hover {
+  background: none;
+}
+.ui-pagination[data-type='simple'] .ui-pagination__step:disabled:hover {
+  background: var(--color-surface);
+}
+.ui-pagination__count {
+  min-width: 2.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+.ui-pagination__count b {
+  color: var(--color-ink);
+  font-weight: 500;
+}
+@media (pointer: coarse) {
+  .ui-pagination button {
+    min-width: var(--size-hit-touch);
+    height: var(--size-hit-touch);
+  }
+  .ui-pagination[data-type='numbers'] {
+    gap: 0;
+  }
+}
+
+/* ===== infinite-scroll · 무한 스크롤 =====
+   Figma: Navigation / Infinite scroll   State=Idle|Loading|End
+   A list that scrolls inside its own hairline frame, its rows parted by hairlines; the last line says, small and
+   quiet, what is happening, with the spinner's open arc while more is read. */
+.ui-infinite-scroll {
+  position: relative; /* words only a screen reader gets (.ui-vh) stay inside what scrolls, and do not widen the page */
+  width: 100%;
+  max-height: var(--_max, 6.3125rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+}
+.ui-infinite-scroll:focus-visible {
+  outline-offset: 0;
+}
+.ui-infinite-scroll__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--size-control-s);
+  padding: 0 var(--space-3);
+  border-bottom: var(--line-hair) solid var(--color-line);
+  font-size: var(--type-body);
+  white-space: nowrap;
+  animation: ui-fade var(--motion-slow);
+}
+.ui-infinite-scroll__row span:last-child {
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-infinite-scroll__status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-control-s);
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-infinite-scroll__status > [data-when] {
+  display: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ui-infinite-scroll__status .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.ui-infinite-scroll[data-state='idle'] [data-when='idle'],
+.ui-infinite-scroll[data-state='loading'] [data-when='loading'],
+.ui-infinite-scroll[data-state='end'] [data-when='end'] {
+  display: inline-flex;
+}
+.ui-infinite-scroll__spin {
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 1.5px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: ui-spin 0.7s linear infinite;
+}
+.ui-infinite-scroll__again {
+  color: var(--color-ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: var(--line-hair);
+  text-underline-offset: 0.25em;
+  border-radius: var(--radius-s);
+}
+.ui-infinite-scroll__again:hover {
+  text-decoration-color: var(--color-ink-3);
+}
+
+/* ===== back-navigation · 뒤로 가기 =====
+   Figma: Navigation / Back navigation   Type=Arrow|Arrow label|Close  State=Default|Hover|Pressed|Focus
+   A ghost button: a control-high square without a border at the small radius, or the arrow with the name of where
+   it leads at weight 500; its target is finger-high even where the square is smaller. */
+.ui-back-navigation {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-width: var(--size-control);
+  height: var(--size-control);
+  padding: 0;
+  border-radius: var(--radius-s);
+  color: var(--color-ink);
+  font-size: var(--type-body);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--motion-fast);
+}
+.ui-back-navigation::after {
+  content: '';
+  position: absolute;
+  inset: calc((var(--size-control) - var(--size-hit-touch)) / 2) 0;
+}
+.ui-back-navigation[data-type='arrow-label'] {
+  padding: 0 var(--space-3) 0 var(--space-2);
+}
+.ui-back-navigation > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-back-navigation:hover,
+.ui-back-navigation[data-state='hover'] {
+  background: var(--color-hover);
+}
+.ui-back-navigation:active,
+.ui-back-navigation[data-state='pressed'] {
+  background: var(--color-press);
+}
+
+/* ===== side-nav · 옆 메뉴 =====
+   Figma: Navigation / Side navigation   Lines=One|Two  State=Default|Hover|Pressed|Focus|Disabled (of the second place)
+   The labelled side column of an application, on the ground of the column it stands in. The head (a mark on the
+   action ground, the product's name at weight 600, a quiet line under it) and the foot (the person, over a
+   hairline) stay; the groups between them scroll.
+   A row is a small control high with a rounded ground: hover, press, and the current one (aria-current) on the
+   selected ground at the text weight: no side bar, no heavier word. Its icon is in the text colour; a count stands
+   at its end, small and quiet, in tabular figures.
+   A group may have a label (small, weight 500, quiet) with one action at its end. A row of such a group may carry a
+   meta: Lines=One sets it after the title on the same line; Lines=Two sets it under the title, which is then weight
+   500 as an item's title is, and the count keeps to the title's line.
+   Under a finger a row is a finger high, since rows touch and cannot borrow room from each other.
+   In an app frame's side column it fills the column, which then keeps no padding or scroll of its own. */
+.ui-side-nav {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  color: var(--color-ink);
+  font-size: var(--type-body);
+}
+.ui-app-frame__side:has(> .ui-side-nav) {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.ui-side-nav__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: var(--space-4) var(--space-4) var(--space-2);
+}
+.ui-side-nav__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-s);
+  background: var(--color-cta);
+  color: var(--color-on-cta);
+}
+.ui-side-nav__names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+.ui-side-nav__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.ui-side-nav__note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-side-nav__body {
+  position: relative; /* words only a screen reader gets (.ui-vh) stay inside what scrolls, and do not widen the page */
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+/* the way back, and a field over a group's rows: both stand on the rows' own line */
+.ui-side-nav__back {
+  flex: none;
+  padding: var(--space-2) var(--space-3) 0;
+}
+.ui-side-nav__field {
+  margin-bottom: var(--space-2);
+}
+.ui-side-nav__group {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ui-side-nav__label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--size-control-s);
+  padding-left: var(--space-2);
+  font-size: var(--type-small);
+  font-weight: 500;
+  color: var(--color-ink-3);
+}
+.ui-side-nav__action {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 400;
+}
+.ui-side-nav__action:not(:has(.ui-button)) {
+  padding-right: var(--space-2);
+}
+.ui-side-nav__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.ui-side-nav__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--size-control-s);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-s);
+  color: inherit;
+  text-align: left;
+  text-decoration: none; /* a row may be a link */
+  cursor: pointer;
+  transition: background var(--motion-fast);
+}
+@media (pointer: coarse) {
+  .ui-side-nav__item {
+    min-height: var(--size-hit-touch);
+  }
+}
+.ui-side-nav__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-side-nav__text {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ui-side-nav__text > .ui-side-nav__title {
+  flex: 0 1 auto;
+}
+.ui-side-nav__meta {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+.ui-side-nav__count {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--type-small);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+.ui-side-nav[data-lines='two'] .ui-side-nav__text {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.125rem;
+  padding: var(--space-2) 0;
+  line-height: 1.3;
+}
+.ui-side-nav[data-lines='two'] .ui-side-nav__text > .ui-side-nav__title {
+  flex: none;
+  font-weight: 500;
+}
+.ui-side-nav[data-lines='two'] .ui-side-nav__text > .ui-side-nav__meta {
+  flex: none;
+}
+.ui-side-nav[data-lines='two'] .ui-side-nav__text ~ .ui-side-nav__count {
+  align-self: flex-start;
+  min-height: calc(var(--type-body) * 1.3);
+  margin-top: var(--space-2);
+}
+.ui-side-nav__item:hover,
+.ui-side-nav__item[data-state='hover'] {
+  background: var(--color-hover);
+}
+.ui-side-nav__item:active,
+.ui-side-nav__item[data-state='pressed'] {
+  background: var(--color-press);
+}
+.ui-side-nav__item[aria-current] {
+  background: var(--color-selected);
+}
+/* on the selected and the press ground the third grey falls under 4.5:1 in the dark theme; the second keeps the
+   meta and the count readable */
+.ui-side-nav__item:is([aria-current], :active, [data-state='pressed'])
+  :is(.ui-side-nav__meta, .ui-side-nav__count) {
+  color: var(--color-ink-2);
+}
+.ui-side-nav__item[aria-disabled='true'],
+.ui-side-nav__item:disabled,
+.ui-side-nav__item[data-state='disabled'] {
+  background: none;
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ui-side-nav__foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0.625rem var(--space-4);
+  border-top: var(--line-hair) solid var(--color-line);
+}
+
+/* ===== page-header · 화면 머리 =====
+   Figma: Navigation / Page header   Size=M|S  Has line=True|False  Scale=Default|Large
+   The head of a screen: the title at the display size, weight 600 (the screen's h1), small marks beside it (a tag, a
+   code in mono), one quiet line under it; at the end of the title's line the facts (a quiet name and its value: a
+   person, a date in tabular figures) and then the screen's actions. The title's block takes the room; the facts and
+   the actions keep their width and go under the title where the row is too narrow for both.
+   Size=S is the head of an opened thing inside a panel: the title at the title size (an h2), its marks on a line of
+   their own under it, the facts at the end of the title's line, the line and the actions the whole width. Its line
+   is working text (what the opened thing asks for), a step darker than the quiet line of a screen's head.
+   Scale=Large: the title leads the screen as the name of the place it stands in: the headline size for Size=M, and
+   for Size=S the heading size, the name of an opened thing, clearly under the screen's; the weight and everything
+   else of the sizes stay. */
+.ui-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+  width: 100%;
+  min-width: 0;
+  color: var(--color-ink);
+}
+.ui-page-header__main {
+  flex: 1 1 16rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.ui-page-header__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) 0.625rem;
+  min-height: 1.75rem;
+}
+.ui-page-header__title {
+  min-width: 0;
+  font-size: var(--type-display);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.ui-page-header__marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-page-header__line {
+  font-size: var(--type-body);
+  line-height: 1.5;
+  color: var(--color-ink-3);
+  text-wrap: pretty;
+}
+.ui-page-header__facts {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-5);
+  max-width: 100%;
+  min-height: 1.75rem;
+  font-size: var(--type-body);
+}
+.ui-page-header__fact {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  white-space: nowrap;
+}
+.ui-page-header__fact > dt {
+  color: var(--color-ink-3);
+}
+.ui-page-header__fact > dd {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.ui-page-header__actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+/* the small head: the title's block is taken apart (display: contents), so the facts stand at the end of the title's
+   line, or under it where that line is too narrow, and the line under the title keeps the whole width */
+.ui-page-header[data-size='s'] {
+  gap: var(--space-2) var(--space-4);
+}
+.ui-page-header[data-size='s'] > .ui-page-header__main {
+  display: contents;
+}
+.ui-page-header[data-size='s'] .ui-page-header__heading {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.ui-page-header[data-size='s'] > .ui-page-header__facts {
+  order: 1;
+}
+.ui-page-header[data-size='s'] :is(.ui-page-header__line, .ui-page-header__actions) {
+  order: 2;
+  flex: 1 0 100%;
+}
+/* one icon button alone (the menu of the thing) stands at the end of the title's line, not on a line of its own */
+.ui-page-header[data-size='s']
+  > .ui-page-header__actions:has(
+    > :is(.ui-kebab, .ui-meatballs, .ui-button[data-icon='only'], .ui-dropdown-menu):only-child
+  ) {
+  order: 1;
+  flex: none;
+}
+.ui-page-header[data-size='s'] .ui-page-header__heading {
+  gap: var(--space-2);
+  min-height: 1.5rem;
+}
+.ui-page-header[data-size='s'] .ui-page-header__title {
+  flex: 1 0 100%;
+  font-size: var(--type-title);
+}
+.ui-page-header[data-size='s'] .ui-page-header__facts {
+  min-height: 1.5rem;
+  font-size: var(--type-label);
+}
+.ui-page-header[data-size='s'] .ui-page-header__line {
+  color: var(--color-ink-2);
+}
+/* the large scale: one type step up for each size */
+.ui-page-header[data-scale='large'] .ui-page-header__title {
+  font-size: var(--type-headline);
+}
+.ui-page-header[data-size='s'][data-scale='large'] .ui-page-header__title {
+  font-size: var(--type-heading);
+}
+
+/* ===== detail-panel · 자세히 칸 =====
+   Figma: Navigation / Detail panel   Foot=None|Pinned  Rules=None|Hair  Write line=Foot|End
+   The opened thing as a column. The head, 48 high over a hairline, says where it is (a quiet path, the thing's own
+   code last in ink) and ends with a close button. The body scrolls and stacks its parts a group's gap apart
+   (--space-5); a section is a heading at weight 600 with an optional quiet count and, at the end of that line, a
+   small note, and its content close under it (--space-1), so the two read as one group. Rules=Hair parts the
+   body's parts with hairlines as well as room. The foot stays over a hairline: a writing line (a field that takes
+   the room, its send button beside it), then the thing's actions at the end, the primary one last; anything else
+   the thing can do stands quiet at the start of that line.
+   Write line=End: the writing line is not in the foot but ends the body, after the last section and nearer to it than a
+   group's gap, so a reply is written where the talk it answers stands; the foot keeps the actions alone.
+   In an app frame's aside the panel is the whole column at its own width (--_panel, wider than --screen-aside), and
+   the aside keeps no padding or scroll of its own. In the frame's screen (the phone form) it is the whole screen
+   from edge to edge. Without a foot the screen scrolls and the head stays at its top. A pinned foot is pinned
+   there too: the screen holds still, the body scrolls between the head and the foot, the foot stands at the
+   screen's bottom over the frame's tab bar, and its actions are a finger high (--size-hit-touch). */
+.ui-detail-panel {
+  --_pad: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  color: var(--color-ink);
+  font-size: var(--type-body);
+}
+.ui-app-frame__aside:has(> .ui-detail-panel) {
+  --_panel: 28rem;
+  width: calc(var(--_panel) * var(--_k, 1));
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.ui-app-frame__aside > .ui-detail-panel {
+  --_pad: var(--space-5);
+}
+.ui-detail-panel__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 3rem;
+  padding: 0 var(--space-3) 0 var(--_pad);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-detail-panel__where {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+.ui-detail-panel__where > :not(b, .ui-icon) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-detail-panel__where > b {
+  font-size: var(--type-small);
+  font-weight: 500;
+  color: var(--color-ink);
+}
+.ui-detail-panel__body {
+  flex: 1 1 auto;
+  display: flex;
+  /* what is hidden for the eye inside it (the words of a count) is placed against the body, so it scrolls and is cut
+     off with it and never lengthens the page */
+  position: relative;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-height: 0;
+  padding: var(--space-4) var(--_pad);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+.ui-detail-panel__body > * {
+  flex: none;
+}
+.ui-detail-panel[data-rules='hair'] > .ui-detail-panel__body > * + * {
+  padding-top: var(--space-5);
+  border-top: var(--line-hair) solid var(--color-line);
+}
+.ui-detail-panel__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+/* a comment's face stands on the panel's edge, and its ground a step out of it */
+.ui-detail-panel__section > :is(.ui-comment-item, .ui-comment-thread) {
+  width: auto;
+  margin-inline: calc(-1 * var(--space-2));
+}
+.ui-detail-panel__section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.5rem;
+}
+.ui-detail-panel__section-head > :is(h2, h3, h4) {
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+.ui-detail-panel__count {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+.ui-detail-panel__note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+  font-size: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+.ui-detail-panel__foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: var(--space-3) var(--_pad);
+  border-top: var(--line-hair) solid var(--color-line);
+}
+.ui-detail-panel__write {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ui-detail-panel__write > :not(.ui-button) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ui-detail-panel__write > .ui-button {
+  flex: none;
+}
+/* the writing line at the body's end belongs to what stands just before it: nearer than a group's gap (with
+   hairlines between the parts it keeps the gap, under its own line) */
+.ui-detail-panel__body > .ui-detail-panel__write {
+  margin-top: calc(var(--space-3) - var(--space-5));
+}
+.ui-detail-panel[data-rules='hair'] > .ui-detail-panel__body > .ui-detail-panel__write {
+  margin-top: 0;
+}
+.ui-detail-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+/* what else the thing can do: quiet, at the start of the line, its ghost button's words on the panel's edge */
+.ui-detail-panel__more {
+  display: inline-flex;
+  margin-right: auto;
+  margin-left: calc(-1 * var(--space-2));
+}
+.ui-detail-panel__more
+  > .ui-button:not(:hover, :active, [data-state='hover'], [data-state='pressed']) {
+  color: var(--color-ink-3);
+}
+/* in the frame's screen: edge to edge. Without a foot: the screen's own scroll, the head at the screen's top */
+.ui-app-frame__screen > .ui-detail-panel {
+  flex: none;
+  width: auto;
+  height: auto;
+  margin: calc(-1 * var(--_frame-pad));
+}
+.ui-app-frame__screen > .ui-detail-panel > .ui-detail-panel__body {
+  flex: none;
+  overflow: visible;
+}
+.ui-app-frame__screen > .ui-detail-panel > .ui-detail-panel__head {
+  position: sticky;
+  top: calc(-1 * var(--_frame-pad));
+  z-index: 2;
+  background: var(--color-ground);
+}
+/* with a pinned foot the panel is the screen's whole height: the screen holds still (the frame's markup is as it is;
+   the screen is told by what it holds), the body scrolls between the head and the foot, and the foot's actions are
+   a finger high */
+.ui-app-frame__screen:has(> .ui-detail-panel[data-foot='pinned']) {
+  overflow: hidden;
+}
+.ui-app-frame__screen > .ui-detail-panel[data-foot='pinned'] {
+  flex: 1 1 auto;
+}
+.ui-app-frame__screen > .ui-detail-panel[data-foot='pinned'] > .ui-detail-panel__body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+}
+.ui-app-frame__screen > .ui-detail-panel[data-foot='pinned'] > .ui-detail-panel__head {
+  position: static;
+}
+.ui-app-frame__screen
+  > .ui-detail-panel[data-foot='pinned']
+  > .ui-detail-panel__foot
+  .ui-detail-panel__actions
+  .ui-button {
+  min-height: var(--size-hit-touch);
+}
+
+/* ===== app-frame · 앱 틀 =====
+   Figma: Navigation / App frame   Form=Pc|Phone|Auto  Aside=None|Right  Rail=False|True  Skip link=False|True
+   The window of a program or a web screen, in two forms.
+   PC: the icon rail (a tab bar at the left, `rail`), the side column the full height on the quiet ground, the top bar
+   over the screen, the aside at the right; hairlines between them. A column that is not there takes no room.
+   Phone: the top bar (the screen's sticky header, with a back-navigation first in it a level down), the one screen,
+   and the tab bar at the bottom. The rail, the side column and the aside are not shown: the page puts the list or the
+   detail into the screen itself.
+   `auto` is the phone form below --screen-pc-from and the PC form from it up. A media query cannot read a role, so the
+   width is written in rem (64rem = 1024px; rem in a media query is the user's default font size, 16px unless changed),
+   and AppFrame.test.tsx holds it to the role. On a phone the frame keeps clear of the notch and the rounded corners
+   (the safe-area insets, which a page gets with viewport-fit=cover).
+   The frame fills the window and holds still; only the screen (and a column that runs long) scrolls. The specimen
+   (data-static) is the same frame at 0.4 of its size, as the sidebar layout is drawn.
+   Skip link=True: a link is the first thing in the frame, so the first thing the keys reach, and is not seen until
+   they do. Focused, it stands at the window's top left corner over everything, drawn as a primary button; pressed,
+   it moves the focus to the screen, past the rail, the side column and the top bar. */
+.ui-app-frame {
+  /* the inner margin of the screen and the top bar: 24 on a PC, 16 in the phone form (the user, 2026-12-15, issue #285) */
+  --_frame-inset: var(--space-5);
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    'rail side top top'
+    'rail side screen aside';
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--color-ground);
+}
+.ui-app-frame__rail {
+  position: relative; /* words only a screen reader gets (.ui-vh) stay inside what scrolls, and do not widen the page */
+  grid-area: rail;
+  display: flex;
+  /* as wide as its rail: --screen-rail, more for a tab bar with names (labels=true) */
+  min-width: calc(var(--screen-rail) * var(--_k, 1));
+  min-height: 0;
+  overflow-y: auto;
+}
+.ui-app-frame__side {
+  position: relative; /* words only a screen reader gets (.ui-vh) stay inside what scrolls, and do not widen the page */
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: calc(var(--screen-side) * var(--_k, 1));
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-3);
+  background: var(--color-ground-2);
+  border-right: var(--line-hair) solid var(--color-line);
+}
+.ui-app-frame__top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--_frame-inset);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+/* the screen lays out what a page puts in it (a page has no layout code of its own): its parts stacked in a column,
+   a role gap apart, and it alone scrolls. A sticky header put first is the screen's title row: it runs to the screen's
+   edges and stays at the top. */
+.ui-app-frame__screen {
+  position: relative; /* words only a screen reader gets (.ui-vh) stay inside what scrolls, and do not widen the page */
+  grid-area: screen;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  --_frame-pad: var(
+    --_frame-inset
+  ); /* the screen's padding, which a sticky header put first reaches over */
+  padding: var(--_frame-pad);
+}
+/* what stands in the screen keeps its height and the screen scrolls: a child that clips its own content (a card)
+   would otherwise be squeezed, its words cut, once the screen holds more than the window is high. A child that
+   is meant to take the height left (a detail panel with a pinned foot) says so itself, below */
+.ui-app-frame__screen > * {
+  flex-shrink: 0;
+}
+/* a sticky header sticks at the scroller's padding edge, so it is pulled up by the screen's padding as well: it stands
+   at the screen's top edge before and after the screen scrolls (scripts/check/frame-sticky.ts measures it) */
+.ui-app-frame__screen > .ui-sticky-header:first-child {
+  top: calc(-1 * var(--_frame-pad));
+  width: auto;
+  margin: calc(-1 * var(--_frame-pad)) calc(-1 * var(--_frame-pad)) 0;
+  padding-inline: var(--_frame-inset);
+}
+/* a sticky header in the top bar is the bar's title (the open project): it takes the room the bar's other parts leave,
+   so they sit at the bar's end, and it lies on the bar's ground */
+.ui-app-frame__top > .ui-sticky-header {
+  position: static;
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  min-height: var(--size-control-s);
+  padding: 0;
+  background: none;
+}
+.ui-app-frame__screen:focus-visible {
+  outline-offset: -0.1875rem;
+}
+.ui-app-frame__skip {
+  position: fixed;
+  z-index: 60;
+  top: max(var(--space-2), env(safe-area-inset-top, 0px));
+  left: max(var(--space-2), env(safe-area-inset-left, 0px));
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-control);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-s);
+  background: var(--color-cta);
+  color: var(--color-on-cta);
+  font-size: var(--type-body);
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+}
+/* until the keys reach it, it is there for them alone: one clipped point, as .ui-vh is */
+.ui-app-frame:not([data-static]) > .ui-app-frame__skip:not(:focus, :active) {
+  width: 0.0625rem;
+  height: 0.0625rem;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* the aside lays out its parts the same way, with its own scroll */
+.ui-app-frame__aside {
+  position: relative; /* words only a screen reader gets (.ui-vh) stay inside what scrolls, and do not widen the page */
+  grid-area: aside;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: calc(var(--screen-aside) * var(--_k, 1));
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-3);
+  border-left: var(--line-hair) solid var(--color-line);
+}
+/* the tab bar at the bottom of a phone, clear of the phone's own bar at its foot */
+.ui-app-frame__tab-bar {
+  grid-area: tab-bar;
+  padding-bottom: env(safe-area-inset-bottom, 0);
+  background: var(--color-surface);
+}
+
+/* the phone form: forced, or auto below --screen-pc-from. Written twice because a media query cannot share a selector
+   list with the forced form. */
+.ui-app-frame[data-form='phone'] {
+  --_frame-inset: var(--space-4);
+  padding-inline: env(safe-area-inset-left, 0) env(safe-area-inset-right, 0);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'top'
+    'screen'
+    'tab-bar';
+}
+.ui-app-frame[data-form='phone']
+  > :is(.ui-app-frame__rail, .ui-app-frame__side, .ui-app-frame__aside) {
+  display: none;
+}
+.ui-app-frame[data-form='phone'] > .ui-app-frame__top {
+  padding-top: max(var(--space-3), env(safe-area-inset-top, 0));
+}
+/* without a top bar the frame itself keeps the screen clear of the notch */
+.ui-app-frame[data-form='phone']:not(:has(> .ui-app-frame__top)) {
+  padding-top: env(safe-area-inset-top, 0);
+}
+@media (width < 64rem) {
+  .ui-app-frame[data-form='auto'] {
+    --_frame-inset: var(--space-4);
+    padding-inline: env(safe-area-inset-left, 0) env(safe-area-inset-right, 0);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'top'
+      'screen'
+      'tab-bar';
+  }
+  .ui-app-frame[data-form='auto']
+    > :is(.ui-app-frame__rail, .ui-app-frame__side, .ui-app-frame__aside) {
+    display: none;
+  }
+  .ui-app-frame[data-form='auto'] > .ui-app-frame__top {
+    padding-top: max(var(--space-3), env(safe-area-inset-top, 0));
+  }
+  .ui-app-frame[data-form='auto']:not(:has(> .ui-app-frame__top)) {
+    padding-top: env(safe-area-inset-top, 0);
+  }
+}
+@media (width >= 64rem) {
+  .ui-app-frame[data-form='auto'] > .ui-app-frame__tab-bar {
+    display: none;
+  }
+}
+
+/* the specimen */
+.ui-app-frame[data-static] {
+  position: relative;
+  --_k: 0.4;
+  height: 6.25rem;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  font-size: var(--type-small);
+}
+.ui-app-frame[data-static][data-form='phone'] {
+  width: calc(var(--screen-phone) * var(--_k));
+  margin-inline: auto;
+}
+.ui-app-frame[data-static] > :is(.ui-app-frame__rail, .ui-app-frame__tab-bar) > * {
+  zoom: var(--_k);
+}
+/* the specimen shows the skip link as it stands when focused, in the frame's own corner */
+.ui-app-frame[data-static] > .ui-app-frame__skip {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-1);
+  zoom: var(--_k);
+}
+.ui-app-frame[data-static] .ui-app-frame__side,
+.ui-app-frame[data-static] .ui-app-frame__aside {
+  gap: 0;
+  padding: var(--space-1);
+}
+.ui-app-frame[data-static] .ui-app-frame__top {
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+}
+.ui-app-frame[data-static] .ui-app-frame__top > .ui-back-navigation {
+  zoom: var(--_k);
+}
+.ui-app-frame[data-static] .ui-app-frame__screen {
+  --_frame-pad: 0px;
+  gap: 0;
+}
+
+/* frames for the samples of this topic */
+.demo-navigation-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+.demo-navigation-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.demo-navigation-col .ui-button {
+  justify-content: flex-start;
+}
+.demo-navigation-stack-y {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+.demo-navigation-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  width: 100%;
+  min-height: 5.5rem;
+}
+/* a phone wide enough for four finger-wide places */
+.demo-phone.demo-navigation-phone {
+  width: 11.5rem;
+}
+.demo-navigation-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--space-2);
+}
+.demo-navigation-view b {
+  padding: 0 var(--space-3);
+  font-weight: 600;
+}
+.demo-navigation-rows {
+  width: 100%;
+  font-size: var(--type-label);
+}
+.demo-navigation-rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 1.625rem;
+  padding: 0 var(--space-2);
+  border-bottom: var(--line-hair) solid var(--color-line);
+  white-space: nowrap;
+}
+.demo-navigation-rows li span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.demo-navigation-rows li span:last-child {
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.demo-navigation-rows li[data-new] {
+  animation: ui-rise var(--motion-slow) var(--motion-ease);
+}
+.demo-navigation-stack-y > .demo-navigation-rows {
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+}
+.demo-navigation-stack-y > .demo-navigation-rows li:last-child {
+  border-bottom: 0;
+}
+.demo-navigation-scroller {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+.demo-navigation-scroller:focus-visible {
+  outline-offset: -2px;
+}
+.demo-navigation-corner {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+  display: inline-flex;
+}
+.demo-navigation-sheet {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.demo-navigation-sheet > i {
+  flex: none;
+  width: 4.25rem;
+  height: 2.75rem;
+  overflow: hidden;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+}
+.demo-navigation-sheet > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+.demo-navigation-sheet b {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.demo-navigation-sheet span span {
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.demo-navigation-appbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--size-hit-touch);
+  padding: 0 var(--space-2);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.demo-navigation-appbar b {
+  min-width: 0;
+  padding: 0 var(--space-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.demo-navigation-stack {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.demo-navigation-stack > * {
+  position: absolute;
+  inset: 0;
+  background: var(--color-surface);
+  transition: transform var(--motion-slow) var(--motion-ease);
+}
+.demo-navigation-stack > .ui-list {
+  padding: 0 var(--space-1);
+}
+[data-depth='0'] > .demo-navigation-stack > [data-screen='1'] {
+  transform: translateX(100%);
+}
+[data-depth='1'] > .demo-navigation-stack > [data-screen='0'] {
+  transform: translateX(-30%);
+}
+.demo-navigation-detail {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+}
+.demo-navigation-detail > i {
+  flex: none;
+  width: 3.75rem;
+  height: 100%;
+  overflow: hidden;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+}
+.demo-navigation-detail > span {
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.demo-mini [data-at='drawer'] {
+  left: -1px;
+  top: -1px;
+  bottom: -1px;
+  width: 46%;
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
+}
+.demo-mini [data-at='drawer-lines'] {
+  left: 0.5rem;
+  top: 0.75rem;
+  width: 1.5rem;
+  height: 1.625rem;
+  background: repeating-linear-gradient(
+    180deg,
+    var(--color-ink-3) 0 0.125rem,
+    transparent 0.125rem 0.5rem
+  );
+}
+/* the app frame's specimen: places in the side column, the current one on the selected ground */
+.ui-app-frame[data-static] .ui-opt {
+  min-height: 1.125rem;
+  padding: 0 var(--space-1);
+}
+.ui-app-frame[data-static] .ui-opt[aria-current] {
+  background: var(--color-selected);
+  font-weight: 600;
+}
+.ui-app-frame[data-static] .ui-app-frame__top b {
+  font-weight: 600;
+}
+.ui-app-frame[data-static] .demo-lines {
+  margin: var(--space-2);
+}
+/* the side navigation's sample: the top of a side column, cut off below */
+.demo-navigation-side {
+  display: flex;
+  width: 100%;
+  height: 6.25rem;
+  overflow: hidden;
+  background: var(--color-ground-2);
+  border: var(--line-hair) solid var(--color-line);
+  border-bottom: 0;
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+}
+/* the detail panel's sample: the top of the column, cut off below */
+.demo-navigation-panel {
+  width: 100%;
+  max-height: 6.25rem;
+  overflow: hidden;
+  background: var(--color-ground);
+  border: var(--line-hair) solid var(--color-line);
+  border-bottom: 0;
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+}

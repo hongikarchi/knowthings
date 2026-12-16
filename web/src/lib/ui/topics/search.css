@@ -1,0 +1,839 @@
+/* Topic: 검색 (Search). One marked block per component; the class is "ui-" + the item id.
+   Semantic roles only. The search bar is the field every other part here is built on.
+   Nothing here uses the point colour: a match is marked the way the look marks a quoted passage,
+   a chosen chip is the ink hairline, the current scope is the ink underline. */
+
+/* ===== search-bar · 검색창 =====
+   Figma: Search / Search bar   State=Default|Hover|Focus|Filled|Disabled  Shape=Box|Pill
+   The field (.ui-input) with a quiet magnifier inside its start and, once it holds
+   a word, a small ghost button to clear it inside its end. Focused, the field takes its edge and ring in the focus
+   grey as every field does.
+   No flex grow: in a column it keeps its own height; in a row its full width shrinks to the room left by siblings
+   that keep their size (buttons, or flex: none beside it). */
+.ui-search-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+.ui-search-bar > .ui-icon {
+  position: absolute;
+  left: 0.625rem;
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink-3);
+  pointer-events: none;
+  transition: color var(--motion-fast);
+}
+.ui-search-bar > .ui-input {
+  padding: 0 2rem 0 2.125rem;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.ui-search-bar > .ui-input::placeholder {
+  color: var(--color-ink-3);
+}
+.ui-search-bar > .ui-input::-webkit-search-cancel-button,
+.ui-search-bar > .ui-input::-webkit-search-decoration {
+  display: none;
+}
+.ui-search-bar:has(.ui-search-bar__count:not(:empty)) > .ui-input {
+  padding-right: 4.5rem;
+}
+.ui-search-bar:focus-within > .ui-icon,
+.ui-search-bar[data-state='focus'] > .ui-icon,
+.ui-search-bar[data-state='filled'] > .ui-icon {
+  color: var(--color-ink);
+}
+.ui-search-bar[data-state='disabled'] > .ui-icon {
+  color: var(--color-ink-4);
+}
+.ui-search-bar[data-shape='pill'] > .ui-input {
+  padding-left: 2.25rem;
+  border-radius: var(--radius-pill);
+}
+.ui-search-bar[data-shape='pill'] > .ui-icon {
+  left: 0.75rem;
+}
+.ui-search-bar__count {
+  position: absolute;
+  right: 2.125rem;
+  font-size: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+  pointer-events: none;
+}
+.ui-search-bar__count:empty {
+  display: none;
+}
+.ui-search-bar__clear {
+  position: absolute;
+  right: 0.375rem;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+}
+.ui-search-bar__clear .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.ui-search-bar[data-shape='pill'] .ui-search-bar__clear {
+  border-radius: var(--radius-pill);
+}
+.ui-search-bar__clear:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-search-bar__clear:active {
+  background: var(--color-press);
+}
+.ui-search-bar__clear:focus-visible {
+  outline-offset: -0.125rem;
+}
+
+/* ===== autocomplete · 자동완성 =====
+   Figma: Search / Autocomplete   Open=False|True  State=Default|Empty
+   The field with the shared floating surface under it; the row under the pointer or the arrow keys is the hover
+   ground. A row's code stands quiet at its end in the mono face. */
+.ui-autocomplete {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+.ui-autocomplete > .ui-float {
+  max-height: 12.5rem;
+  overflow: auto;
+}
+.ui-autocomplete > .ui-float[data-static] {
+  margin-top: var(--space-1);
+}
+.ui-autocomplete .ui-opt {
+  font-size: var(--type-body);
+}
+.ui-autocomplete .ui-opt[aria-selected='true'] {
+  background: var(--color-hover);
+}
+.ui-autocomplete .ui-opt[aria-selected='true']::after {
+  content: none;
+}
+.ui-autocomplete .ui-opt[aria-disabled='true'] {
+  justify-content: center;
+  color: var(--color-ink-3);
+}
+.ui-autocomplete__meta {
+  margin-left: auto;
+  padding-left: var(--space-4);
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+
+/* on the press ground the third grey falls under 4.5:1 in the dark theme */
+.ui-autocomplete .ui-opt:active > .ui-autocomplete__meta {
+  color: var(--color-ink-2);
+}
+
+/* ===== recent-searches · 최근 검색어 =====
+   Figma: Search / Recent searches   Type=List|Chips  State=Default|Empty
+   Rounded rows a small control high without rules, as in a menu, each with a quiet cross at its end. The name of the
+   list and the words that clear it are small, quiet and at weight 500. Under a finger a row and its cross are a finger
+   high. */
+.ui-recent-searches {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  min-width: 0;
+}
+.ui-recent-searches__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 1.75rem;
+  padding-left: var(--space-2);
+}
+.ui-recent-searches__head .ui-label {
+  font-size: var(--type-small);
+  font-weight: 500;
+  color: var(--color-ink-3);
+}
+.ui-recent-searches__clear {
+  min-height: 1.75rem;
+  padding: 0 var(--space-2);
+  font-size: var(--type-small);
+  font-weight: 500;
+  color: var(--color-ink-3);
+  border-radius: var(--radius-s);
+  transition:
+    background var(--motion-fast),
+    color var(--motion-fast);
+}
+.ui-recent-searches__clear:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-recent-searches__clear:active {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-recent-searches__list {
+  display: flex;
+  flex-direction: column;
+}
+.ui-recent-searches__list li {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-s);
+  transition: background var(--motion-fast);
+}
+.ui-recent-searches__list li:hover {
+  background: var(--color-hover);
+}
+.ui-recent-searches__term {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-control-s);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-s);
+  font-size: var(--type-body);
+  text-align: left;
+  white-space: nowrap;
+}
+.ui-recent-searches__term > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-recent-searches__term > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink-3);
+}
+.ui-recent-searches__term:active {
+  background: var(--color-press);
+}
+.ui-recent-searches :is(.ui-recent-searches__term, .ui-recent-searches__remove):focus-visible {
+  outline-offset: -0.1875rem;
+}
+.ui-recent-searches__remove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-right: var(--space-1);
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+}
+.ui-recent-searches__remove .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.ui-recent-searches__remove:hover {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-recent-searches__none {
+  padding: var(--space-4) 0;
+  font-size: var(--type-body);
+  color: var(--color-ink-3);
+  text-align: center;
+}
+.ui-recent-searches[data-type='chips'] .ui-recent-searches__list {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  padding: 0 var(--space-2);
+}
+.ui-recent-searches[data-type='chips'] .ui-recent-searches__list li:hover {
+  background: none;
+}
+.ui-recent-searches[data-type='chips'] .ui-recent-searches__term {
+  flex: none;
+  min-height: 0;
+  padding: 0;
+  font-size: inherit;
+}
+.ui-recent-searches[data-type='chips'] .ui-recent-searches__term:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.ui-recent-searches[data-type='chips'] .ui-recent-searches__term:active {
+  background: none;
+}
+@media (pointer: coarse) {
+  .ui-recent-searches__clear {
+    min-height: var(--size-hit-touch);
+  }
+  .ui-recent-searches[data-type='list'] .ui-recent-searches__term {
+    min-height: var(--size-hit-touch);
+  }
+  .ui-recent-searches__remove {
+    width: var(--size-hit-touch);
+    height: var(--size-hit-touch);
+    margin-right: 0;
+  }
+}
+
+/* ===== suggested-searches · 추천 검색어 =====
+   Figma: Search / Suggested searches   Type=Chips|Ranked
+   Ranked: rows as a menu's, the place in quiet tabular figures, the word, then how it moved (an arrow, a dash, or the
+   word 새로) at the end. Chips are the chip of the basics. */
+.ui-suggested-searches {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+.ui-suggested-searches > .ui-label {
+  font-size: var(--type-small);
+  font-weight: 500;
+  color: var(--color-ink-3);
+}
+.ui-suggested-searches__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.ui-suggested-searches[data-type='ranked'] {
+  gap: var(--space-1);
+}
+.ui-suggested-searches[data-type='ranked'] > .ui-label {
+  padding: 0 var(--space-2);
+}
+.ui-suggested-searches[data-type='ranked'] .ui-suggested-searches__list {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 0;
+}
+.ui-suggested-searches[data-type='ranked'] .ui-suggested-searches__term {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--size-control-s);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-s);
+  font-size: var(--type-body);
+  text-align: left;
+  white-space: nowrap;
+  transition: background var(--motion-fast);
+}
+.ui-suggested-searches[data-type='ranked'] .ui-suggested-searches__term:hover {
+  background: var(--color-hover);
+}
+.ui-suggested-searches[data-type='ranked'] .ui-suggested-searches__term:active {
+  background: var(--color-press);
+}
+.ui-suggested-searches[data-type='ranked'] .ui-suggested-searches__term:active > :is(i, .ui-icon) {
+  color: var(--color-ink-2);
+}
+.ui-suggested-searches[data-type='ranked'] .ui-suggested-searches__term:focus-visible {
+  outline-offset: -0.1875rem;
+}
+.ui-suggested-searches__term > i {
+  flex: none;
+  width: 1rem;
+  font-style: normal;
+  font-size: var(--type-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+.ui-suggested-searches__term > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-suggested-searches__term > .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--color-ink-3);
+}
+.ui-suggested-searches__term > em {
+  font-style: normal;
+  font-size: var(--type-small);
+  color: var(--color-ink-2);
+}
+@media (pointer: coarse) {
+  .ui-suggested-searches[data-type='ranked'] .ui-suggested-searches__term {
+    min-height: var(--size-hit-touch);
+  }
+}
+
+/* ===== filter-chips · 필터 칩 =====
+   Figma: Search / Filter chips   Selection=Multi|Single  Overflow=Wrap|Scroll
+   The chips are the chip of the basics: a chosen one is filled with the press ground, at the same weight. They
+   stand a small step apart and wrap, or with Overflow=Scroll stay on one line that scrolls sideways. The clear
+   button ends the row as quiet words, a chip high: under the pointer it takes the hover ground and ink. */
+.ui-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ui-filter-chips[data-overflow='scroll'] {
+  position: relative; /* words only a screen reader gets (.ui-vh) stay inside what scrolls, and do not widen the page */
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0.1875rem;
+  margin: -0.1875rem;
+}
+.ui-filter-chips[data-overflow='scroll'] > * {
+  flex: none;
+}
+.ui-filter-chips__clear {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-control-s);
+  padding: 0 var(--space-2);
+  font-size: var(--type-label);
+  font-weight: 500;
+  color: var(--color-ink-3);
+  white-space: nowrap;
+  border-radius: var(--radius-s);
+  transition:
+    background var(--motion-fast),
+    color var(--motion-fast);
+}
+.ui-filter-chips__clear:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-filter-chips__clear:active {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+/* under a finger the clear button is as high as the chips beside it (basics.css raises those) */
+@media (pointer: coarse) {
+  .ui-filter-chips__clear {
+    min-height: var(--size-hit-touch);
+  }
+}
+
+/* ===== sort-control · 정렬 =====
+   Figma: Search / Sort control   Open=False|True  Size=M|S
+   The hairline button with the current order written on it between two quiet icons, and the shared menu under it. */
+.ui-sort-control {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.ui-sort-control[data-expanded='true'] {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.ui-sort-control > .ui-float {
+  min-width: 8rem;
+}
+.ui-sort-control .ui-opt {
+  font-size: var(--type-body);
+}
+.ui-sort-control__button > .ui-icon {
+  color: var(--color-ink-3);
+}
+.ui-sort-control__button[aria-expanded='true'] {
+  background: var(--color-hover);
+}
+.ui-sort-control__button > .ui-icon:last-child {
+  transition: transform var(--motion-fast);
+}
+.ui-sort-control__button[aria-expanded='true'] > .ui-icon:last-child {
+  transform: rotate(180deg);
+}
+
+/* ===== match-highlight · 검색어 강조 =====
+   Figma: Search / Match highlight   Type=Mark|Bold|Underline
+   Mark is a light pen over the word (the caution colour, thinned): not a state, and the found word stays in ink. */
+.ui-match-highlight {
+  --_pen: color-mix(in srgb, var(--color-warn) 22%, transparent);
+  padding: 0.0625rem 0.125rem;
+  background: var(--_pen);
+  color: inherit;
+  border-radius: calc(var(--radius-s) / 2);
+}
+.ui-match-highlight[data-type='bold'] {
+  padding: 0;
+  background: none;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.ui-match-highlight[data-type='underline'] {
+  padding: 0;
+  background: none;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: var(--color-ink);
+  text-underline-offset: 0.25em;
+}
+
+/* ===== command-palette · 커맨드 팔레트 =====
+   Figma: Search / Command palette   State=Default|Filtered|Empty
+   A dialog with the dialog's corner and the one shadow. A field without a box, a hit target high, over a hairline;
+   groups named small and quiet; rows a control high with a 16 icon, the one under the keys on the hover ground; each
+   key on a small quiet ground of its own, in the text face. */
+.ui-command-palette {
+  width: 32rem;
+  overflow: hidden;
+  border-radius: var(--radius-m);
+}
+.ui-command-palette[data-static],
+dialog.ui-command-palette[open] {
+  display: flex;
+  flex-direction: column;
+}
+.ui-command-palette[data-static] {
+  position: static;
+  width: 100%;
+  max-width: 32rem;
+}
+dialog.ui-command-palette {
+  margin-top: 18vh;
+}
+dialog.ui-command-palette[open] {
+  animation: ui-rise var(--motion-slow) var(--motion-ease);
+}
+.ui-command-palette__field {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 2.75rem;
+  padding: 0 var(--space-3);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-command-palette__field > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink-3);
+}
+.ui-command-palette__field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font-size: var(--type-body);
+}
+/* under a finger: the field's touch size (type/input-touch, as the well of form.css), so iOS Safari does not zoom into it */
+@media (pointer: coarse) {
+  .ui-command-palette__field input {
+    font-size: var(--type-input-touch);
+  }
+}
+.ui-command-palette__field input::placeholder,
+.ui-command-palette__hint {
+  color: var(--color-ink-3);
+}
+.ui-command-palette__hint {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--type-body);
+  white-space: nowrap;
+}
+.ui-command-palette kbd {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  padding: 0 0.3125rem;
+  background: var(--color-hover);
+  border-radius: calc(var(--radius-s) - 1px);
+  font-family: var(--font-sans);
+  font-size: var(--type-small);
+  font-weight: 500;
+  line-height: 1;
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+.ui-command-palette .ui-opt kbd {
+  margin-left: auto;
+}
+.ui-command-palette__list {
+  position: relative; /* words only a screen reader gets (.ui-vh) stay inside what scrolls, and do not widen the page */
+  display: block;
+  min-height: 0;
+  max-height: 18.75rem;
+  overflow: auto;
+  padding: var(--space-1);
+}
+.ui-command-palette__group {
+  padding: 0.625rem var(--space-2) 0.375rem;
+  font-size: var(--type-small);
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--color-ink-3);
+}
+.ui-command-palette__group:first-child {
+  padding-top: 0.375rem;
+}
+.ui-command-palette .ui-opt {
+  min-height: var(--size-control);
+}
+.ui-command-palette .ui-opt:is([aria-selected='true'], [data-active='true']) {
+  background: var(--color-hover);
+}
+.ui-command-palette .ui-opt[aria-selected='true']::after {
+  content: none;
+}
+/* on the row's own ground a key steps to the press ground, and its words to the second ink to keep 4.5:1 there */
+.ui-command-palette .ui-opt:is([aria-selected='true'], [data-active='true'], :hover) kbd {
+  background: var(--color-press);
+  color: var(--color-ink-2);
+}
+.ui-command-palette__none {
+  padding: var(--space-5) var(--space-3);
+  color: var(--color-ink-3);
+  text-align: center;
+}
+.ui-command-palette__foot {
+  flex: none;
+  display: flex;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border-top: var(--line-hair) solid var(--color-line);
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-command-palette__foot span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+@media (pointer: coarse) {
+  .ui-command-palette .ui-opt {
+    min-height: var(--size-hit-touch);
+  }
+}
+
+/* ===== search-scope · 검색 범위 =====
+   Figma: Search / Search scope   Type=Prefix|Tabs
+   Prefix: a button on the quiet ground joined to the front of the field, in the field's own edge. Tabs: the tabs of
+   the navigation (top-tabs), the current one in ink with the ink underline at the same weight, each with its count in
+   small tabular figures. */
+.ui-search-scope {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+.ui-search-scope__row {
+  display: flex;
+  min-width: 0;
+}
+.ui-search-scope__menu {
+  position: relative;
+  flex: none;
+  display: flex;
+}
+.ui-search-scope__menu > .ui-float {
+  min-width: 8rem;
+}
+.ui-search-scope__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: var(--size-control);
+  padding: 0 0.625rem 0 var(--space-3);
+  background: var(--color-ground-2);
+  border: var(--line-hair) solid var(--color-line-control);
+  border-right: 0;
+  border-radius: var(--radius-s) 0 0 var(--radius-s);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background var(--motion-fast);
+}
+.ui-search-scope__button > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink-3);
+  transition: transform var(--motion-fast);
+}
+.ui-search-scope__button[aria-expanded='true'] > .ui-icon {
+  transform: rotate(180deg);
+}
+.ui-search-scope__button:hover,
+.ui-search-scope__button[aria-expanded='true'] {
+  background: var(--color-hover);
+}
+.ui-search-scope__button:active {
+  background: var(--color-press);
+}
+.ui-search-scope__button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+.ui-search-scope__row > .ui-search-bar > .ui-input {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.ui-search-scope__tabs {
+  display: flex;
+  gap: var(--space-4);
+  padding: 0 var(--space-1);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-search-scope__tabs [role='radio'] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: var(--size-control);
+  margin-bottom: calc(-1 * var(--line-hair));
+  padding: 0 var(--space-1);
+  color: var(--color-ink-3);
+  font-size: var(--type-body);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: color var(--motion-fast);
+}
+.ui-search-scope__tabs [role='radio']:is(:hover, :active) {
+  color: var(--color-ink);
+}
+.ui-search-scope__tabs [role='radio']:focus-visible {
+  outline-offset: -0.1875rem;
+}
+.ui-search-scope__tabs [role='radio'][aria-checked='true'] {
+  color: var(--color-ink);
+  box-shadow: inset 0 calc(-1 * var(--line-strong)) 0 var(--color-ink);
+} /* look: ok, the current-tab underline */
+.ui-search-scope__tabs i {
+  font-style: normal;
+  font-size: var(--type-small);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+
+/* frames for the samples of this topic */
+.demo-search-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  min-width: 0;
+}
+.demo-search-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--size-control-s);
+}
+.demo-search-bar > .ui-label {
+  padding-left: var(--space-2);
+}
+.demo-search-count {
+  flex: none;
+  padding-right: var(--space-2);
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+/* three rows of the list being searched, ruled like the rows of a table */
+.demo-search-rows {
+  height: 4.125rem;
+  overflow: hidden;
+  font-size: var(--type-label);
+}
+.demo-search-rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  height: 1.375rem;
+  padding: 0 var(--space-2);
+  border-bottom: var(--line-hair) solid var(--color-line);
+  white-space: nowrap;
+}
+.demo-search-rows li > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.demo-search-rows li > i {
+  flex: none;
+  font-style: normal;
+  font-size: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+.demo-search-rows li[data-none] {
+  justify-content: center;
+  height: 100%;
+  border-bottom: 0;
+  color: var(--color-ink-3);
+}
+.demo-search-rows li[data-dim='true'] {
+  color: var(--color-ink-4);
+}
+/* the cell shows the top of an open list; it is cut until the field is used */
+.demo-search-peek {
+  position: relative;
+  width: 100%;
+  height: 6.25rem;
+  overflow: hidden;
+}
+.demo-search-peek[data-expanded='true'] {
+  overflow: visible;
+}
+.demo-search-peek .ui-float[hidden] {
+  display: block !important;
+  box-shadow: none;
+  pointer-events: none;
+  animation: none;
+}
+/* a still piece of the palette over a dimmed page; pressing it opens the real one */
+.demo-search-palette {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 6.25rem;
+  overflow: hidden;
+  text-align: left;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  background: var(--color-recessed);
+}
+.demo-search-palette::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--color-scrim);
+}
+.demo-search-palette:hover {
+  border-color: var(--color-ink-3);
+}
+.demo-search-palette > .ui-command-palette {
+  position: absolute;
+  left: var(--space-3);
+  right: var(--space-3);
+  top: var(--space-2);
+  width: auto;
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+}
+.demo-search-palette .ui-command-palette__field {
+  height: 2rem;
+  padding: 0 var(--space-2);
+}
+.demo-search-palette .ui-command-palette__list {
+  overflow: hidden;
+}

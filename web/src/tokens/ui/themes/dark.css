@@ -1,0 +1,51 @@
+/* Theme "dark": the same roles pointed at the dark values. No component has a dark rule of its own.
+   In Figma this is the variable mode "dark". */
+:root[data-theme='dark'],
+:root[data-mode='dark'] {
+  color-scheme: dark;
+  --color-ground: var(--raw-dark-bg);
+  --color-surface: var(--raw-dark-bg-elevated);
+  --color-ground-2: var(--raw-dark-bg-surface);
+  --color-recessed: var(--raw-dark-bg-recessed);
+  --color-hover: var(--raw-dark-bg-hover);
+  --color-press: var(--raw-dark-bg-active);
+  --color-selected: var(--raw-dark-bg-selected);
+  --color-scrim: var(--raw-dark-scrim);
+  --color-skeleton: var(--color-hover);
+  --color-skeleton-sweep: color-mix(in srgb, var(--color-press) 70%, transparent);
+  --color-ink: var(--raw-dark-text-1);
+  --color-ink-2: var(--raw-dark-text-2);
+  --color-ink-3: var(--raw-dark-text-3);
+  --color-ink-4: var(--raw-dark-text-4);
+  --color-line: var(--raw-dark-border);
+  --color-line-2: var(--raw-dark-border-subtle);
+  --color-line-control: var(--raw-dark-border-control);
+  --color-cta: var(--raw-dark-cta-bg);
+  --color-cta-hover: var(--raw-dark-cta-bg-hover);
+  --color-on-cta: var(--raw-dark-cta-text);
+  --color-focus: var(--raw-dark-ring);
+  --color-accent: var(--raw-dark-accent);
+  --color-accent-strong: var(--raw-dark-accent-strong);
+  --color-accent-muted: color-mix(in srgb, var(--color-accent) 25%, transparent);
+  --color-accent-subtle: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  --color-ok: var(--raw-dark-ok);
+  --color-warn: var(--raw-dark-warn);
+  --color-danger: var(--raw-dark-ng);
+  --color-info: var(--raw-dark-info);
+  --color-na: var(--raw-dark-na);
+  --color-ok-subtle: color-mix(in srgb, var(--color-ok) 14%, transparent);
+  --color-warn-subtle: color-mix(in srgb, var(--color-warn) 14%, transparent);
+  --color-danger-subtle: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  --color-info-subtle: color-mix(in srgb, var(--color-info) 14%, transparent);
+  --shadow-float: var(--raw-dark-shadow);
+  --color-sequential-1: var(--raw-blue-41);
+  --color-sequential-2: var(--raw-cat-1);
+  --color-sequential-3: var(--raw-blue-69);
+  --color-sequential-4: var(--raw-cat-11);
+  --color-sequential-5: var(--raw-blue-92);
+  --color-diverging-low-2: var(--raw-blue-62);
+  --color-diverging-low-1: var(--raw-blue-49);
+  --color-diverging-mid: var(--raw-chart-mid-dark);
+  --color-diverging-high-1: var(--raw-orange-49);
+  --color-diverging-high-2: var(--raw-orange-62);
+}

@@ -1,0 +1,203 @@
+/* Topic: 이름과 글. Lengths are draw/* roles in paper mm, used as calc(n * 1px) inside the sheet.
+   Geometry and offsets that a role sets are CSS properties, so editing the role redraws the mark.
+   No halo or box behind any text: text that would cross a line is moved instead. */
+
+.draw-leader-label .draw-tx,
+.draw-room-name .draw-tx,
+.draw-key .draw-tx {
+  dominant-baseline: central;
+}
+
+/* ---------- leader label ----------
+   firm: line draw/size-leader-line, the filled dot draw/size-note-dot, the name at the note height. deck: the line x
+   draw/size-deck-k, so that it holds on a screen, the dot draw/size-leader-dot (4 pt), the name the deck label.
+   --_gap: line end to name, 0.9 mm on a CAD drawing, 3 pt on the deck (0.3528 x 3 = 1.06 mm). */
+.draw-leader-label {
+  --_lw: var(--draw-size-leader-line);
+  --_dot: var(--draw-size-note-dot);
+  --_t: var(--draw-text-note);
+  --_gap: 0.9;
+  --_c: var(--draw-build-ink);
+}
+.draw-leader-label[data-medium='deck'] {
+  --_lw: calc(var(--draw-size-leader-line) * var(--draw-size-deck-k));
+  --_dot: var(--draw-size-leader-dot);
+  --_t: var(--draw-text-label);
+  --_gap: 1.06;
+  --_c: var(--draw-mark-ink);
+}
+.draw-leader-label__line {
+  fill: none;
+  stroke: var(--_c);
+  stroke-width: calc(max(var(--_lw), var(--draw-weight-floor)) * 1px);
+}
+/* firm: a filled dot; deck: a paper dot with an ink edge */
+.draw-leader-label__dot {
+  r: calc(var(--_dot) * 0.5px);
+  fill: var(--_c);
+  stroke: none;
+}
+.draw-leader-label[data-medium='deck'] .draw-leader-label__dot {
+  fill: var(--draw-paper);
+  stroke: var(--draw-mark-ink);
+  stroke-width: calc(var(--_lw) * 1px);
+}
+.draw-leader-label__name {
+  font-size: calc(var(--_t) * 1px);
+  transform: translateX(calc(var(--_gap) * 1px));
+}
+.draw-leader-label[data-side='left'] .draw-leader-label__name {
+  transform: translateX(calc(var(--_gap) * -1px));
+}
+
+/* ---------- room name ----------
+   On a building plan: the name in a box draw/size-room-box high, the area at the dimension height under it. */
+.draw-room-name__box {
+  y: calc(var(--draw-size-room-box) * -0.5px);
+  height: calc(var(--draw-size-room-box) * 1px);
+  fill: var(--draw-paper);
+  stroke: var(--draw-build-ink);
+  stroke-width: calc(max(var(--draw-weight-floor), var(--draw-weight-build-mark)) * 1px);
+}
+.draw-room-name__name {
+  font-size: calc(var(--draw-text-room) * 1px);
+}
+.draw-room-name__area {
+  font-size: calc(var(--draw-text-dim) * 1px);
+  transform: translateY(calc((var(--draw-size-room-box) * 0.5 + var(--draw-text-dim) * 0.9) * 1px));
+}
+/* number mode: a number in the room, the list beside the drawing; row pitch 1.6 x the
+   number height (inferred: the firm gives the height only) */
+.draw-room-name__number {
+  font-size: calc(var(--draw-text-room-number) * 1px);
+}
+.draw-room-name__row {
+  font-size: calc(var(--draw-text-room-number) * 1px);
+  transform: translateY(calc(var(--draw-text-room-number) * var(--_i) * 1.6px));
+}
+.draw-room-name__row-area {
+  fill: var(--draw-line-secondary);
+}
+
+/* ---------- key ----------
+   Head in the label size, bold; rows draw/size-key-pitch apart; swatch w x h; text gap after it. */
+.draw-key .draw-tx {
+  font-size: calc(var(--_t, var(--draw-text-label)) * 1px);
+}
+/* beside a building drawing: the height of its notes, rows closer, the head no heavier than a note */
+.draw-key[data-medium='firm'] {
+  --_t: var(--draw-text-note);
+  --_pitch: 4.2;
+}
+.draw-key[data-medium='firm'] .draw-key__head {
+  font-weight: var(--_light);
+}
+/* a swatch that is the drawing's own line or mark, on the row's middle */
+.draw-key__own {
+  transform: translateY(calc(var(--draw-size-swatch-h) * 0.5px));
+}
+.draw-key__head {
+  transform: translateY(calc(var(--draw-size-swatch-h) * 0.5px));
+}
+/* three rows to a column, columns --_col mm apart (no source value: a swatch, its gap and a short
+   name, inferred) so a key of five or six rows stays as low as a key of three */
+.draw-key {
+  --_col: 30;
+}
+.draw-key__row {
+  transform: translate(
+    calc(var(--_c, 0) * var(--_col) * 1px),
+    calc(var(--_pitch, var(--draw-size-key-pitch)) * var(--_i) * 1px)
+  );
+}
+.draw-key__text {
+  transform: translate(
+    calc((var(--draw-size-swatch-w) + var(--draw-size-key-gap)) * 1px),
+    calc(var(--draw-size-swatch-h) * 0.5px)
+  );
+}
+.draw-key__swatch {
+  width: calc(var(--draw-size-swatch-w) * 1px);
+  height: calc(var(--draw-size-swatch-h) * 1px);
+}
+/* a fill swatch keeps a faint edge, so a fill as pale as the paper still reads */
+.draw-key__fill {
+  fill: var(--_f);
+  stroke: var(--draw-line-faint);
+  stroke-width: calc(var(--draw-weight-floor) * 1px);
+}
+.draw-key__mark {
+  cx: calc(var(--draw-size-swatch-w) * 0.5px);
+  cy: calc(var(--draw-size-swatch-h) * 0.5px);
+  r: calc(var(--draw-size-swatch-h) * 0.35px);
+  fill: var(--_f);
+}
+/* line and dash: a unit line moved to the swatch's middle and stretched to its width; the
+   dash lengths are divided by the stretch so they stay the site edge's own */
+.draw-key__run {
+  transform: translateY(calc(var(--draw-size-swatch-h) * 0.5px)) scaleX(var(--draw-size-swatch-w));
+}
+.draw-key__line {
+  fill: none;
+  stroke: var(--draw-line-cut);
+  stroke-width: calc(var(--draw-weight-cut) * 1px);
+}
+.draw-key__dash {
+  fill: none;
+  stroke: var(--draw-site-edge);
+  stroke-width: calc(var(--draw-dash-site-w) * 1px);
+  stroke-dasharray: calc(var(--draw-dash-site-on) / var(--draw-size-swatch-w) * 1px)
+    calc(var(--draw-dash-site-off) / var(--draw-size-swatch-w) * 1px);
+}
+
+/* ---------- caption ----------
+   Label size; the text's top draw/size-caption-gap under the picture; a second line 1.3 x the
+   label height lower (line pitch inferred). */
+.draw-caption__text {
+  font-size: calc(var(--draw-text-label) * 1px);
+  dominant-baseline: text-before-edge;
+  transform: translateY(calc(var(--draw-size-caption-gap) * 1px));
+}
+.draw-caption__text[data-line='2'] {
+  transform: translateY(calc((var(--draw-size-caption-gap) + var(--draw-text-label) * 1.3) * 1px));
+}
+
+/* ---------- view title ----------
+   firm: a line draw/size-title-line long, the name over it, the number to its left, the scale under it; a detail among
+   others on a sheet takes the smaller set. deck: its own two heights, semibold name, the scale after it on the same
+   baseline. */
+.draw-view-title {
+  --_line: var(--draw-size-title-line);
+  --_name: var(--draw-text-title);
+  --_no: var(--draw-text-number);
+}
+.draw-view-title[data-size='detail'] {
+  --_line: var(--draw-size-title-line-detail);
+  --_name: var(--draw-text-title-detail);
+  --_no: var(--draw-text-number-detail);
+}
+.draw-view-title__line {
+  fill: none;
+  stroke: var(--draw-build-ink);
+  stroke-width: calc(var(--draw-weight-build-mark) * 1px);
+}
+.draw-view-title[data-form='firm'] .draw-view-title__name {
+  font-size: calc(var(--_name) * 1px);
+  transform: translateY(-1.5px);
+}
+.draw-view-title__number {
+  font-size: calc(var(--_no) * 1px);
+  transform: translate(-1.4px, calc(var(--_no) * 0.2px));
+}
+.draw-view-title[data-form='firm'] .draw-view-title__scale {
+  font-size: calc(var(--draw-text-scale) * 1px);
+  transform: translateY(calc((var(--draw-text-scale) * 0.73 + 1.1) * 1px));
+}
+.draw-view-title[data-form='deck'] .draw-view-title__name {
+  font-size: calc(var(--draw-text-title-deck) * 1px);
+  font-weight: 600;
+}
+.draw-view-title[data-form='deck'] .draw-view-title__scale {
+  font-size: calc(var(--draw-text-scale-deck) * 1px);
+  font-weight: 400;
+}

@@ -1,0 +1,23 @@
+/* statement. A new page type; the idea is bleed's wide caption (bleed.css): a block of words at the lower left over a
+   shade of the page's ground. The shade here is one even veil over the whole picture, so it follows the ground of
+   either mode and the sentence reads wherever the picture is light. */
+.template-statement__shade {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--color-ground) 72%, transparent);
+}
+/* the block sits on the grid's first eight columns, at the foot of the content area */
+.template-statement__block {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+}
+.template-statement__quote {
+  margin-top: 18px;
+  color: var(--color-ink-2);
+}
+.template-statement__small {
+  margin-top: 26px;
+  color: var(--color-ink-3);
+}

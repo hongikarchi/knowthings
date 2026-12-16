@@ -1,0 +1,573 @@
+/* Topic: 제스처 (Gestures). One marked block per term. Semantic roles only.
+   Each term is shown on a piece of a phone that answers the real pointer. What moves follows the
+   finger and settles with the slow motion step; nothing moves by itself. */
+
+/* ===== tap · 탭 =====
+   A short press in place opens the row; the row darkens while pressed. */
+.ui-tap {
+  position: relative;
+  height: 100%;
+}
+.ui-tap .demo-gs-rows button:active {
+  background: var(--color-press);
+}
+
+/* ===== long-press · 길게 누르기 =====
+   Hold still on the photo: the ring grows for half a second, then the menu of that photo comes up. */
+.ui-long-press {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+.demo-gs-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  width: 5.5rem;
+  padding: 0.25rem;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  font-size: var(--type-small);
+  color: var(--color-ink-2);
+  text-align: left;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  transition: transform var(--motion-fast);
+}
+.demo-gs-card .ui-pic {
+  display: block;
+  width: 100%;
+  height: 3rem;
+  border-radius: var(--radius-s);
+}
+.demo-gs-card:active {
+  transform: scale(0.97);
+}
+.demo-gs-menu {
+  position: absolute;
+  left: 50%;
+  bottom: 0.25rem;
+  z-index: 4;
+  width: 6.5rem;
+  padding: 0.125rem;
+  transform: translateX(-50%);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-float);
+  animation: ui-rise var(--motion-fast) var(--motion-ease);
+}
+.demo-gs-menu .ui-opt {
+  min-height: 1.375rem;
+  font-size: var(--type-label);
+}
+.demo-gs-menu .ui-opt .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+/* ===== swipe · 스와이프 =====
+   The strip of photos follows the finger and settles on one photo; the dots say which. */
+.ui-swipe {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+}
+.ui-swipe__track {
+  display: flex;
+  height: 100%;
+  transition: transform var(--motion-slow) var(--motion-ease);
+}
+.ui-swipe__track figure {
+  position: relative;
+  flex: none;
+  width: 100%;
+  height: 100%;
+}
+.ui-swipe__track .ui-pic {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ui-swipe__track figcaption {
+  position: absolute;
+  top: 0.25rem;
+  left: 0.25rem;
+  padding: 0 0.375rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  font-size: var(--type-small);
+}
+.ui-swipe__dots {
+  position: absolute;
+  left: 50%;
+  bottom: 0.375rem;
+  display: flex;
+  gap: 0.25rem;
+  transform: translateX(-50%);
+}
+.ui-swipe__dots i {
+  width: 0.3125rem;
+  height: 0.3125rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-ink-4);
+  transition: background var(--motion-fast);
+}
+.ui-swipe__dots i[data-on] {
+  background: var(--color-ink);
+}
+
+/* ===== swipe-to-delete · 밀어서 삭제 =====
+   The row slides left over a delete button that carries its sign and word; far enough deletes at once. */
+.ui-swipe-to-delete li {
+  position: relative;
+  max-height: 2rem;
+  overflow: hidden;
+  border-bottom: var(--line-hair) solid var(--color-line-2);
+  transition:
+    max-height var(--motion-slow) var(--motion-ease),
+    opacity var(--motion-slow);
+}
+.ui-swipe-to-delete li[data-gone] {
+  max-height: 0;
+  opacity: 0;
+}
+.ui-swipe-to-delete__act {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  width: 4.5rem;
+  background: var(--color-danger-subtle);
+  color: var(--color-danger);
+  font-size: var(--type-small);
+  font-weight: 600;
+}
+.ui-swipe-to-delete__act .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.ui-swipe-to-delete__face {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.75rem;
+  padding: 0 var(--space-2);
+  background: var(--color-surface);
+  font-size: var(--type-label);
+  touch-action: none;
+  transition: transform var(--motion-slow) var(--motion-ease);
+}
+.ui-swipe-to-delete__face .ui-icon {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  color: var(--color-ink-3);
+}
+.ui-swipe-to-delete__face span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-swipe-to-delete__face:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ===== drag · 드래그 =====
+   The held row lifts off the list (the one floating thing) and the others make room as it passes. */
+.ui-drag li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.375rem;
+  padding: 0 var(--space-2);
+  border-bottom: var(--line-hair) solid var(--color-line-2);
+  background: var(--color-surface);
+  font-size: var(--type-label);
+  cursor: grab;
+  touch-action: none;
+  transition: transform var(--motion-fast) var(--motion-ease);
+}
+.ui-drag li .ui-icon {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  color: var(--color-ink-4);
+}
+.ui-drag li:focus-visible {
+  outline-offset: -2px;
+}
+.ui-drag li[data-lifted] {
+  z-index: 2;
+  border-radius: var(--radius-s);
+  box-shadow: var(--shadow-float);
+  font-weight: 600;
+  cursor: grabbing;
+  transition: none;
+} /* look: ok, the lifted row floats while it is held */
+
+/* ===== pinch · 핀치 =====
+   The drawing grows and shrinks with the distance between two fingers; the zoom is written in mono. */
+.ui-pinch {
+  position: relative;
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+}
+.ui-pinch__pic {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 50%;
+}
+.ui-pinch__pic .ui-pic {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ui-pinch__zoom {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  padding: 0 0.375rem;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  font-size: var(--type-small);
+  letter-spacing: 0;
+}
+.ui-pinch:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ===== double-tap · 더블 탭 =====
+   Two quick taps on the photo: a heart in ink rises once where it was tapped, and the like button follows. */
+.ui-double-tap {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+}
+.ui-double-tap__pic,
+.ui-double-tap__pic .ui-pic {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ui-double-tap__like {
+  position: absolute;
+  left: 0.25rem;
+  bottom: 0.375rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 1.375rem;
+  padding: 0 0.375rem;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  font-size: var(--type-small);
+  color: var(--color-ink-2);
+}
+.ui-double-tap__like [data-n] > [aria-hidden] {
+  user-select: none;
+}
+.ui-double-tap__like .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.ui-double-tap__like[aria-pressed='true'] {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.ui-double-tap__like[aria-pressed='true'] .ui-icon,
+.ui-double-tap__heart .ui-icon {
+  fill: currentColor;
+}
+.ui-double-tap__heart {
+  position: absolute;
+  z-index: 3;
+  color: var(--color-ink);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: demo-gs-heart 600ms var(--motion-ease) forwards;
+}
+.ui-double-tap__heart .ui-icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+@keyframes demo-gs-heart {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  30% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.1);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-50%, -60%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -80%) scale(1);
+  }
+}
+
+/* ===== pull-to-refresh · 당겨서 새로고침 =====
+   Pulling from the top opens a band whose arrow turns with the pull; past the line it says so, and it loads once on release. */
+.ui-pull-to-refresh {
+  --_pull: 0px;
+  --_turn: 0deg;
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+}
+.ui-pull-to-refresh__head {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  height: var(--_pull);
+  overflow: hidden;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-pull-to-refresh__head > .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+  transform: rotate(var(--_turn));
+}
+.ui-pull-to-refresh[data-ready] .ui-pull-to-refresh__head {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.ui-pull-to-refresh__spin {
+  display: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 0.09375rem solid var(--color-line);
+  border-top-color: var(--color-ink-2);
+  border-radius: var(--radius-pill);
+}
+.ui-pull-to-refresh[data-state='loading'] .ui-pull-to-refresh__spin {
+  display: block;
+  animation: ui-spin 0.8s linear infinite;
+} /* look: ok, a spinner turns only while it loads */
+.ui-pull-to-refresh[data-state='loading'] .ui-pull-to-refresh__head > .ui-icon {
+  display: none;
+}
+.ui-pull-to-refresh .demo-gs-rows {
+  transform: translateY(var(--_pull));
+}
+.ui-pull-to-refresh:not([data-state='pulling']) .demo-gs-rows,
+.ui-pull-to-refresh:not([data-state='pulling']) .ui-pull-to-refresh__head {
+  transition:
+    transform var(--motion-slow) var(--motion-ease),
+    height var(--motion-slow) var(--motion-ease);
+}
+.ui-pull-to-refresh li[data-new] {
+  animation: ui-rise var(--motion-slow) var(--motion-ease);
+}
+
+/* ===== edge-swipe · 엣지 스와이프 =====
+   Only a start in the thin strip at the left edge takes the page; it slides off to the right and the page under it comes forward. */
+.ui-edge-swipe {
+  --_back: 0;
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+}
+.ui-edge-swipe__under,
+.ui-edge-swipe__top {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+}
+.ui-edge-swipe__under {
+  transform: translateX(calc((1 - var(--_back)) * -25%));
+  transition: transform var(--motion-slow) var(--motion-ease);
+}
+.ui-edge-swipe__top {
+  border-left: var(--line-hair) solid var(--color-line);
+  transition: transform var(--motion-slow) var(--motion-ease);
+}
+.ui-edge-swipe__top .ui-pic {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+.ui-edge-swipe__edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0.875rem;
+  background: var(--color-hover);
+  pointer-events: none;
+}
+.ui-edge-swipe[data-back] .ui-edge-swipe__edge {
+  display: none;
+}
+
+/* frames for the samples of this topic */
+.demo-gs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+}
+.demo-gs__phone {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.demo-gs__say {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  font-size: var(--type-small);
+  line-height: 1.45;
+  color: var(--color-ink-3);
+}
+.demo-gs__say b {
+  font-size: var(--type-label);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.demo-gs__say .ui-mono {
+  color: var(--color-ink);
+  letter-spacing: 0;
+}
+.demo-gs__touch {
+  position: absolute;
+  z-index: 5;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: -0.75rem 0 0 -0.75rem;
+  border: var(--line-hair) solid var(--color-ink-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-press);
+  pointer-events: none;
+}
+.demo-gs__touch[data-hold] {
+  border-color: var(--color-ink-2);
+  animation: demo-gs-hold 500ms linear forwards;
+}
+@keyframes demo-gs-hold {
+  from {
+    transform: scale(0.6);
+  }
+  to {
+    transform: scale(1.5);
+  }
+}
+.demo-gs-rows li {
+  display: flex;
+  align-items: center;
+  min-height: 1.375rem;
+  padding: 0 var(--space-2);
+  border-bottom: var(--line-hair) solid var(--color-line-2);
+  font-size: var(--type-label);
+}
+.demo-gs-rows li > button,
+.demo-gs-rows li > span {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex: 1;
+  min-width: 0;
+  min-height: 1.375rem;
+  text-align: left;
+  white-space: nowrap;
+}
+.demo-gs-rows li > i {
+  font-style: normal;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.demo-gs-rows .ui-icon {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  color: var(--color-ink-3);
+}
+.demo-gs-rows li > button:focus-visible {
+  outline-offset: -2px;
+}
+.demo-gs-page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  animation: demo-gs-push var(--motion-slow) var(--motion-ease);
+}
+.demo-gs-page .ui-pic {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+@keyframes demo-gs-push {
+  from {
+    transform: translateX(100%);
+  }
+}
+.demo-gs-page header,
+.ui-edge-swipe header {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.5rem;
+  padding: 0 var(--space-2) 0 0.25rem;
+  border-bottom: var(--line-hair) solid var(--color-line);
+  font-size: var(--type-label);
+}
+.ui-edge-swipe__under header {
+  padding-left: var(--space-2);
+}
+.demo-gs-page header b,
+.ui-edge-swipe header b {
+  font-weight: 600;
+}
+.demo-gs-page header button,
+.ui-edge-swipe header button {
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--radius-s);
+  color: var(--color-ink-2);
+}
+.demo-gs-page header button:hover,
+.ui-edge-swipe header button:hover {
+  background: var(--color-hover);
+}
+.demo-gs-page header .ui-icon,
+.ui-edge-swipe header .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}

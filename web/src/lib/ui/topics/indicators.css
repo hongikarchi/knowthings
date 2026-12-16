@@ -1,0 +1,820 @@
+/* Topic: 상태 표시 (Indicators). One marked block per component. Semantic roles only.
+   Marks of place are ink; marks of state are a state colour with a word; only the live dot
+   carries the point colour (the office's "working now" dot). */
+
+/* ===== page-dots · 페이지 점 =====
+   Figma: Indicators / Page dots   Style=Bar|Dot
+   Dots in the control edge (3:1 on the ground); the current one is ink, and in the bar style it stretches. */
+.ui-page-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ui-page-dots [role='tab'] {
+  position: relative;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-line-control);
+  transition:
+    width var(--motion-slow) var(--motion-ease),
+    background var(--motion-fast);
+}
+.ui-page-dots [role='tab']::before {
+  content: '';
+  position: absolute;
+  inset: -0.5rem -0.25rem;
+} /* a bigger target than the dot */
+.ui-page-dots [role='tab']:hover {
+  background: var(--color-ink-2);
+}
+.ui-page-dots [role='tab'][aria-selected='true'] {
+  background: var(--color-ink);
+}
+.ui-page-dots[data-style='bar'] [role='tab'][aria-selected='true'] {
+  width: 1.5rem;
+}
+
+/* ===== status-dot · 상태 점 =====
+   Figma: Indicators / Status dot   Tone=Ok|Warn|Danger|Neutral
+   A dot in the state colour, and always its word in ink; off is a hollow ring, so it is told from on without the
+   colour. */
+.ui-status-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--type-label);
+  line-height: 1.2;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+.ui-status-dot > i {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-ok);
+}
+.ui-status-dot[data-tone='warn'] > i {
+  background: var(--color-warn);
+}
+.ui-status-dot[data-tone='danger'] > i {
+  background: var(--color-danger);
+}
+.ui-status-dot[data-tone='neutral'] {
+  color: var(--color-ink-2);
+}
+.ui-status-dot[data-tone='neutral'] > i {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--color-ink-3);
+}
+
+/* ===== typing-indicator · 입력 중 표시 =====
+   Figma: Indicators / Typing indicator   Motion=Bounce|None
+   Three dots that rise in turn three times and rest. */
+.ui-typing-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 1.25rem;
+}
+.ui-typing-indicator > i {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-ink-3);
+}
+.ui-typing-indicator[data-motion='bounce'] > i {
+  animation: ui-typing-indicator-hop 0.9s var(--motion-ease) 3;
+}
+.ui-typing-indicator[data-motion='bounce'] > i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.ui-typing-indicator[data-motion='bounce'] > i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes ui-typing-indicator-hop {
+  0%,
+  60%,
+  100% {
+    transform: none;
+    opacity: 0.5;
+  }
+  30% {
+    transform: translateY(-0.25rem);
+    opacity: 1;
+  }
+}
+
+/* ===== live-indicator · 라이브 표시 =====
+   Figma: Indicators / Live indicator   State=Live|Paused
+   The point colour's "working now" dot with its word at weight 500; it breathes while live (a live dot may), and is a
+   hollow grey ring with a quiet word when paused. */
+.ui-live-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--type-label);
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+.ui-live-indicator > i {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  animation: ui-live-indicator-breathe 1.6s ease-in-out infinite;
+} /* look: ok, the live dot is an allowed accent use */
+.ui-live-indicator[data-state='paused'] {
+  color: var(--color-ink-3);
+}
+.ui-live-indicator[data-state='paused'] > i {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--color-ink-3);
+  animation: none;
+}
+@keyframes ui-live-indicator-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* ===== gauge · 게이지 =====
+   Figma: Indicators / Gauge   State=Within|Over
+   A half ring filled with the action colour up to the value over a faint tint of it, as the progress bar, with a short
+   tick at the limit. The figure stands inside the ring in tabular figures, the limit under it, clear of the ring.
+   Over the limit the ring turns the danger colour and the line says so in words with a cross in that colour. */
+.ui-gauge {
+  --_at: 54;
+  --_max: 60;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  width: 7.5rem;
+}
+.ui-gauge svg:not(.ui-icon) {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.ui-gauge path:is(.ui-gauge__track, .ui-gauge__value) {
+  fill: none;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+.ui-gauge__track {
+  stroke: color-mix(in srgb, var(--color-cta) 16%, transparent);
+}
+.ui-gauge__value {
+  stroke: var(--color-cta);
+  stroke-dasharray: var(--_at) 100;
+  transition:
+    stroke-dasharray var(--motion-slow) var(--motion-ease),
+    stroke var(--motion-fast);
+}
+.ui-gauge[data-over] .ui-gauge__value {
+  stroke: var(--color-danger);
+}
+.ui-gauge__limit {
+  stroke: var(--color-ink-2);
+  stroke-width: 1.5;
+}
+.ui-gauge__read {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: -1.75rem; /* the figure stands inside the ring, the line under it clear of the ring's ends */
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.ui-gauge__read b {
+  font-size: var(--type-display);
+  font-weight: 600;
+}
+.ui-gauge__read small {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-gauge__read small .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+  color: var(--color-danger);
+}
+.ui-gauge[data-over] .ui-gauge__read small {
+  color: var(--color-ink);
+}
+
+/* ===== linear-meter · 가로 막대 측정기 =====
+   Figma: Indicators / Linear meter   Layout=Stacked|Inline  Bound=Limit|Target  State=Under|Over
+   The gauge on a straight track, drawn as the progress bar: a round-ended track in a faint tint of the action colour,
+   filled with that colour up to the value, a short tick at the limit or target that stays seen over the fill. The
+   name is weight 500, the figure in tabular figures of the text face at its end, the limit small and quiet. Past a
+   limit the fill turns the danger colour and the note says so with a cross in that colour; at a target the note says so
+   with a tick in the ok colour; the words stay in ink.
+   Stacked puts the name and figure over the track; inline puts name, track, figure and note on one line. */
+.ui-linear-meter {
+  --_at: 54%;
+  --_max: 60%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'label value'
+    'track track'
+    'note note';
+  align-items: baseline;
+  gap: 0.375rem var(--space-2);
+  width: 100%;
+  font-size: var(--type-label);
+  line-height: 1.3;
+}
+.ui-linear-meter[data-layout='inline'] {
+  grid-template-columns: minmax(4em, auto) minmax(4rem, 1fr) auto auto;
+  grid-template-areas: 'label track value note';
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+.ui-linear-meter__label {
+  grid-area: label;
+  font-weight: 500;
+  color: var(--color-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-linear-meter__track {
+  grid-area: track;
+  position: relative;
+  display: block;
+  height: 0.375rem;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-cta) 16%, transparent);
+}
+.ui-linear-meter__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--_at);
+  border-radius: var(--radius-pill);
+  background: var(--color-cta);
+  transition:
+    width var(--motion-slow) var(--motion-ease),
+    background var(--motion-slow);
+}
+/* the tick stands over the track with a thin band of the surface round it, so it is seen over the fill too */
+.ui-linear-meter__limit {
+  position: absolute;
+  top: -0.1875rem;
+  bottom: -0.1875rem;
+  left: var(--_max);
+  width: var(--line-strong);
+  transform: translateX(-50%);
+  background: var(--color-ink-2);
+  box-shadow: 0 0 0 var(--line-hair) var(--color-surface);
+}
+.ui-linear-meter__value {
+  grid-area: value;
+  font-size: var(--type-label);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--color-ink);
+}
+.ui-linear-meter__note {
+  grid-area: note;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+.ui-linear-meter[data-layout='inline'] .ui-linear-meter__note {
+  white-space: normal;
+} /* when the row is narrow the note wraps, so the name keeps its room */
+.ui-linear-meter__note .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.ui-linear-meter[data-bound='limit'][data-state='over'] .ui-linear-meter__fill {
+  background: var(--color-danger);
+}
+.ui-linear-meter[data-state='over'] .ui-linear-meter__note {
+  color: var(--color-ink);
+}
+.ui-linear-meter[data-bound='limit'][data-state='over'] .ui-linear-meter__note .ui-icon {
+  color: var(--color-danger);
+}
+.ui-linear-meter[data-bound='target'][data-state='over'] .ui-linear-meter__note .ui-icon {
+  color: var(--color-ok);
+}
+
+/* ===== meter-list · 측정기 목록 =====
+   Figma: Indicators / Meter list   Density=Regular|Compact
+   Inline linear meters in one grid, so names, tracks, figures and notes line up down the list; rows a row high
+   (compact: a small control high) with hairlines between them, as a table's. A row may be a link: an
+   <a class="ui-meter-list__link"> inside the <li>, around the meter, passing the columns on (subgrid) and taking the
+   hover ground. */
+.ui-meter-list {
+  --_row: var(--size-row);
+  display: grid;
+  grid-template-columns: minmax(4em, auto) minmax(4rem, 1fr) auto auto;
+  column-gap: var(--space-3);
+  width: 100%;
+}
+.ui-meter-list[data-density='compact'] {
+  --_row: var(--size-control-s);
+}
+.ui-meter-list > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: var(--_row);
+}
+.ui-meter-list > li + li {
+  border-top: var(--line-hair) solid var(--color-line);
+}
+.ui-meter-list .ui-linear-meter {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  padding: var(--space-1) 0;
+  column-gap: normal; /* the list's gap, through the subgrid */
+}
+.ui-meter-list__link {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  align-self: stretch;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-s);
+  transition: background var(--motion-fast);
+}
+.ui-meter-list__link:hover {
+  background: var(--color-hover);
+}
+.ui-meter-list__link:active {
+  background: var(--color-press);
+}
+/* on the press ground the third grey falls under 4.5:1 in the dark theme */
+.ui-meter-list__link:active .ui-linear-meter__note {
+  color: var(--color-ink-2);
+}
+.ui-meter-list__link:focus-visible {
+  outline-offset: -0.1875rem;
+}
+/* the narrow form, where a list is narrow: in a phone's window (below 30rem), in the app frame's phone form and in
+   its side column. Each name takes its own line over its track, figure and note, so a long name beside a full amount
+   is shown whole, not cut. Keyed to where the list sits, not to its own width: a size container on the list would
+   shrink it to nothing in a parent that sizes to its content. Written twice because a media query cannot share a
+   selector list with the others. */
+:is(.ui-app-frame[data-form='phone'], .ui-app-frame__side) .ui-meter-list .ui-linear-meter {
+  grid-template-areas:
+    'label label label label'
+    'track track value note';
+  padding: var(--space-2) 0;
+}
+:is(.ui-app-frame[data-form='phone'], .ui-app-frame__side) .ui-meter-list .ui-linear-meter__label {
+  white-space: normal;
+}
+@media (width < 30rem) {
+  .ui-meter-list .ui-linear-meter {
+    grid-template-areas:
+      'label label label label'
+      'track track value note';
+    padding: var(--space-2) 0;
+  }
+  .ui-meter-list .ui-linear-meter__label {
+    white-space: normal;
+  }
+}
+
+/* ===== scroll-progress · 스크롤 진행 표시 =====
+   Figma: Indicators / Scroll progress   At=30|0|100
+   A thin line along the top edge, in the action colour over the hairline grey, that fills as far as the text is
+   scrolled. */
+.ui-scroll-progress {
+  --_at: 30%;
+  flex: none;
+  width: 100%;
+  height: 0.125rem;
+  background: var(--color-line);
+}
+.ui-scroll-progress::before {
+  content: '';
+  display: block;
+  width: var(--_at);
+  height: 100%;
+  background: var(--color-cta);
+  transition: width var(--motion-fast) linear;
+}
+
+/* ===== active-indicator · 현재 위치 표시 =====
+   Figma: Indicators / Active indicator   At=1|2|3
+   The tabs' row (navigation.css, top-tabs): words at weight 500, quiet until they are the current one, which is ink,
+   and one ink bar of the strong line that slides to it. */
+.ui-active-indicator {
+  --_x: 0px;
+  --_w: 0px;
+  position: relative;
+  display: flex;
+  gap: var(--space-4);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-active-indicator [role='tab'] {
+  min-height: var(--size-control);
+  padding: 0 var(--space-1);
+  color: var(--color-ink-3);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color var(--motion-fast);
+}
+.ui-active-indicator [role='tab']:is(:hover, :active) {
+  color: var(--color-ink);
+}
+.ui-active-indicator [role='tab']:focus-visible {
+  outline-offset: -0.1875rem;
+  border-radius: var(--radius-s);
+}
+.ui-active-indicator [role='tab'][aria-selected='true'] {
+  color: var(--color-ink);
+}
+.ui-active-indicator__bar {
+  position: absolute;
+  pointer-events: none; /* a mark under the tabs: a tap goes through it to the tab */
+  left: 0;
+  bottom: calc(-1 * var(--line-hair));
+  width: var(--_w);
+  height: var(--line-strong);
+  background: var(--color-ink);
+  transform: translateX(var(--_x));
+}
+.ui-active-indicator[data-ready] .ui-active-indicator__bar {
+  transition:
+    transform var(--motion-slow) var(--motion-ease),
+    width var(--motion-slow) var(--motion-ease);
+}
+.ui-active-indicator:not([data-ready]) [role='tab'][aria-selected='true'] {
+  box-shadow: inset 0 calc(-1 * var(--line-strong)) 0 var(--color-ink);
+} /* look: ok, the strong ink underline of the current tab, drawn before the sliding bar is placed */
+
+/* ===== sort-indicator · 정렬 표시 =====
+   Figma: Indicators / Sort indicator   Direction=Ascending|Descending|None
+   An arrow in ink for the sorted column; a quiet double chevron where a press would sort. */
+.ui-sort-indicator {
+  display: inline-grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink);
+}
+.ui-sort-indicator .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.ui-sort-indicator[data-direction='none'] {
+  color: var(--color-ink-3);
+}
+
+/* ===== required-mark · 필수 표시 =====
+   Figma: Indicators / Required mark   Type=Asterisk|Word
+   Ink, never the point colour and never red before anything is wrong. The asterisk stands right after the name at
+   the name's own weight; the word is small, quiet and at the text weight, a step after the name. */
+.ui-required-mark {
+  margin-left: 0.125rem;
+  color: var(--color-ink);
+  text-decoration: none;
+  cursor: help;
+}
+.ui-required-mark[data-type='word'] {
+  margin-left: 0.375rem;
+  font-size: var(--type-small);
+  font-weight: 400;
+  color: var(--color-ink-3);
+  cursor: default;
+}
+
+/* ===== value-swatch · 값 견본 =====
+   Figma: Indicators / Value swatch   Kind=Color|Type|Space|Radius|Line  Size=M|S
+   One value drawn by its group. --_v is the value (a CSS value or a var(--role)), set on the root by
+   whoever shows it, as an inline custom property. The box is three --space-2 steps square at m and two
+   at s, so swatches of every kind line up in a column of a table. */
+.ui-value-swatch {
+  --_box: calc(3 * var(--space-2));
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-width: var(--_box);
+  min-height: var(--_box);
+  vertical-align: middle;
+  color: var(--color-ink);
+}
+.ui-value-swatch[data-size='s'] {
+  --_box: calc(2 * var(--space-2));
+}
+.ui-value-swatch__mark {
+  display: block;
+  flex: none;
+}
+/* as a grid tile's picture, the sample fills the picture; the picture's hairline is the chip's edge, in the same
+   colour as a chip's own */
+.ui-grid-view__pic > .ui-value-swatch {
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+.ui-grid-view__pic:has(> .ui-value-swatch[data-kind='color']) {
+  border-color: var(--color-line-control);
+}
+.ui-grid-view__pic > .ui-value-swatch[data-kind='color'] .ui-value-swatch__mark {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+/* colour: a chip with a hairline in the control edge, which keeps 3:1 against the ground beside it in both themes:
+   a value as light as the light ground, or as dark as the dark one, still shows where the chip ends */
+.ui-value-swatch[data-kind='color'] .ui-value-swatch__mark {
+  width: var(--_box);
+  height: var(--_box);
+  background: var(--_v);
+  border: var(--line-hair) solid var(--color-line-control);
+  border-radius: var(--radius-s);
+}
+.ui-value-swatch[data-kind='color'][data-size='s'] .ui-value-swatch__mark {
+  border-radius: calc(var(--radius-s) / 2);
+}
+/* type: a line of type at the size; at s it stops at two --space-2 steps so a row keeps its height */
+.ui-value-swatch[data-kind='type'] .ui-value-swatch__mark {
+  font-size: var(--_v);
+  line-height: 1;
+  white-space: nowrap;
+}
+.ui-value-swatch[data-kind='type'][data-size='s'] .ui-value-swatch__mark {
+  font-size: min(var(--_v), calc(2 * var(--space-2)));
+}
+/* space: a bar of the length */
+.ui-value-swatch[data-kind='space'] .ui-value-swatch__mark {
+  width: var(--_v);
+  height: var(--space-2);
+  /* a length is read by its ends: a faint bar is not seen on either theme */
+  background: var(--color-ink-3);
+}
+.ui-value-swatch[data-kind='space'][data-size='s'] .ui-value-swatch__mark {
+  height: var(--space-1);
+}
+/* radius: the top-left corner of a box, turned at the radius */
+.ui-value-swatch[data-kind='radius'] .ui-value-swatch__mark {
+  width: var(--_box);
+  height: var(--_box);
+  background: var(--color-recessed);
+  border-top: var(--line-hair) solid var(--color-ink);
+  border-left: var(--line-hair) solid var(--color-ink);
+  border-top-left-radius: var(--_v);
+}
+/* line: a line of the thickness */
+.ui-value-swatch[data-kind='line'] .ui-value-swatch__mark {
+  width: var(--_box);
+  border-top: var(--_v) solid var(--color-ink);
+}
+
+/* frames for the samples of this topic */
+.demo-ind-slides {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+.demo-ind-slides__view {
+  width: 9rem;
+  height: 4.5rem;
+  overflow: hidden;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  touch-action: pan-y;
+  cursor: grab;
+}
+.demo-ind-slides__track {
+  display: flex;
+  height: 100%;
+  transition: transform var(--motion-slow) var(--motion-ease);
+}
+.demo-ind-slides__track figure {
+  position: relative;
+  flex: none;
+  width: 100%;
+  height: 100%;
+}
+.demo-ind-slides__track figcaption {
+  position: absolute;
+  right: var(--space-1);
+  bottom: var(--space-1);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  font-size: var(--type-small);
+  color: var(--color-ink-2);
+}
+.demo-ind-files {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+.demo-ind-files li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-control-s);
+  padding: 0 var(--space-1);
+  border-bottom: var(--line-hair) solid var(--color-line-2);
+  font-size: var(--type-label);
+}
+.demo-ind-files li:last-child {
+  border-bottom: 0;
+}
+.demo-ind-files li > .ui-mono {
+  flex: 1;
+  min-width: 0;
+}
+.demo-ind-files .ui-button {
+  min-height: 1.375rem;
+}
+.demo-ind-chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+}
+.demo-ind-bubble {
+  max-width: 80%;
+  padding: 0.3125rem var(--space-2);
+  border-radius: var(--radius-m);
+  font-size: var(--type-label);
+  line-height: 1.4;
+}
+.demo-ind-bubble[data-side='me'] {
+  align-self: flex-end;
+  background: var(--color-ground-2);
+}
+.demo-ind-bubble[data-side='them'] {
+  align-self: flex-start;
+  border: var(--line-hair) solid var(--color-line);
+  background: var(--color-surface);
+}
+.demo-ind-bubble[data-done] {
+  animation: ui-rise var(--motion-slow) var(--motion-ease);
+}
+.demo-ind-chat > .ui-button {
+  align-self: flex-start;
+}
+.demo-ind-live > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.demo-ind-live__who {
+  flex: 1;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.demo-ind-gauge {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.demo-ind-gauge__ctl {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.demo-ind-gauge__ctl .ui-label {
+  margin-bottom: 0.125rem;
+}
+.demo-ind-gauge__ctl .ui-button + .ui-button {
+  margin-top: 0;
+}
+/* under a finger, far enough apart that neither button's hit area reaches the other (ui.css, touch) */
+@media (pointer: coarse) {
+  .demo-ind-gauge__ctl .ui-button + .ui-button {
+    margin-top: var(--space-2);
+  }
+}
+.demo-ind-read .ui-scroll-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+}
+.demo-ind-read__text {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--type-label);
+  line-height: 1.6;
+  color: var(--color-ink-2);
+}
+.demo-ind-read__text:focus-visible {
+  outline-offset: -2px;
+}
+.demo-ind-read__text b {
+  display: block;
+  color: var(--color-ink);
+}
+.demo-ind-tabs .ui-active-indicator {
+  padding: 0 var(--space-2);
+}
+.demo-ind-tabs__body {
+  flex: 1;
+  min-height: 0;
+}
+.demo-ind-sorthead {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 600;
+  font-size: var(--type-label);
+}
+.demo-ind-sort {
+  width: 100%;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+  font-size: var(--type-label);
+}
+.demo-ind-sort__head,
+.demo-ind-sort li {
+  display: grid;
+  grid-template-columns: 1fr 4rem 2.5rem;
+  align-items: center;
+}
+.demo-ind-sort__head {
+  background: var(--color-ground-2);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.demo-ind-sort__head button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 1.5rem;
+  padding: 0 var(--space-2);
+  font-weight: 600;
+}
+.demo-ind-sort__head button:hover {
+  background: var(--color-hover);
+}
+.demo-ind-sort__head button:focus-visible {
+  outline-offset: -2px;
+}
+.demo-ind-sort li {
+  min-height: 1.375rem;
+  padding: 0;
+  border-bottom: var(--line-hair) solid var(--color-line-2);
+}
+.demo-ind-sort li:last-child {
+  border-bottom: 0;
+}
+.demo-ind-sort li > span {
+  padding: 0 var(--space-2);
+}
+.demo-ind-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+}
+.demo-ind-live__view {
+  flex: 1;
+  min-height: 0;
+}
+.demo-ind-meters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+}
+.demo-ind-swatches {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.demo-ind-swatches > div {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: var(--space-1);
+}
+.demo-ind-swatches dt {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}

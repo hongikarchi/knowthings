@@ -1,0 +1,465 @@
+/* Topic: 디자인 스타일 (Design styles). One marked block per item.
+   lint: raw-values-allowed
+   Each tile shows a foreign style on purpose, so the values inside a tile are that style's own
+   (hex colours, hard shadows, thick borders, gradients, backdrop blur). They stay inside the sample
+   frame .demo-ds; the frame and everything around it use the catalogue's roles only. */
+
+/* the same card structure in every style: name and value on the left, a switch on the right */
+.demo-ds > div[class^='ui-']:not(.ui-bento-style) {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 80%;
+  padding: 10px 12px;
+}
+.demo-ds [class$='__head'] {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.demo-ds [class$='__head'] b {
+  font-size: 13px;
+}
+.demo-ds [class$='__val'] {
+  font-size: 11px;
+}
+.demo-ds [class$='__btn'] {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  transition: all 120ms ease;
+}
+.demo-ds [class$='__btn'] .ui-icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* ===== flat-design · 플랫 디자인 =====
+   Solid colour fields, no shadow, no gradient, square corners. */
+.demo-ds[data-style='flat-design'] {
+  background: #1abc9c;
+}
+.ui-flat-design {
+  background: #ffffff;
+  border-radius: 3px;
+  color: #2c3e50;
+}
+.ui-flat-design__val {
+  color: #e67e22;
+  font-weight: 700;
+}
+.ui-flat-design__btn {
+  background: #e74c3c;
+  color: #ffffff;
+  border-radius: 3px;
+  font-weight: 700;
+}
+.ui-flat-design__btn:hover {
+  background: #c0392b;
+}
+.ui-flat-design__btn[aria-pressed='true'] {
+  background: #27ae60;
+}
+
+/* ===== material-design · 머티리얼 디자인 =====
+   A white sheet raised by layered shadows; a filled button that lifts higher when on, with a ripple. */
+.demo-ds[data-style='material-design'] {
+  background: #f5f5f5;
+}
+.ui-material-design {
+  background: #ffffff;
+  border-radius: 4px;
+  color: rgba(0, 0, 0, 0.87);
+  box-shadow:
+    0 2px 1px -1px rgba(0, 0, 0, 0.2),
+    0 1px 1px 0 rgba(0, 0, 0, 0.14),
+    0 1px 3px 0 rgba(0, 0, 0, 0.12);
+}
+.ui-material-design__val {
+  color: rgba(0, 0, 0, 0.6);
+}
+.ui-material-design__btn {
+  background: #6200ee;
+  color: #ffffff;
+  border-radius: 4px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  box-shadow:
+    0 3px 1px -2px rgba(0, 0, 0, 0.2),
+    0 2px 2px 0 rgba(0, 0, 0, 0.14),
+    0 1px 5px 0 rgba(0, 0, 0, 0.12);
+}
+.ui-material-design__btn[aria-pressed='true'] {
+  background: #3700b3;
+  box-shadow:
+    0 5px 5px -3px rgba(0, 0, 0, 0.2),
+    0 8px 10px 1px rgba(0, 0, 0, 0.14),
+    0 3px 14px 2px rgba(0, 0, 0, 0.12);
+}
+.ui-material-design__ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+  transform: scale(0);
+  animation: ui-material-design-ripple 600ms ease-out forwards;
+}
+@keyframes ui-material-design-ripple {
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+/* ===== skeuomorphism · 스큐어모피즘 =====
+   Wood under stitched leather, a brushed-metal switch with a lamp that lights. */
+.demo-ds[data-style='skeuomorphism'] {
+  background: repeating-linear-gradient(
+    90deg,
+    #8b5a2b 0 7px,
+    #7a4e24 7px 10px,
+    #94612f 10px 16px,
+    #835427 16px 19px
+  );
+}
+.ui-skeuomorphism {
+  background: radial-gradient(circle at 30% 20%, #6e4630, #4a2d1d);
+  border-radius: 8px;
+  color: #f3e2c7;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 3px 6px rgba(0, 0, 0, 0.55);
+  outline: 1px dashed #c8a27a;
+  outline-offset: -5px;
+}
+.ui-skeuomorphism__head b {
+  text-shadow: 0 1px 0 #000000;
+}
+.ui-skeuomorphism__val {
+  color: #d9bf98;
+}
+.ui-skeuomorphism__btn {
+  background: linear-gradient(#f7f7f7, #c4c4c4);
+  color: #333333;
+  border: 1px solid #7d7d7d;
+  border-radius: 6px;
+  font-weight: 700;
+  text-shadow: 0 1px 0 #ffffff;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 2px 3px rgba(0, 0, 0, 0.55);
+}
+.ui-skeuomorphism__btn .ui-icon {
+  color: #7d7d7d;
+}
+.ui-skeuomorphism__btn[aria-pressed='true'] {
+  background: linear-gradient(#bdbdbd, #e6e6e6);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.45),
+    0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.ui-skeuomorphism__btn[aria-pressed='true'] .ui-icon {
+  color: #f2b705;
+  filter: drop-shadow(0 0 3px #ffd84d);
+}
+
+/* ===== neumorphism · 뉴모피즘 =====
+   Card and switch are the ground itself, pushed out by a light and a dark shadow; on, it is pressed in. */
+.demo-ds[data-style='neumorphism'] {
+  background: #e0e5ec;
+}
+.ui-neumorphism {
+  background: #e0e5ec;
+  border-radius: 16px;
+  color: #5d6675;
+  box-shadow:
+    6px 6px 12px #b8bec7,
+    -6px -6px 12px #ffffff;
+}
+.ui-neumorphism__val {
+  color: #8a93a3;
+}
+.ui-neumorphism__btn {
+  background: #e0e5ec;
+  color: #5d6675;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow:
+    4px 4px 8px #b8bec7,
+    -4px -4px 8px #ffffff;
+}
+.ui-neumorphism__btn[aria-pressed='true'] {
+  color: #3f6fd1;
+  box-shadow:
+    inset 4px 4px 8px #b8bec7,
+    inset -4px -4px 8px #ffffff;
+}
+
+/* ===== glassmorphism · 글래스모피즘 =====
+   Bright shapes behind a frosted, half-clear pane with a thin light edge. A press moves the shapes. */
+.demo-ds[data-style='glassmorphism'] {
+  background: linear-gradient(135deg, #4f46e5, #9333ea);
+}
+.ui-glassmorphism__blob {
+  position: absolute;
+  z-index: 0;
+  border-radius: 50%;
+  transition: transform 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.ui-glassmorphism__blob[data-n='1'] {
+  width: 64px;
+  height: 64px;
+  left: 12%;
+  top: -14px;
+  background: #f472b6;
+}
+.ui-glassmorphism__blob[data-n='2'] {
+  width: 52px;
+  height: 52px;
+  right: 10%;
+  bottom: -10px;
+  background: #22d3ee;
+}
+.ui-glassmorphism__blob[data-n='3'] {
+  width: 30px;
+  height: 30px;
+  left: 52%;
+  top: 46%;
+  background: #facc15;
+}
+.demo-ds[data-shift='true'] .ui-glassmorphism__blob[data-n='1'] {
+  transform: translate(90px, 30px);
+}
+.demo-ds[data-shift='true'] .ui-glassmorphism__blob[data-n='2'] {
+  transform: translate(-110px, -26px);
+}
+.demo-ds[data-shift='true'] .ui-glassmorphism__blob[data-n='3'] {
+  transform: translate(-60px, -20px);
+}
+.ui-glassmorphism {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 12px;
+  color: #ffffff;
+  -webkit-backdrop-filter: blur(10px) saturate(1.4);
+  backdrop-filter: blur(10px) saturate(1.4);
+}
+.ui-glassmorphism__val {
+  color: rgba(255, 255, 255, 0.8);
+}
+.ui-glassmorphism__btn {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 8px;
+  font-weight: 600;
+}
+.ui-glassmorphism__btn[aria-pressed='true'] {
+  background: rgba(255, 255, 255, 0.85);
+  color: #4c1d95;
+}
+
+/* ===== claymorphism · 클레이모피즘 =====
+   Pastel, very round, puffed up by an outer shadow and two inner ones; a press squashes the switch. */
+.demo-ds[data-style='claymorphism'] {
+  background: #f3e8ff;
+}
+.ui-claymorphism {
+  background: #ffd6e8;
+  border-radius: 22px;
+  color: #6b2d4f;
+  box-shadow:
+    8px 8px 16px rgba(150, 90, 130, 0.35),
+    inset -6px -6px 12px rgba(200, 110, 155, 0.35),
+    inset 6px 6px 12px rgba(255, 255, 255, 0.75);
+}
+.ui-claymorphism__val {
+  color: #a05580;
+  font-weight: 700;
+}
+.ui-claymorphism__btn {
+  background: #a5d8ff;
+  color: #1e4f7a;
+  border-radius: 999px;
+  font-weight: 700;
+  box-shadow:
+    4px 4px 8px rgba(70, 110, 170, 0.35),
+    inset -3px -3px 6px rgba(60, 110, 170, 0.3),
+    inset 3px 3px 6px rgba(255, 255, 255, 0.85);
+}
+.ui-claymorphism__btn:active {
+  transform: scale(0.92);
+}
+.ui-claymorphism__btn[aria-pressed='true'] {
+  background: #ffe08a;
+  color: #7a5600;
+}
+
+/* ===== brutalism · 브루탈리즘 =====
+   Loud flat colour, thick black lines, hard offset shadows; the switch sinks into its shadow. */
+.demo-ds[data-style='brutalism'] {
+  background: #fef6e4;
+}
+.ui-brutalism {
+  background: #ffde59;
+  border: 2px solid #000000;
+  border-radius: 0;
+  color: #000000;
+  box-shadow: 4px 4px 0 #000000;
+  font-family: 'Arial Black', 'Malgun Gothic', sans-serif;
+}
+.ui-brutalism__head b {
+  font-weight: 900;
+}
+.ui-brutalism__val {
+  font-family: 'Courier New', monospace;
+  font-weight: 700;
+}
+.ui-brutalism__btn {
+  background: #ff5c8a;
+  color: #000000;
+  border: 2px solid #000000;
+  border-radius: 0;
+  font-weight: 900;
+  box-shadow: 3px 3px 0 #000000;
+}
+.ui-brutalism__btn:active,
+.ui-brutalism__btn[aria-pressed='true'] {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 #000000;
+}
+.ui-brutalism__btn[aria-pressed='true'] {
+  background: #7cff6b;
+}
+
+/* ===== minimalism · 미니멀리즘 =====
+   Almost nothing: white, thin light type, one line under a word. */
+.demo-ds[data-style='minimalism'] {
+  background: #ffffff;
+}
+.ui-minimalism {
+  color: #1a1a1a;
+  padding: 10px 4px !important;
+}
+.ui-minimalism__head b {
+  font-size: 12px !important;
+  font-weight: 300;
+  letter-spacing: 0.06em;
+  color: #6b6b6b;
+}
+.ui-minimalism__val {
+  font-size: 22px !important;
+  font-weight: 200;
+  line-height: 1.1;
+}
+.ui-minimalism__btn {
+  padding: 2px 0 !important;
+  color: #1a1a1a;
+  font-weight: 300;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid #1a1a1a;
+}
+.ui-minimalism__btn .ui-icon {
+  display: none;
+}
+.ui-minimalism__btn[aria-pressed='true'] {
+  color: #9a9a9a;
+  border-bottom-color: #9a9a9a;
+}
+
+/* ===== bento-style · 벤토 스타일 =====
+   Big round tiles of different sizes and colours, each with one fact in large type. */
+.demo-ds[data-style='bento-style'] {
+  background: #f5f5f7;
+}
+.ui-bento-style {
+  display: grid;
+  place-self: stretch;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  min-height: 0;
+  padding: 8px;
+  font-family: -apple-system, 'Segoe UI', 'Malgun Gothic', sans-serif;
+}
+.ui-bento-style__tile {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 4px 8px;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #1d1d1f;
+  font-size: 11px;
+  line-height: 1.15;
+  text-align: left;
+  transition:
+    transform 200ms ease,
+    box-shadow 200ms ease;
+}
+.ui-bento-style__tile b {
+  font-size: 16px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.ui-bento-style__tile[data-k='big'] {
+  grid-row: 1 / 3;
+}
+.ui-bento-style__tile[data-k='big'] b {
+  font-size: 26px;
+}
+.ui-bento-style__tile[data-k='big']:hover,
+.ui-bento-style__tile[aria-pressed='true'] {
+  transform: scale(1.04);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+}
+.ui-bento-style__tile[aria-pressed='true'] b {
+  color: #0071e3;
+}
+.ui-bento-style__tile[data-k='dark'] {
+  background: #1d1d1f;
+  color: #f5f5f7;
+}
+.ui-bento-style__tile[data-k='dark'] .ui-icon {
+  width: 13px;
+  height: 13px;
+  color: #ffd60a;
+}
+.ui-bento-style__tile[data-k='tint'] {
+  background: #e3eeff;
+  color: #0b3c8c;
+}
+.ui-bento-style__tile[data-k='wide'] {
+  grid-column: 2 / 4;
+  background: linear-gradient(90deg, #ffe7d1, #ffd1e3);
+  color: #7a2e00;
+}
+
+/* frames for the samples of this topic: the catalogue's own look around the foreign one */
+.demo-ds {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 5.75rem;
+  overflow: hidden;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  font-family: var(--font-sans);
+}

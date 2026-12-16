@@ -1,0 +1,252 @@
+/* Drawing values: level 1 (raw) and level 2 (the draw/* roles) in one file.
+   Drawing lengths are paper millimetres written as bare numbers, because a drawing is an SVG whose
+   user unit is one paper mm (viewBox in mm). Use them as calc(var(--draw-...) * 1px) inside such an SVG.
+   Paper stays white in every UI theme: no draw role points at a color/* role, and UI themes never
+   name a --draw-* property. Only the drawing themes below re-point these roles, on an element that
+   carries data-draw-theme, so one page can show a light sheet and a dark deck drawing side by side.
+   Sources: the office's earlier drawing rules (firm values in mm; deck values in pt x 0.3528). */
+
+:root {
+  /* ---- level 1: raw ---- */
+  --raw-draw-ink: #231f20; /* the office's drawing ink */
+  --raw-draw-black: #000000; /* CAD plot pens */
+  --raw-draw-white: #ffffff;
+  --raw-draw-grey-dark: #656263; /* the ink thinned on white */
+  --raw-draw-grey: #9c9a9b;
+  --raw-draw-grey-light: #deddde;
+  --raw-draw-outline: #4d4d4d;
+  --raw-draw-site-edge: #111111;
+  --raw-draw-ground: #efede8;
+  --raw-draw-site-ground: #f1f1f0;
+  --raw-draw-platform: #f1ede6;
+  --raw-draw-garden: #8dbb63;
+  --raw-draw-building: #6e3f24;
+  --raw-draw-water: #c7dfec;
+  --raw-draw-cut-fill: #d9d9d9;
+  --raw-draw-concrete: #f1f1f1;
+  --raw-draw-grey-build: #808080;
+  --raw-draw-grey-over: #666666;
+  --raw-draw-grey-axis: #999999; /* axes: the office drawing set's grid pen */
+  --raw-draw-grey-key: #777777; /* the key map's site and houses next door */
+  --raw-draw-grey-hatch: #8c8c8c; /* the earth hatch */
+  --raw-draw-grey-glass: #333333; /* glass seen in an elevation */
+  --raw-draw-removed: #d00000;
+  --raw-draw-removed-light: #e78080; /* the same on a dark page */
+
+  /* ---- level 2: colour roles (theme "paper": light paper, print) ---- */
+  --draw-paper: var(--raw-draw-white);
+  --draw-ink: var(--raw-draw-ink); /* text on drawings */
+  --draw-line-cut: var(--raw-draw-ink); /* walls and structure cut by the plane */
+  --draw-line-outline: var(--raw-draw-outline); /* outlines seen beyond, building edges */
+  --draw-line-secondary: var(--raw-draw-grey-dark); /* openings, leaders, secondary lines */
+  --draw-line-faint: var(--raw-draw-grey); /* contours, roads, context */
+  --draw-line-hair: var(--raw-draw-grey-light); /* the faintest: 1 m contours, parking */
+  --draw-ground: var(--raw-draw-ground); /* land outside the site */
+  --draw-site: var(--raw-draw-site-ground); /* the site itself */
+  --draw-platform: var(--raw-draw-platform); /* paved and level ground */
+  --draw-planting: var(--raw-draw-garden);
+  --draw-water: var(--raw-draw-water);
+  --draw-building: var(--raw-draw-building); /* a building drawn as a solid mass */
+  --draw-fill-room: color-mix(in srgb, var(--raw-draw-ink) 10%, transparent);
+  --draw-fill-cut: var(--raw-draw-cut-fill); /* a cut too thin for its pattern, 1/100 */
+  --draw-fill-concrete: var(--raw-draw-concrete); /* under the concrete pattern, 1/20 and 1/5 */
+  --draw-build-ink: var(--raw-draw-black); /* building drawings: lines, marks and letters */
+  --draw-build-grey: var(--raw-draw-grey-build); /* what is around, patterns */
+  --draw-build-over: var(--raw-draw-grey-over); /* what is not seen: above or hidden */
+  --draw-build-axis: var(--raw-draw-grey-axis); /* axes */
+  --draw-build-key: var(--raw-draw-grey-key); /* the key map's site and houses next door */
+  --draw-build-hatch: var(--raw-draw-grey-hatch); /* patterns of cut material */
+  --draw-build-glass: var(--raw-draw-grey-glass); /* glass seen in an elevation */
+  --draw-line-removed: var(--raw-draw-removed); /* what is taken down */
+  --draw-site-edge: var(--raw-draw-site-edge);
+  --draw-mark-ink: var(
+    --raw-draw-black
+  ); /* marks: arrows, numbers, symbols; the building drawings' ink */
+  --draw-mark-on-ink: var(--raw-draw-white); /* a figure inside a filled mark */
+
+  /* ---- line weights, mm, at the base scale 1:1200 (the firm's A3 pen table) ---- */
+  /* "prettier-ignore" keeps a number as written for Figma (scripts/export-figma-variables.ts) */
+  /* prettier-ignore */
+  --draw-weight-cut: 0.30;
+  --draw-weight-outline: 0.25;
+  --draw-weight-opening: 0.18;
+  --draw-weight-mark: 0.13;
+  --draw-weight-elevation: 0.12;
+  --draw-weight-grey: 0.06;
+  --draw-weight-faint: 0.02;
+  --draw-weight-hair: 0.01;
+  --draw-weight-frame: 0.191; /* the sheet's frame */
+  --draw-weight-cell: 0.127;
+  --draw-weight-floor: 0.05; /* on screen no line is drawn thinner than this (the drawing set's thinnest); 0 on a CAD plot */
+
+  /* ---- line weights of building drawings, mm on paper at every scale from 1/100 up ----
+     Source and what is measured: docs/drawing.md, "Building scales". Text heights below are the em: a figure or a
+     capital stands 0.73 of it high. */
+  --draw-weight-build-cut: 0.254;
+  --draw-weight-build-part: 0.191;
+  --draw-weight-build-seen: 0.127;
+  --draw-weight-build-mark: 0.127; /* leaders, symbols, table lines */
+  /* prettier-ignore */
+  --draw-weight-build-dim: 0.10; /* dimension and witness lines */
+  --draw-weight-build-thin: 0.09;
+  --draw-weight-build-context: 0.07;
+  --draw-weight-build-axis: 0.06; /* axes, as the office drawing set draws them */
+  --draw-weight-build-glass: 0.06; /* glass seen in an elevation */
+  --draw-weight-keymap-site: 0.13; /* the key map's site line */
+  --draw-weight-keymap-next: 0.055; /* the key map's houses next door */
+  --draw-weight-keymap-view: 0.6; /* the key map's viewed face */
+  --draw-weight-build-site: 0.42;
+  --draw-weight-build-removed: 0.16;
+
+  /* ---- text heights on paper, mm ---- */
+  --draw-text-title: 5.38;
+  /* prettier-ignore */
+  --draw-text-number: 8.0;
+  --draw-text-title-detail: 3.75; /* a detail's title among others on one sheet */
+  --draw-text-number-detail: 5.75;
+  --draw-text-scale: 2.13;
+  --draw-text-title-deck: 4.2; /* the title over a drawing on a deck page */
+  --draw-text-scale-deck: 1.8;
+  --draw-text-room: 2.63;
+  --draw-text-room-number: 2.13;
+  --draw-text-level: 2.25;
+  --draw-text-level-name: 2.38; /* the name of a level in a section or elevation */
+  --draw-text-dim: 2.13;
+  --draw-text-note: 2.38;
+  --draw-text-note-head: 2.63;
+  /* prettier-ignore */
+  --draw-text-north: 4.0;
+  --draw-text-label: 3.07; /* deck label, 8.7 pt */
+  /* prettier-ignore */
+  --draw-text-deck-note: 2.40; /* deck note, 6.8 pt */
+  --draw-text-mark: 2.19; /* figure inside a deck mark, 6.2 pt */
+  --draw-text-bar: 2.65; /* scale bar figures on a deck, 7.5 pt */
+
+  /* ---- mark sizes and spacing, mm ---- */
+  /* prettier-ignore */
+  --draw-size-north-deck: 6.0; /* circle 17 pt */
+  /* prettier-ignore */
+  --draw-size-north-firm: 11.2;
+  --draw-size-bar-line: 0.35; /* scale bar line, 1 pt: a deck and board mark, which the drawing set has not */
+  --draw-size-bar-tick: 1.41; /* scale bar end ticks, 4 pt */
+  --draw-size-bar-min: 14.1; /* a bar is 40 to 80 pt long */
+  --draw-size-bar-max: 28.2;
+  --draw-size-pair-gap: 2.82; /* north arrow to scale bar, 8 pt */
+  --draw-size-inset: 3.53; /* the pair's inset from the drawing edge, 10 pt */
+  --draw-size-mark: 3.53; /* place and sequence marks, circle 10 pt */
+  --draw-size-mark-edge: 0.28; /* sequence mark edge, 0.8 pt: a deck and board mark, which the drawing set has not */
+  --draw-size-entry-base: 5.8; /* the entry triangle on a CAD drawing */
+  --draw-size-entry-height: 3.4;
+  --draw-size-entry-base-deck: 3.12; /* on a deck page, 9 pt */
+  --draw-size-entry-height-deck: 1.92;
+  --draw-size-entry-edge: 0.13; /* hollow (secondary) entry edge */
+  --draw-size-leader-line: 0.127; /* CAD leader; on a deck page x deck-k */
+  --draw-size-leader-max: 18;
+  --draw-size-leader-dot: 1.41; /* deck dot, 4 pt */
+  --draw-size-note-dot: 0.84; /* the filled dot of a CAD leader */
+  --draw-size-swatch-w: 7.06; /* key swatch 20 x 10 pt */
+  --draw-size-swatch-h: 3.53;
+  --draw-size-key-pitch: 5.64; /* key rows 16 pt apart */
+  --draw-size-key-gap: 2.82; /* swatch to text, 8 pt */
+  --draw-size-caption-gap: 2.12; /* caption top under the picture, 6 pt */
+  --draw-size-deck-k: 1.4; /* a deck leader's line = the CAD leader's x this: 0.18 mm, the half point the deck draws */
+  --draw-size-title-line: 52; /* CAD view title: the line under the name */
+  --draw-size-title-line-detail: 44;
+  --draw-size-room-box: 3.8; /* the box round a room's name on a building plan */
+  /* firm CAD marks (groups 4 and 5) */
+  --draw-text-grid: 2.63; /* grid bubble */
+  --draw-text-section: 2.19; /* section mark and callout: the name, and the sheet under it */
+  --draw-text-section-sheet: 1.88;
+  --draw-text-tb-label: 1.63; /* title strip: field names */
+  --draw-text-tb-head: 1.75; /* revision table: the heads of its columns */
+  /* prettier-ignore */
+  --draw-text-tb-note: 2.0; /* title strip: the notes */
+  --draw-text-tb-value: 2.63; /* title strip: values */
+  --draw-text-tb-project: 4.25; /* title strip: project name */
+  --draw-text-tb-project-2: 3.38; /* title strip: the project's second line */
+  --draw-text-tb-title: 2.88; /* title strip: drawing title and number */
+  --draw-text-tb-place: 2.5; /* title strip: location */
+  --draw-text-tb-web: 1.81; /* title strip: the office's web address */
+  --draw-text-tb-address: 1.69; /* title strip: the office's address */
+  --draw-size-grid-bubble: 6;
+  --draw-size-section: 5.8; /* the circle of the section mark and the callout */
+  --draw-size-keymap-north: 5.6; /* the north arrow in the key map of a sheet */
+  --draw-text-keymap: 2.13; /* the words KEY MAP */
+  --draw-text-keymap-north: 2; /* the N of the key map's north arrow */
+  --draw-size-dim-tick: 1.5; /* the 45 degree slash, its whole length */
+  --draw-size-dim-gap: 0.65; /* dimension text baseline above the line */
+  --draw-weight-hatch: 0.05; /* earth hatch line */
+  --draw-weight-hatch-edge: 0.13; /* earth hatch outline */
+  /* prettier-ignore */
+  --draw-weight-cap: 0.50; /* no pen is thicker than this at any scale */
+
+  /* ---- dashes, mm (deck site edge: 0.9 pt wide, 3.6 on, 1.98 off) ---- */
+  --draw-dash-site-w: 0.32;
+  --draw-dash-site-on: 1.27;
+  /* prettier-ignore */
+  --draw-dash-site-off: 0.70;
+}
+
+/* Theme "deck-dark": a drawing on a dark deck page. The plotted greys become white with opacity
+   (#5a5a5a 40 %, #4a4a4a 30 %, #3a3a3a 21 %); marks turn white. */
+[data-draw-theme='deck-dark'] {
+  --draw-paper: var(--raw-draw-ink);
+  --draw-ink: var(--raw-draw-white);
+  --draw-line-cut: var(--raw-draw-white);
+  --draw-line-outline: color-mix(in srgb, var(--raw-draw-white) 40%, transparent);
+  --draw-line-secondary: color-mix(in srgb, var(--raw-draw-white) 30%, transparent);
+  --draw-line-faint: color-mix(in srgb, var(--raw-draw-white) 21%, transparent);
+  --draw-line-hair: color-mix(in srgb, var(--raw-draw-white) 12%, transparent);
+  --draw-ground: color-mix(in srgb, var(--raw-draw-white) 4%, transparent);
+  --draw-site: color-mix(in srgb, var(--raw-draw-white) 8%, transparent);
+  --draw-platform: color-mix(in srgb, var(--raw-draw-white) 12%, transparent);
+  --draw-planting: color-mix(in srgb, var(--raw-draw-garden) 45%, transparent);
+  --draw-water: color-mix(in srgb, var(--raw-draw-water) 30%, transparent);
+  --draw-building: var(--raw-draw-white);
+  --draw-fill-room: color-mix(in srgb, var(--raw-draw-white) 10%, transparent);
+  --draw-fill-cut: color-mix(in srgb, var(--raw-draw-white) 25%, transparent);
+  --draw-fill-concrete: color-mix(in srgb, var(--raw-draw-white) 8%, transparent);
+  --draw-build-ink: var(--raw-draw-white);
+  --draw-build-grey: color-mix(in srgb, var(--raw-draw-white) 50%, transparent);
+  --draw-build-key: color-mix(in srgb, var(--raw-draw-white) 55%, transparent);
+  --draw-build-hatch: color-mix(in srgb, var(--raw-draw-white) 45%, transparent);
+  --draw-build-glass: color-mix(in srgb, var(--raw-draw-white) 80%, transparent);
+  --draw-build-axis: color-mix(in srgb, var(--raw-draw-white) 40%, transparent);
+  --draw-build-over: color-mix(in srgb, var(--raw-draw-white) 65%, transparent);
+  --draw-line-removed: var(--raw-draw-removed-light);
+  --draw-site-edge: var(--raw-draw-white);
+  --draw-mark-ink: var(--raw-draw-white);
+  --draw-mark-on-ink: var(--raw-draw-ink);
+}
+
+/* Theme "cad": a monochrome CAD plot. Every pen is black; weight alone gives the order.
+   Fills drop out. On screen the weight floor still holds; a real plot uses the pen table (cad topic). */
+[data-draw-theme='cad'] {
+  --draw-paper: var(--raw-draw-white);
+  --draw-ink: var(--raw-draw-black);
+  --draw-line-cut: var(--raw-draw-black);
+  --draw-line-outline: var(--raw-draw-black);
+  --draw-line-secondary: var(--raw-draw-black);
+  --draw-line-faint: var(--raw-draw-black);
+  --draw-line-hair: var(--raw-draw-black);
+  --draw-ground: var(--raw-draw-white);
+  --draw-site: var(--raw-draw-white);
+  --draw-platform: var(--raw-draw-white);
+  --draw-planting: var(--raw-draw-white);
+  --draw-water: var(--raw-draw-white);
+  --draw-building: var(--raw-draw-black);
+  --draw-fill-room: transparent;
+  --draw-fill-cut: var(--raw-draw-white);
+  --draw-fill-concrete: var(--raw-draw-white);
+  --draw-build-ink: var(--raw-draw-black);
+  --draw-build-grey: var(--raw-draw-black);
+  --draw-build-key: var(--raw-draw-black);
+  --draw-build-hatch: var(--raw-draw-black);
+  --draw-build-glass: var(--raw-draw-black);
+  --draw-build-axis: var(--raw-draw-black);
+  --draw-build-over: var(--raw-draw-black);
+  --draw-line-removed: var(--raw-draw-black);
+  --draw-site-edge: var(--raw-draw-black);
+  --draw-mark-ink: var(--raw-draw-black);
+  --draw-mark-on-ink: var(--raw-draw-white);
+}

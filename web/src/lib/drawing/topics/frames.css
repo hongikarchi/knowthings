@@ -1,0 +1,144 @@
+/* Topic: 도면의 틀. Lengths are draw/* roles in paper mm, used as calc(n * 1px) inside the sheet.
+   Frame and cell lines are paper constants: they do not follow the drawing's pen factor (--_k). */
+
+/* ---------- shared: paper edge and frame line ----------
+   The paper edge is a screen picture of the trim, one screen px (--_zpx: screen px per mm, set
+   by frames.ts). The frame line is draw/weight-frame on paper; on screen see the sheet frame. */
+.draw-frame__edge {
+  fill: none;
+  stroke: var(--draw-line-faint);
+  stroke-width: calc(1px / var(--_zpx, 1));
+}
+.draw-frame__line {
+  fill: none;
+  stroke: var(--draw-build-ink);
+  stroke-width: calc(var(--draw-weight-frame) * 1px);
+}
+
+/* ---------- title block ---------- */
+.draw-title-block__cell,
+.draw-sheet-frame__cell {
+  fill: none;
+  stroke: var(--draw-build-ink);
+  stroke-width: calc(var(--draw-weight-cell) * 1px);
+}
+.draw-title-block__label {
+  font-size: calc(var(--draw-text-tb-label) * 1px);
+}
+.draw-title-block__note {
+  font-size: calc(var(--draw-text-tb-note) * 1px);
+}
+.draw-title-block__value {
+  font-size: calc(var(--draw-text-tb-value) * 1px);
+}
+.draw-title-block__project {
+  font-size: calc(var(--draw-text-tb-project) * 1px);
+}
+/* as the office's drawing set writes them: the project's second line, the drawing's title and number, its place, and
+   the office's web address and address */
+.draw-title-block__project-2 {
+  font-size: calc(var(--draw-text-tb-project-2) * 1px);
+}
+.draw-title-block__value:is([data-key='name'], [data-key='number']) {
+  font-size: calc(var(--draw-text-tb-title) * 1px);
+}
+.draw-title-block__value[data-key='place'] {
+  font-size: calc(var(--draw-text-tb-place) * 1px);
+}
+.draw-title-block__web {
+  font-size: calc(var(--draw-text-tb-web) * 1px);
+}
+.draw-title-block__address {
+  font-size: calc(var(--draw-text-tb-address) * 1px);
+}
+
+/* ---------- sheet frame ----------
+   screen: no line thinner than one screen px, so the frame and its cells stay when a whole sheet is shown small; print:
+   the weights themselves. Field text is drawn as grey bars, a bar as tall as 0.7 of its text height (about the glyph
+   body) and as long as its text. */
+.draw-sheet-frame[data-medium='screen'] .draw-frame__line {
+  stroke-width: max(1px / var(--_zpx, 1), calc(var(--draw-weight-frame) * 1px));
+}
+.draw-sheet-frame[data-medium='screen'] .draw-sheet-frame__cell,
+.draw-sheet-frame[data-medium='screen'] .draw-revision-table__cell {
+  stroke-width: max(0.7px / var(--_zpx, 1), calc(var(--draw-weight-cell) * 1px));
+}
+.draw-sheet-frame__bar {
+  --_t: var(--draw-text-tb-value);
+  fill: var(--draw-build-grey);
+  width: calc(var(--_em) * var(--_t) * 1px);
+  height: calc(var(--_t) * 0.7px);
+  transform: translateY(calc(var(--_t) * -0.7px));
+}
+.draw-sheet-frame__bar[data-t='label'] {
+  --_t: var(--draw-text-tb-label);
+}
+.draw-sheet-frame__bar[data-t='project'] {
+  --_t: var(--draw-text-tb-project);
+}
+.draw-sheet-frame__bar[data-anchor='middle'] {
+  transform: translate(calc(var(--_em) * var(--_t) * -0.5px), calc(var(--_t) * -0.7px));
+}
+.draw-sheet-frame__bar[data-anchor='end'] {
+  transform: translate(calc(var(--_em) * var(--_t) * -1px), calc(var(--_t) * -0.7px));
+}
+
+/* ---------- drawing box ----------
+   The plot is a nested svg shrunk by --_g (its size against the sample's own); every pen is
+   divided by --_g so it keeps its paper weight (pen tier x --_k, between floor and cap). */
+.draw-drawing-box__plot .draw-ln {
+  stroke-width: calc(
+    clamp(
+        var(--draw-weight-floor),
+        var(--_w, var(--draw-weight-outline)) * var(--_k, 1),
+        var(--draw-weight-cap)
+      ) *
+      1px / var(--_g, 1)
+  );
+}
+.draw-drawing-box__plot .draw-edge {
+  stroke-width: calc(var(--draw-dash-site-w) * 1px / var(--_g, 1));
+  stroke-dasharray: calc(var(--draw-dash-site-on) * 1px / var(--_g, 1))
+    calc(var(--draw-dash-site-off) * 1px / var(--_g, 1));
+}
+/* faint: the whole plot as a background drawing: every line in the faint colour at the grey
+   pen tier, fills dropped */
+.draw-drawing-box[data-focus='faint'] .draw-drawing-box__plot .draw-ln,
+.draw-drawing-box[data-focus='faint'] .draw-drawing-box__plot .draw-edge {
+  stroke: var(--draw-line-faint);
+  stroke-width: calc(
+    clamp(
+        var(--draw-weight-floor),
+        var(--draw-weight-grey) * var(--_k, 1),
+        var(--draw-weight-cap)
+      ) *
+      1px / var(--_g, 1)
+  );
+}
+.draw-drawing-box[data-focus='faint'] .draw-drawing-box__plot .draw-build-ln {
+  stroke: var(--draw-line-faint);
+  stroke-width: calc(max(var(--draw-weight-floor), var(--draw-weight-build-context)) * 1px);
+}
+.draw-drawing-box[data-focus='faint'] .draw-drawing-box__plot .draw-build-area {
+  fill: var(--draw-fill-concrete);
+}
+.draw-drawing-box[data-focus='faint'] .draw-drawing-box__plot .draw-fill {
+  fill: none;
+}
+.draw-drawing-box[data-focus='faint'] .draw-drawing-box__plot .draw-poche {
+  fill: var(--draw-line-faint);
+}
+/* the page box's edge: a fixed thin line, not a pen of the plot */
+.draw-drawing-box__edge {
+  fill: none;
+  stroke: var(--draw-line-faint);
+  stroke-width: calc(var(--draw-weight-mark) * 1px);
+}
+.draw-drawing-box__note {
+  font-size: calc(var(--draw-text-label) * 1px);
+  fill: var(--draw-ink);
+}
+/* the ladder: the eight tiers in ink so only the weight differs */
+.draw-drawing-box__ladder .draw-ln {
+  stroke: var(--draw-mark-ink);
+}

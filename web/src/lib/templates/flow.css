@@ -1,0 +1,47 @@
+/* flow: the sheet stands in the middle of the content area (the page has no header of the frame: y 118 to 984).
+   On screen 05 the deck's script shows its sheet at 0.78 of its size; lengths read from that screen are divided by 0.78. */
+.template-flow__area {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* the three columns start 600 and 1209 from the sheet's left edge (x 327, 795 and 1270 on the screen); the rows are the ends, 45 apart */
+.template-flow__sheet {
+  flex: none;
+  display: grid;
+  grid-template-columns: 600px 609px 360px;
+  row-gap: 45px;
+  align-items: center;
+  justify-items: start;
+  transform: scale(var(--_k, 1));
+}
+.template-flow__lines {
+  grid-column: 1;
+}
+/* down the left column: a label, a head, lines 6 apart; 15 before the next head, 30 before the next label (by eye from screen 05) */
+.template-flow__group + .template-flow__group {
+  margin-top: 30px;
+}
+.template-flow__lines .layout-threads__label {
+  margin-bottom: 8px;
+}
+.template-flow__lines .layout-threads__head {
+  margin-bottom: 2px;
+}
+.template-flow__lines .layout-threads__line + .layout-threads__line {
+  margin-top: 6px;
+}
+.template-flow__lines .layout-threads__line + .layout-threads__head {
+  margin-top: 15px;
+}
+/* the middle column: the lines of one end, 41.7 from line to line */
+.template-flow__points {
+  grid-column: 2;
+  display: grid;
+  row-gap: 24.2px;
+}
+.template-flow__end {
+  grid-column: 3;
+}

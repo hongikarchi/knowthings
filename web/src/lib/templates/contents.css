@@ -1,0 +1,16 @@
+/* contents: the list stands in the middle of the page. Tops are px from the content's top (y 118 on the page). */
+/* the parts: a block as wide as its longest line, centred; its middle on y 511 (by eye: the list runs from 362 to 660 on the screen) */
+.template-contents__parts {
+  position: absolute;
+  left: 50%;
+  top: 393px;
+  transform: translate(-50%, -50%);
+}
+/* the index [B] #deck .tocp .toc (x 1.2): left 420 and right 360 on the page, its middle on the page's middle */
+.template-contents__index {
+  position: absolute;
+  left: 324px;
+  right: 264px;
+  top: calc(var(--layout-page-h) / 2 - var(--layout-margin-top));
+  transform: translateY(-50%);
+}

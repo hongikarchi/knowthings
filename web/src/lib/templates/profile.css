@@ -1,0 +1,100 @@
+/* profile. [A] perform_pages.py:758-771: statements with a short accent line, a fact table under an ink rule, the
+   lists behind a hairline at their left, rows parted by hairlines. */
+.template-profile__mark {
+  width: 150px;
+  height: auto;
+  margin: -17px 0 30px -17px;
+} /* by eye from the deck's profile screen; the picture's empty edge is taken off */
+.template-profile__statements p {
+  position: relative;
+  margin-bottom: 14px;
+  padding-left: 24px;
+  font-size: var(--layout-type-lead);
+  line-height: var(--layout-leading-lead);
+  color: var(--color-ink-2);
+}
+.template-profile__statements p::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.8em;
+  width: 12px;
+  height: 1.5px;
+  background: var(--color-accent);
+}
+.template-profile__facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 28px;
+  margin-top: 14px;
+  border-top: var(--line-hair) solid var(--color-ink);
+  font-size: var(--layout-type-body);
+  line-height: var(--layout-leading-body);
+}
+.template-profile__facts :is(dt, dd) {
+  padding: 9px 0;
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.template-profile__facts dt {
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+.template-profile__address {
+  margin-top: 14px;
+  font-size: var(--layout-type-small);
+  line-height: var(--layout-leading-small);
+  color: var(--color-ink-4);
+}
+.template-profile__lists {
+  display: grid;
+  grid-template-columns: repeat(var(--_n), minmax(0, 1fr));
+  column-gap: 44px;
+  align-content: start;
+}
+.template-profile__column {
+  min-width: 0;
+  padding-left: 44px;
+  border-left: var(--line-hair) solid var(--color-line);
+}
+.template-profile__column h3 {
+  margin-bottom: 6px;
+  font-size: var(--layout-type-body);
+  line-height: var(--layout-leading-body);
+  font-weight: var(--layout-weight-strong);
+}
+.template-profile__column dl + h3 {
+  margin-top: 22px;
+}
+.template-profile__list {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 20px;
+  font-size: var(--layout-type-label);
+  line-height: var(--layout-leading-label);
+}
+.template-profile__list :is(dt, dd) {
+  padding: 7px 0;
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.template-profile__list dt {
+  color: var(--color-ink-3);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* [B] the lists stand without rules, close-set (deck.css 799-803: columns 56 apart, years in a column of 62, x 1.2) */
+.layout-page[data-frame='wide'] .template-profile__lists {
+  column-gap: 67px;
+}
+.layout-page[data-frame='wide'] .template-profile__column {
+  padding-left: 0;
+  border-left: 0;
+}
+.layout-page[data-frame='wide'] .template-profile__list {
+  grid-template-columns: 74px minmax(0, 1fr);
+  column-gap: 0;
+}
+.layout-page[data-frame='wide'] .template-profile__list :is(dt, dd) {
+  padding: 0;
+  border: 0;
+  line-height: 20px;
+}

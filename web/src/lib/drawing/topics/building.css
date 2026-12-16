@@ -1,0 +1,134 @@
+/* Topic: 건물 도면. Lengths are draw/* roles in paper mm, used as calc(n * 1px) inside the sheet.
+   Pens are fixed on the paper: the sheet's pen factor (--_k) is not used here (../building.ts). On screen no width is
+   drawn thinner than draw/weight-floor. */
+
+.draw-build-ln {
+  fill: none;
+  stroke: var(--_c);
+  stroke-width: calc(max(var(--draw-weight-floor), var(--_w)) * 1px);
+  stroke-linejoin: round;
+}
+
+/* a cut material: the area hides what lies behind it */
+.draw-build-area {
+  fill: var(--draw-paper);
+  stroke: none;
+}
+.draw-build-area[data-fill='concrete'] {
+  fill: var(--draw-fill-concrete);
+}
+.draw-build-area[data-fill='solid'] {
+  fill: var(--draw-fill-cut);
+}
+.draw-build-area[data-fill='none'] {
+  fill: none;
+}
+.draw-build-hatch {
+  fill: none;
+  stroke: var(--draw-build-hatch);
+  stroke-width: calc(max(var(--draw-weight-floor), var(--draw-weight-hatch)) * 1px);
+}
+
+/* ---------- line types, materials: the names ---------- */
+.draw-line-type .draw-tx,
+.draw-material .draw-tx,
+.draw-revision-table .draw-tx {
+  dominant-baseline: central;
+}
+.draw-line-type__name,
+.draw-line-type__means,
+.draw-material__name {
+  font-size: calc(var(--draw-text-note) * 1px);
+}
+
+/* ---------- notes with leaders ---------- */
+.draw-note__line {
+  fill: none;
+  stroke: var(--draw-build-ink);
+  stroke-width: calc(max(var(--draw-weight-floor), var(--draw-weight-build-mark)) * 1px);
+}
+.draw-note__dot {
+  r: calc(var(--draw-size-note-dot) * 0.5px);
+  fill: var(--draw-build-ink);
+}
+.draw-note__text {
+  font-size: calc(var(--draw-text-note) * 1px);
+}
+
+/* ---------- revision table: lines as the title strip's cells ---------- */
+.draw-revision-table__cell,
+.draw-revision-table__mark {
+  fill: none;
+  stroke: var(--draw-build-ink);
+  stroke-width: calc(var(--draw-weight-build-mark) * 1px);
+}
+/* the triangles in the drawing set's thin pen */
+.draw-revision-table__mark {
+  stroke-width: calc(var(--draw-weight-build-thin) * 1px);
+}
+.draw-revision-table__head {
+  font-size: calc(var(--draw-text-tb-head) * 1px);
+}
+.draw-revision-table__text {
+  font-size: calc(var(--draw-text-tb-value) * 1px);
+}
+.draw-revision-table__bar {
+  fill: var(--draw-build-grey);
+}
+
+/* ---------- key map ----------
+   Its place and size are ../keymap.ts. Pens are the building drawings'; the viewed face and the cut of a detail take the
+   heaviest pen there is. What is not the building itself is faint. */
+.draw-key-map__paper {
+  fill: var(--draw-paper);
+}
+/* the pens of the drawing set's key map: the frame in the axis pen, the site and the houses next door in a darker grey */
+.draw-key-map__frame {
+  fill: none;
+  stroke: var(--draw-build-axis);
+  stroke-width: calc(max(var(--draw-weight-floor), var(--draw-weight-build-axis)) * 1px);
+}
+.draw-key-map__next {
+  fill: none;
+  stroke: var(--draw-build-key);
+  stroke-width: calc(max(var(--draw-weight-floor), var(--draw-weight-keymap-next)) * 1px);
+}
+.draw-key-map__site {
+  fill: none;
+  stroke: var(--draw-build-key);
+  stroke-width: calc(var(--draw-weight-keymap-site) * 1px);
+}
+.draw-key-map__building {
+  fill: var(--draw-fill-cut);
+  stroke: var(--draw-build-ink);
+  stroke-width: calc(max(var(--draw-weight-floor), var(--draw-weight-build-thin)) * 1px);
+}
+.draw-key-map__view {
+  fill: none;
+  stroke: var(--draw-build-ink);
+  stroke-width: calc(var(--draw-weight-keymap-view) * 1px);
+}
+.draw-key-map__ring,
+.draw-key-map__stem {
+  fill: none;
+  stroke: var(--draw-build-ink);
+  stroke-width: calc(var(--draw-weight-build-part) * 1px);
+}
+.draw-key-map__head {
+  fill: var(--draw-build-ink);
+}
+.draw-key-map__words {
+  font-size: calc(var(--draw-text-keymap) * 1px);
+}
+.draw-key-map .draw-north-arrow[data-form='firm'] {
+  --_d: var(--draw-size-keymap-north);
+  --_t: var(--draw-text-keymap-north);
+}
+
+/* ---------- side of use ----------
+   Hollow, so that it is not taken for the filled triangle of an entry. */
+.draw-use-side__tri {
+  fill: var(--draw-paper);
+  stroke: var(--draw-build-ink);
+  stroke-width: calc(max(var(--draw-weight-floor), var(--draw-weight-build-thin)) * 1px);
+}

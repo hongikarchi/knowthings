@@ -1,0 +1,93 @@
+/* comparison: the page takes as many columns as it compares (DESIGN.md:18). Three columns are columns 1-4, 5-8 and
+   9-12 of the twelve, 20 pt apart (page 08); four columns stand 37 pt apart, 240 pt wide (page 12, by eye).
+   Lengths are by eye from page 08 unless said. */
+.template-comparison__grid[data-n='4'] {
+  column-gap: 59.6px;
+}
+.template-comparison__column {
+  display: flex;
+  flex-direction: column;
+}
+.template-comparison__sub {
+  margin-top: -4.7px;
+} /* its middle 26 under the name's */
+.template-comparison__line {
+  margin-top: 16.7px;
+} /* its middle 37 under the sub-line's */
+.template-comparison__drawing {
+  flex: 1 1 0;
+  min-height: 0;
+  margin-top: 12px;
+}
+/* the names of the marks at the drawing's lower right, the scale bar at its lower left (h.drawing), both 10 pt in (DESIGN.md:83) */
+.template-comparison__keys {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+}
+/* key-value rows under a rule: the key on the label step, the value on the head step (DESIGN.md:44), rows 48 apart;
+   the value starts on the column's second twelfth (146.7 from its left) */
+.template-comparison__rows {
+  flex: none;
+  margin-top: 17px;
+  padding-top: 14px;
+  border-top: var(--line-hair) solid var(--color-line);
+}
+.template-comparison__rows .layout-facts {
+  --_key: 122.7px;
+}
+.template-comparison__rows .layout-facts[data-rules='none'] .layout-facts__row {
+  min-height: 48px;
+  padding: 0;
+}
+.template-comparison__rows .layout-facts__value {
+  font-size: var(--layout-type-number);
+  line-height: var(--layout-leading-number);
+  letter-spacing: var(--layout-tracking-number);
+  font-weight: var(--layout-weight-number);
+}
+.template-comparison__note {
+  margin-top: 8px;
+  color: var(--color-ink-3);
+}
+.template-comparison__picture {
+  flex: none;
+  height: 338.6px;
+  margin-top: 25px;
+} /* 210 pt high, its bottom on the content's bottom */
+/* four columns: values 96 right of the keys, rows 42 apart (page 12, by eye) */
+.template-comparison__grid[data-n='4'] .layout-facts {
+  --_key: 72px;
+}
+.template-comparison__grid[data-n='4'] .layout-facts[data-rules='none'] .layout-facts__row {
+  min-height: 42px;
+}
+/* the legend: one line at the right end of the lead's line, over the content (page 08) */
+.template-comparison__legend {
+  position: absolute;
+  right: 0;
+  top: calc(var(--layout-title-h) - var(--layout-head-h));
+  height: calc(var(--layout-type-lead) * var(--layout-leading-lead));
+  display: flex;
+  align-items: center;
+}
+/* 16:9, derived from the A3 page (no source page): on the shorter content area the picture gives up its fixed
+   height and shares what the heads and rows leave with the drawing, half each */
+.layout-page[data-frame='wide'] .template-comparison__picture {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
+/* the value on the head step, as on A3 (DESIGN.md:44): the deck's number role is a display figure and is not taken */
+.layout-page[data-frame='wide'] .template-comparison__rows .layout-facts__value {
+  font-size: var(--layout-type-head);
+  line-height: var(--layout-leading-head);
+  letter-spacing: 0;
+  font-weight: var(--layout-weight-text);
+}
+/* the legend on the lead's line: the deck's head has no title box (--layout-title-h 0); its lead line ends 31 over
+   the content (--raw-deck-head-h) */
+.layout-page[data-frame='wide'] .template-comparison__legend {
+  top: auto;
+  bottom: calc(100% + 31px);
+}

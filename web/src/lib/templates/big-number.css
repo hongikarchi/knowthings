@@ -1,0 +1,68 @@
+/* big-number: places are px in the content area (x 96 to 1824, y 239.5 to 984 on the page). */
+/* the drawing: by eye from screens 08 and 25, a circle of radius 335 about (1090, 590) */
+.template-big-number__diagram {
+  position: absolute;
+  left: 659px;
+  top: 15.5px;
+  width: 670px;
+  height: 670px;
+}
+.template-big-number__ring {
+  position: absolute;
+  inset: 0;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: 50%;
+}
+/* [B] #counts: left 96, bottom 100, no wider than 520 */
+.template-big-number__figure {
+  position: absolute;
+  left: 0;
+  bottom: 4px;
+  max-width: 520px;
+}
+.template-big-number__figure .layout-number__note {
+  white-space: pre-line;
+}
+/* [B] #mxNum strong and span: the figure of screens 25 and 26, 8.4vw capped at 140 */
+.template-big-number__figure[data-size='large'] .layout-number__figure {
+  margin: 0 0 12px -4px;
+  font-size: 140px;
+  line-height: 0.86;
+  letter-spacing: -0.045em;
+}
+.template-big-number__figure[data-size='large'] .layout-number__note {
+  max-width: 450px;
+  margin-top: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--color-ink-2);
+}
+/* [B] #legend: right 96, bottom 84 (12 under the content area), its lines ending on the right margin */
+.template-big-number__legend {
+  position: absolute;
+  right: 0;
+  bottom: calc(84px - var(--layout-margin-bottom));
+}
+.template-big-number__legend .layout-legend {
+  align-items: flex-end;
+}
+/* a sheet of figures in place of the drawing: four a row on the page's columns, a rule over each as over the
+   columns of "terms" on the same dark page; the rows start 101 under the content's top as those columns do */
+.template-big-number__figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: var(--layout-gutter);
+  row-gap: 64px;
+  padding-top: 101px;
+}
+.template-big-number__figures .layout-number {
+  padding-top: 22px;
+  border-top: var(--line-hair) solid var(--color-ink-4);
+}
+.template-big-number__name {
+  display: block;
+  margin-top: 14px;
+  font-size: var(--layout-type-lead);
+  line-height: var(--layout-leading-lead);
+  font-weight: var(--layout-weight-strong);
+}

@@ -1,0 +1,79 @@
+/* Theme "sample": a neutral second look that proves the re-skin. It re-points roles and nothing else:
+   cool blue-grey surfaces, a blue point colour, a navy primary action, squarer corners, a softer
+   shadow and the Korean face first. If a component keeps the default look under this theme, that
+   component hard-codes a value (README, "Three levels of value").
+   A project theme is a file like this one: :root[data-theme="<project>"], :root[data-mode="<project>"] { roles }
+   (data-mode is the attribute the office's figma-to-html tokens file uses for a variable mode).
+   In Figma this is the variable mode "sample". Its last block re-skins the pages of the layout system. */
+:root[data-theme='sample'],
+:root[data-mode='sample'] {
+  --color-ground: #f4f6f8;
+  --color-surface: #ffffff;
+  --color-ground-2: #eceff3;
+  --color-recessed: #e8ecf0;
+  --color-hover: #e6eaef;
+  --color-press: #dbe1e8;
+  --color-selected: #1f4e8c14;
+  --color-scrim: #0f1b2b52;
+  --color-ink: #16202c;
+  --color-ink-2: #46525f;
+  --color-ink-3: #6a7684;
+  --color-ink-4: #a3adb8;
+  --color-line: #cfd6de;
+  --color-line-2: #e1e6eb;
+  --color-line-control: #7a8592;
+  --color-cta: #1f3a5f;
+  --color-cta-hover: #2c4f7d;
+  --color-on-cta: #ffffff;
+  --color-accent: #2f6fdb;
+  --color-accent-strong: #1f56b3;
+  --color-ok: #1f7a5a;
+  --color-warn: #9a6408;
+  --color-danger: #c0362c;
+  --color-info: #2f5aa8;
+
+  --font-sans: 'Noto Sans KR Variable', 'Inter Variable', 'Malgun Gothic', sans-serif;
+
+  --radius-s: 3px;
+  --radius-m: 6px;
+  --radius-l: 8px;
+
+  --shadow-float: 0 2px 10px #0f1b2b1f;
+}
+
+/* Pages of the layout system under this theme. A page is a document medium (src/tokens/layout/themes/document.css);
+   this block gives it the theme's own look: paper stays white, every other role is taken from the theme above
+   ("inherit" reads the value the theme set on the root). A dark page gets the theme's dark. */
+:root[data-theme='sample'] .layout-page,
+:root[data-mode='sample'] .layout-page {
+  --color-ground: #ffffff;
+  --color-surface: #ffffff;
+  --color-ground-2: inherit;
+  --color-recessed: inherit;
+  --color-ink: inherit;
+  --color-ink-2: inherit;
+  --color-ink-3: inherit;
+  --color-ink-4: inherit;
+  --color-line: inherit;
+  --color-line-2: inherit;
+  --color-cta: inherit;
+  --color-on-cta: inherit;
+  --color-accent: inherit;
+  --color-accent-muted: color-mix(in srgb, #2f6fdb 22%, transparent);
+  --layout-color-bar: var(--color-ink-4);
+  --font-sans: inherit;
+}
+:root[data-theme='sample'] .layout-page[data-mode='dark'],
+:root[data-mode='sample'] .layout-page[data-mode='dark'] {
+  --color-ground: #0f1b2b;
+  --color-surface: transparent;
+  --color-ground-2: #1a2a3f;
+  --color-ink: #eef2f7;
+  --color-ink-2: #c6cfda;
+  --color-ink-3: #8c99a8;
+  --color-ink-4: #6a7684;
+  --color-line: #ffffff33;
+  --color-line-2: #ffffff1f;
+  --color-cta: #eef2f7;
+  --color-on-cta: #0f1b2b;
+}

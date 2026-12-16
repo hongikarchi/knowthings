@@ -1,0 +1,92 @@
+/* picture-row: the row on the content's top line, the table on its bottom line. Lengths by eye from page 30 of [A]
+   (pictures y 311 to 583, name 615, line 652, rule 674, key-value lines 694 and 723, table head 813). */
+.template-picture-row__body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+/* the row is one grid of four lines (picture, name, line, key-value lines) that every item shares, so the pictures
+   keep one height and the names one line however much is written under each */
+.template-picture-row__body > .layout-pictures {
+  flex: 1 1 0;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
+  row-gap: 0;
+}
+.template-picture-row__item {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: 1 / span 4;
+  min-width: 0;
+  min-height: 0;
+}
+.template-picture-row__item > .layout-picture {
+  grid-row: 1;
+  min-height: 0;
+  height: auto;
+}
+.template-picture-row__name {
+  grid-row: 2;
+}
+.template-picture-row__line {
+  grid-row: 3;
+}
+.template-picture-row__facts {
+  grid-row: 4;
+  align-self: start;
+}
+/* over a table the pictures of [A] take a fixed height (page 30); on the shorter 16:9 page they take what the
+   table leaves */
+.layout-page[data-frame='a3'] .template-picture-row__body[data-below] > .layout-pictures {
+  flex: none;
+}
+.layout-page[data-frame='a3']
+  .template-picture-row__body[data-below]
+  .template-picture-row__item
+  > .layout-picture {
+  height: 272px;
+}
+.template-picture-row__name {
+  display: flex;
+  align-items: center;
+  gap: 19px;
+  margin-top: 18px;
+  font-size: var(--layout-type-lead);
+  line-height: var(--layout-leading-lead);
+  font-weight: var(--layout-weight-strong);
+}
+.template-picture-row__line {
+  margin-top: 10px;
+  color: var(--color-ink);
+}
+.template-picture-row__facts {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: var(--line-hair) solid var(--color-line);
+}
+.template-picture-row__facts .layout-facts__row {
+  padding: 4.5px 0;
+}
+.template-picture-row__below {
+  flex: none;
+  margin-top: auto;
+  padding-top: 26px;
+}
+.template-picture-row__below .layout-block-head {
+  padding-bottom: 8px;
+}
+.template-picture-row__below .layout-facts__row:first-of-type {
+  border-top: 0;
+}
+/* a long table in two columns: the rows run down the first column, then the second; every row closes with its own rule */
+.template-picture-row__below[data-columns='2'] .layout-facts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--_rows), auto);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--layout-gutter);
+}
+.template-picture-row__below[data-columns='2'] .layout-facts__row {
+  border-top: 0;
+  border-bottom: var(--line-hair) solid var(--color-line);
+}

@@ -1,0 +1,415 @@
+/* Topic: 메뉴 아이콘 (Menu icons). One marked block per component. Semantic roles only.
+   Every menu icon is the same square ghost button with a 16 icon in ink; the dots of a row or a card (kebab,
+   meatballs) stand back in the quiet ink. Hover, pressed and open share the grounds of the plain button; the panel it
+   opens is a floating surface (one shadow). */
+
+/* ===== shared: the icon button and the panel it opens ===== */
+.ui-hamburger,
+.ui-kebab,
+.ui-meatballs,
+.ui-waffle,
+.ui-bento,
+.ui-doner,
+.ui-veggie-burger,
+.ui-stairs,
+.ui-sliders-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--size-control);
+  height: var(--size-control);
+  border-radius: var(--radius-s);
+  color: var(--color-ink);
+  transition:
+    background var(--motion-fast),
+    color var(--motion-fast);
+}
+:is(
+    .ui-hamburger,
+    .ui-kebab,
+    .ui-meatballs,
+    .ui-waffle,
+    .ui-bento,
+    .ui-doner,
+    .ui-veggie-burger,
+    .ui-stairs,
+    .ui-sliders-icon
+  )
+  > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+:is(
+  .ui-hamburger,
+  .ui-kebab,
+  .ui-meatballs,
+  .ui-waffle,
+  .ui-bento,
+  .ui-doner,
+  .ui-veggie-burger,
+  .ui-stairs,
+  .ui-sliders-icon
+)[data-size='s'] {
+  width: var(--size-control-s);
+  height: var(--size-control-s);
+}
+:is(
+    .ui-hamburger,
+    .ui-kebab,
+    .ui-meatballs,
+    .ui-waffle,
+    .ui-bento,
+    .ui-doner,
+    .ui-veggie-burger,
+    .ui-stairs,
+    .ui-sliders-icon
+  )[data-size='s']
+  > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+:is(
+  .ui-hamburger,
+  .ui-kebab,
+  .ui-meatballs,
+  .ui-waffle,
+  .ui-bento,
+  .ui-doner,
+  .ui-veggie-burger,
+  .ui-stairs,
+  .ui-sliders-icon
+):is(:hover, [data-state='hover']) {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+:is(
+  .ui-hamburger,
+  .ui-kebab,
+  .ui-meatballs,
+  .ui-waffle,
+  .ui-bento,
+  .ui-doner,
+  .ui-veggie-burger,
+  .ui-stairs,
+  .ui-sliders-icon
+):is(:active, [data-state='pressed'], [aria-expanded='true']) {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.demo-mi-pop[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  min-width: 9rem;
+}
+.ui-float.demo-mi-pop[popover]:not(:popover-open) {
+  display: none;
+}
+
+/* ===== hamburger · 햄버거 메뉴 =====
+   Figma: Menu icons / Hamburger   Size=M|S  State=Default|Hover|Pressed|Focus
+   Three equal lines; opens the main menu of the screen, usually a drawer from the left. */
+.ui-hamburger {
+  color: var(--color-ink);
+}
+
+/* ===== kebab · 케밥 메뉴 =====
+   Figma: Menu icons / Kebab   Size=M|S  State=Default|Hover|Pressed|Focus
+   Three dots standing; at the end of a row, it opens what can be done with that row. A ghost icon button in the
+   quiet ink, its dots an icon wide. */
+.ui-kebab {
+  color: var(--color-ink-3);
+}
+
+/* ===== meatballs · 미트볼 메뉴 =====
+   Figma: Menu icons / Meatballs   Size=M|S  State=Default|Hover|Pressed|Focus
+   Three dots lying; in the corner of a card or a header. */
+.ui-meatballs {
+  color: var(--color-ink-3);
+}
+
+/* ===== waffle · 와플 메뉴 =====
+   Figma: Menu icons / Waffle   Size=M|S  State=Default|Hover|Pressed|Focus
+   Nine dots; opens the other programs as a grid of tiles. */
+/* nine filled marks are heavy in ink: the two boards of squares stay in the second ink, as they were */
+.ui-waffle,
+.ui-bento {
+  color: var(--color-ink-2);
+}
+.demo-mi-apps {
+  display: grid;
+  grid-template-columns: repeat(3, 4.5rem);
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+.demo-mi-apps [role='menuitem'] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.625rem 0;
+  border-radius: var(--radius-s);
+  font-size: var(--type-small);
+  font-weight: 500;
+  color: var(--color-ink);
+}
+.demo-mi-apps [role='menuitem'] .ui-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-ink-2);
+}
+.demo-mi-apps [role='menuitem']:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.demo-mi-apps [role='menuitem']:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ===== bento · 벤토 메뉴 =====
+   Figma: Menu icons / Bento   Size=M|S  State=Default|Hover|Pressed|Focus
+   Nine small squares; opens every part of this program on one board. */
+.demo-mi-all {
+  display: grid;
+  grid-template-columns: repeat(2, 6.5rem);
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+.demo-mi-all [role='menuitem'] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  padding: var(--space-2);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  text-align: left;
+}
+.demo-mi-all [role='menuitem'] b {
+  font-weight: 500;
+}
+.demo-mi-all [role='menuitem'] span {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.demo-mi-all [role='menuitem']:hover {
+  background: var(--color-hover);
+}
+.demo-mi-all [role='menuitem']:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ===== doner · 도너 메뉴 =====
+   Figma: Menu icons / Döner   Size=M|S  State=Default|Hover|Pressed|Focus
+   Three centred lines growing shorter; opens the filters of a list. */
+.demo-mi-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 11rem;
+  padding: var(--space-3);
+}
+
+/* ===== veggie-burger · 베지 버거 =====
+   Figma: Menu icons / Veggie burger   Size=M|S  State=Default|Hover|Pressed|Focus
+   Two lines; a small menu on a narrow tool strip. */
+.ui-veggie-burger {
+  color: var(--color-ink);
+}
+
+/* ===== stairs · 계단 아이콘 =====
+   Figma: Menu icons / Stairs   Size=M|S  State=Default|Hover|Pressed|Focus
+   Three lines growing shorter on the left; opens the order of a list. */
+.ui-stairs {
+  color: var(--color-ink);
+}
+
+/* ===== sliders-icon · 슬라이더 아이콘 =====
+   Figma: Menu icons / Sliders icon   Size=M|S  State=Default|Hover|Pressed|Focus
+   Lines with knobs; opens a small panel of values for this view. */
+.ui-sliders-icon {
+  color: var(--color-ink);
+}
+
+/* frames for the samples of this topic */
+.demo-mi-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2rem;
+  padding: 0 var(--space-1);
+  border-bottom: var(--line-hair) solid var(--color-line);
+  font-size: var(--type-label);
+}
+.demo-mi-bar b {
+  font-weight: 600;
+}
+.demo-mi-gap {
+  flex: 1;
+}
+.demo-mi-phone {
+  overflow: hidden;
+}
+.demo-mi-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--color-scrim);
+  animation: ui-fade var(--motion-slow);
+}
+.demo-mi-drawer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 70%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.0625rem;
+  padding: var(--space-1);
+  background: var(--color-surface);
+  border-right: var(--line-hair) solid var(--color-line);
+  animation: demo-mi-in var(--motion-slow) var(--motion-ease);
+}
+.demo-mi-drawer .ui-opt {
+  min-height: 1.25rem;
+  font-size: var(--type-label);
+}
+.demo-mi-drawer .ui-opt[aria-current] {
+  background: var(--color-selected);
+}
+@keyframes demo-mi-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+.demo-mi-rows {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+}
+.demo-mi-rows li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2rem;
+  padding: 0 0.125rem 0 var(--space-2);
+  font-size: var(--type-label);
+}
+.demo-mi-rows li + li {
+  border-top: var(--line-hair) solid var(--color-line-2);
+}
+.demo-mi-rows li > .ui-icon,
+.demo-mi-list li > .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--color-ink-3);
+}
+.demo-mi-rows li > span {
+  flex: 1;
+  min-width: 0;
+}
+.demo-mi-rows li > i,
+.demo-mi-list li > i {
+  font-style: normal;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.demo-mi-card {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  overflow: hidden;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+}
+.demo-mi-card__pic {
+  flex: none;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-right: var(--line-hair) solid var(--color-line-2);
+}
+.demo-mi-card__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) 0 var(--space-2) var(--space-3);
+}
+.demo-mi-card__body b {
+  font-weight: 600;
+}
+.demo-mi-card__body span {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.demo-mi-card > .ui-meatballs {
+  margin: var(--space-1);
+}
+.demo-mi-desk .demo-lines {
+  margin-top: var(--space-3);
+}
+.demo-mi-list {
+  width: 100%;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+.demo-mi-list .demo-mi-bar {
+  padding-left: var(--space-2);
+  background: var(--color-ground-2);
+}
+.demo-mi-list ul {
+  display: flex;
+  flex-direction: column;
+}
+.demo-mi-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.375rem;
+  padding: 0 var(--space-2);
+  font-size: var(--type-label);
+}
+.demo-mi-list li > span {
+  flex: 1;
+  min-width: 0;
+}
+.demo-mi-view {
+  flex-direction: row;
+}
+.demo-mi-view__pic {
+  flex: 1;
+  min-width: 0;
+  transition: opacity var(--motion-fast);
+}
+.demo-mi-view__pic[data-grid] {
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      var(--color-line) 0 var(--line-hair),
+      transparent var(--line-hair) 0.75rem
+    ),
+    repeating-linear-gradient(
+      90deg,
+      var(--color-line) 0 var(--line-hair),
+      transparent var(--line-hair) 0.75rem
+    );
+} /* look: ok, a drawn grid inside the viewport sample */
+.demo-mi-view__pic[data-grid] .ui-pic {
+  background: transparent;
+}
+.demo-mi-tools {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: flex;
+  flex-direction: column;
+  padding: 0.125rem;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+}

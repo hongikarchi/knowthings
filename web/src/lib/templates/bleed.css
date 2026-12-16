@@ -1,0 +1,66 @@
+/* bleed. The shade is the page's ground laid over the picture, so it follows the dark of each frame.
+   [A] top-down as build.py:447; the darker left side is by eye (the source's is a layer of its Figma file).
+   [B] a band of 120 at the top and the caption's own shade (deck.css 667). */
+.template-bleed__shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--color-ground) 78%, transparent) 0,
+      color-mix(in srgb, var(--color-ground) 50%, transparent) 30%,
+      transparent 52%
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--color-ground) 72%, transparent) 0,
+      color-mix(in srgb, var(--color-ground) 20%, transparent) 26%,
+      transparent 60%
+    );
+}
+.template-bleed[data-frame='wide'] .template-bleed__shade {
+  inset: 0 0 auto;
+  height: 120px;
+  background: linear-gradient(
+    color-mix(in srgb, var(--color-ground) 72%, transparent),
+    transparent
+  );
+}
+.template-bleed__caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 120px var(--layout-nav-x) 96px;
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--color-ground) 82%, transparent)
+  );
+  pointer-events: none;
+}
+.template-bleed__caption .layout-kicker {
+  margin-bottom: 6px;
+  color: var(--color-ink-2);
+}
+.template-bleed__caption .layout-lead {
+  margin-top: 10px;
+  max-width: 760px;
+  color: var(--color-ink);
+}
+/* [A] the numbered lines: a rule over each, the name, the line under it (by eye from page 10: 77.5 apart) */
+.template-bleed .layout-drawing {
+  border: 0;
+}
+.template-bleed__marks li {
+  display: grid;
+  grid-template-columns: 29px minmax(0, 1fr);
+  align-items: center;
+  min-height: 77.5px;
+  padding: 10px 0 8px;
+  border-top: var(--line-hair) solid var(--color-line);
+  font-size: var(--layout-type-body);
+  line-height: var(--layout-leading-body);
+}
+.template-bleed__marks li span {
+  grid-column: 2;
+}

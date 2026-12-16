@@ -1,0 +1,658 @@
+/* ui.css: what every component shares. Needs tokens.raw.css and tokens.semantic.css.
+   The components themselves live in topics/<topic>.css, one marked block each,
+   under the class "ui-" + the element id. This file holds only the ground they stand on:
+   the base, the helpers any markup may carry (.ui-mono for a code, .ui-tabular for numbers that are
+   compared, .ui-quiet for text that stands back, .ui-vh for words only a screen reader gets), the icon,
+   the focus ring, forced states, the floating surface, the layer (dialog) base, and the small frames a
+   sample is shown in.
+   Rule for every file here: semantic roles only (--color-*, --type-*, --space-* ...),
+   never a raw value and never a level 1 token.
+
+   The look in short: white grounds and neutral greys, every border a hairline, text in four grey steps, one point
+   colour kept for "now", a near-black primary action, radii of three sizes, one shadow for what floats, a soft grey
+   ring for focus. Controls, labels and table heads are weight 500, titles 600; selection is a ground, never a heavier
+   weight. Where the anatomy and proportions of the parts come from is said in docs/ui.md, "Where the look comes
+   from"; the notice is in LICENSES/. */
+
+/* ---------- base ---------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: var(--type-body);
+  line-height: 1.5;
+  letter-spacing: var(--type-tracking);
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+}
+::selection {
+  background: var(--color-accent-muted);
+}
+h1,
+h2,
+h3,
+h4,
+p,
+ol,
+ul,
+dl,
+dd,
+figure,
+fieldset,
+blockquote {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+h1,
+h2,
+h3,
+h4 {
+  font-size: inherit;
+  font-weight: 600;
+}
+ol,
+ul {
+  list-style: none;
+}
+/* names, paths and code in running text take the mono role, not the browser's monospace; small print its role */
+code,
+kbd,
+samp {
+  font-family: var(--font-mono);
+  font-size: inherit;
+  letter-spacing: 0;
+}
+small {
+  font-size: var(--type-small);
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+button {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: inherit;
+}
+a {
+  color: inherit;
+}
+svg {
+  display: block;
+}
+[hidden] {
+  display: none !important;
+}
+
+/* ---------- helpers ---------- */
+
+.ui-mono {
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+}
+/* tabular figures: every digit one width, so numbers in stacked lines keep their places and a changing number does
+   not shift; any element that holds numbers may carry it (a list, a line of details, a counter). Where the
+   numbers stand (right-aligned or not) stays with the layout. Unlike .ui-mono, the face stays the text face; only
+   the digits take one width. */
+.ui-tabular {
+  font-variant-numeric: tabular-nums;
+}
+/* quiet text: what supports the thing a row or a line is about (a number beside a name, a kind, a count) stands back
+   in the quietest ink that still reads (4.5:1 on every ground); the caller says which text that is */
+.ui-quiet {
+  color: var(--color-ink-3);
+}
+.ui-vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* icon: UI.icon("name") draws a line icon on a 24 unit grid in the current colour */
+.ui-icon {
+  flex: none;
+  width: var(--size-icon);
+  height: var(--size-icon);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.ui-icon[data-size='s'] {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.ui-icon[data-size='l'] {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.ui-icon .fill {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* picture: UI.pic("site" | "plan" | "section") draws a small line drawing to stand for a picture */
+.ui-pic {
+  width: 100%;
+  height: 100%;
+  background: var(--color-press);
+}
+
+/* ---------- states ----------
+   A real state and a forced one always share a rule:
+     :hover          [data-state="hover"]
+     :active         [data-state="pressed"]
+     :focus-visible  [data-state="focus"]
+     :disabled       [data-state="disabled"]
+   The forced form is what a specimen (and a Figma variant) shows.
+   The focus ring is a soft band of the focus grey around the control, as shadcn/ui draws it (ring-[3px] ring-ring/50);
+   a field takes it too, with its edge in the focus grey (topics/form.css). */
+
+:focus-visible,
+[data-state='focus'] {
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: 0;
+}
+
+/* ---------- floating surface: anything that lifts off the page under its trigger ---------- */
+
+.ui-float {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  min-width: 100%;
+  padding: var(--space-1);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-float);
+  animation: ui-rise var(--motion-fast) var(--motion-ease);
+}
+.ui-float[data-align='end'] {
+  left: auto;
+  right: 0;
+}
+.ui-float[data-side='top'] {
+  top: auto;
+  bottom: calc(100% + var(--space-1));
+}
+/* a floating surface drawn in place, for a specimen of the open state */
+.ui-float[data-static] {
+  position: static;
+  min-width: 0;
+  animation: none;
+}
+
+/* option row: one line inside a floating surface (a menu item, a select option). The row under the pointer or the
+   keys is the hover ground; the chosen one is the selected ground with a tick at its end, at the text weight. */
+.ui-opt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--size-control-s);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-s);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ui-opt > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink-3);
+}
+.ui-opt:hover,
+.ui-opt[data-state='hover'],
+.ui-opt[data-active='true'] {
+  background: var(--color-hover);
+}
+.ui-opt:active,
+.ui-opt[data-state='pressed'] {
+  background: var(--color-press);
+}
+/* the row the keys are on takes the hover ground, as a menu's rows do; its ring stays inside the surface */
+.ui-opt:focus-visible,
+.ui-opt[data-state='focus'] {
+  background: var(--color-hover);
+  outline-offset: -0.1875rem;
+}
+.ui-opt[aria-selected='true'],
+.ui-opt[aria-checked='true'] {
+  background: var(--color-selected);
+}
+.ui-opt[aria-selected='true']::after,
+.ui-opt[aria-checked='true']::after {
+  content: '';
+  flex: none;
+  margin-left: auto;
+  width: 0.625rem;
+  height: 0.3125rem;
+  border-left: 1.5px solid var(--color-ink-3);
+  border-bottom: 1.5px solid var(--color-ink-3);
+  transform: translateY(-1px) rotate(-45deg);
+}
+.ui-opt[data-tone='danger'],
+.ui-opt[data-tone='danger'] > .ui-icon {
+  color: var(--color-danger);
+}
+.ui-opt[aria-disabled='true'],
+.ui-opt[data-state='disabled'] {
+  color: var(--color-ink-4);
+  cursor: default;
+  background: none;
+}
+.ui-opt kbd {
+  margin-left: auto;
+  padding-left: var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-sep {
+  display: block;
+  height: 0;
+  margin: var(--space-1) calc(-1 * var(--space-1));
+  border: 0;
+  border-top: var(--line-hair) solid var(--color-line);
+}
+
+/* ---------- layer: the base of everything shown with <dialog> (modal, drawer, sheet ...) ----------
+   UI.open(dialog) and UI.close(dialog), or data-open="#id" / data-close in the markup. */
+
+.ui-layer {
+  padding: 0;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-float);
+  max-width: calc(100vw - 2 * var(--space-6));
+  max-height: calc(100vh - 2 * var(--space-6));
+}
+.ui-layer::backdrop {
+  background: var(--color-scrim);
+  animation: ui-fade var(--motion-slow);
+}
+.ui-layer.is-closing {
+  animation: ui-sink var(--motion-fast) ease-in forwards;
+}
+.ui-layer.is-closing::backdrop {
+  animation: ui-fade var(--motion-fast) reverse forwards;
+}
+
+@keyframes ui-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ui-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+}
+@keyframes ui-sink {
+  to {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+}
+@keyframes ui-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* ---------- frames a sample is shown in (the catalogue's props, not components) ---------- */
+
+/* a piece of a desktop page */
+.demo-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 5.75rem;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+.demo-screen[data-open='true'] {
+  overflow: visible;
+}
+/* a piece of a phone: narrow, with round corners on the side that shows */
+.demo-phone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: 8.5rem;
+  height: 6rem;
+  border: var(--line-hair) solid var(--color-line);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+.demo-phone[data-edge='top'] {
+  border-bottom: 0;
+  border-radius: 0.75rem 0.75rem 0 0;
+}
+.demo-phone[data-edge='bottom'] {
+  border-top: 0;
+  border-radius: 0 0 0.75rem 0.75rem;
+}
+/* grey lines that stand for text */
+.demo-lines {
+  flex: 1;
+  min-height: 0.5rem;
+  margin: var(--space-2) var(--space-3);
+  background: repeating-linear-gradient(
+    180deg,
+    var(--color-line) 0 var(--line-hair),
+    transparent var(--line-hair) 0.5rem
+  );
+}
+/* a tiny diagram of an overlay on a screen; as a button it opens the real one */
+.demo-mini {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 6.5rem;
+  height: 4.5rem;
+  overflow: hidden;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  background: var(--color-recessed);
+  transition:
+    box-shadow var(--motion-fast),
+    transform var(--motion-fast);
+}
+.demo-mini::before {
+  content: '';
+  position: absolute;
+  inset: 0.5rem;
+  background: repeating-linear-gradient(
+    180deg,
+    var(--color-line) 0 var(--line-hair),
+    transparent var(--line-hair) 0.4375rem
+  );
+}
+button.demo-mini:hover {
+  border-color: var(--color-ink-3);
+}
+.demo-mini i {
+  position: absolute;
+  display: block;
+}
+.demo-mini [data-is='scrim'] {
+  inset: 0;
+  background: var(--color-scrim);
+}
+.demo-mini [data-is='panel'] {
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  box-shadow: var(--shadow-float);
+}
+.demo-mini [data-is='ink'] {
+  background: var(--color-cta);
+  border-radius: 0.1875rem;
+}
+.demo-mini [data-is='accent'] {
+  background: var(--color-ink-3);
+  border-radius: 0.1875rem;
+}
+
+/* ---------- touch: a finger's hit area ----------
+   Under a coarse pointer (a phone, a tablet) a control of a UI part gets a hit area of --size-hit-touch both ways: an
+   empty ::after, centred on it and as large as the control where the control is larger. Nothing seen moves or grows,
+   and a fine pointer gets none of it. The control becomes the containing block (position: relative); the whole
+   selector is inside :where(), so a part's own position wins. Markup that is not a UI part's is left alone. Left
+   out:
+   - links whose ::after already covers their card (card, product card), and controls with a mark placed against an
+     outer box (checkout steps, a markdown task's tick), which a relative position would move; links in
+     running text;
+   - controls that touch their neighbours (rows of a list, tree or menu, calendar days, the cells of a month, stars, scale numbers, page
+     numbers, stacked ticks, the items of a menu bar, the controls in a table's rows, and its sort buttons while a
+     row holds one) and buttons inside a field: the later one is drawn above the earlier, so its invisible area
+     would take taps from the earlier one's visible box. They reach a finger's size only by growing, a change of
+     look decided apart (issue #191; scripts/check/touch-targets.ts, WAITING).
+   scripts/check/touch-targets.ts measures it at phone width, steals included. */
+@media (pointer: coarse) {
+  :where(
+    :is(
+        button,
+        a[href],
+        summary,
+        label:has(> input[type='checkbox'], > input[type='radio']),
+        [role='button'],
+        [role='tab'],
+        [role='radio'],
+        [role='option'],
+        [role='menuitem'],
+        [role='menuitemradio'],
+        [role='switch'],
+        [role='checkbox']
+      ):is([class^='ui-'] *, [class*=' ui-'] *, [class^='ui-'], [class*=' ui-']):not(
+        :disabled,
+        [aria-disabled='true'],
+        .ui-card__title,
+        .ui-product-card__name,
+        .ui-checkout-steps__step,
+        :is(p, .ui-text, .ui-markdown-view) a[href],
+        .ui-markdown-view label,
+        .ui-checkbox,
+        .ui-radio,
+        .ui-switch,
+        .ui-opt,
+        .ui-list__row,
+        .ui-gnb__item,
+        .ui-kebab,
+        .ui-payment-method,
+        .ui-hotspot__dot,
+        .ui-forgot-password-link,
+        .ui-accordion *,
+        .ui-recent-searches *,
+        .ui-month-picker *,
+        .ui-inline-calendar *,
+        .ui-month-view__day,
+        .ui-week-strip *,
+        .ui-wheel-picker *,
+        .ui-page-dots *,
+        .ui-pagination *,
+        .ui-list-view *,
+        .ui-kanban-board *,
+        .ui-tree-view *,
+        .ui-grouped-list *,
+        .ui-checklist *,
+        .ui-star-rating *,
+        .ui-nps-scale *,
+        .ui-thumbs-rating *,
+        .ui-emoji-reactions *,
+        .ui-rating-distribution *,
+        .ui-access-level *,
+        .ui-git-graph *,
+        .ui-spacing-scale *,
+        .ui-terms-consent *,
+        .ui-regenerate *,
+        .ui-response-feedback *,
+        .ui-number-stepper *,
+        .ui-cart-item *,
+        .ui-utility-nav *,
+        .ui-sub-navigation *,
+        .ui-gauge *,
+        .ui-status-count,
+        .ui-personalization *,
+        .ui-tap *,
+        .ui-text-decoration *,
+        .ui-text-align *,
+        .ui-edge-swipe *,
+        .ui-fitts-law *,
+        .ui-table :is(th, td) *,
+        .ui-search-bar__clear,
+        .ui-password-field__toggle,
+        .ui-color-picker__swatch,
+        .ui-chip__remove,
+        .ui-suggested-searches *
+      )
+  ),
+  :where(
+    .ui-table:not(
+        :has(
+          :is(tbody, tfoot)
+            :is(
+              button,
+              a[href],
+              input,
+              select,
+              textarea,
+              summary,
+              label,
+              [role='button'],
+              [role='tab'],
+              [role='radio'],
+              [role='option'],
+              [role='menuitem'],
+              [role='menuitemradio'],
+              [role='switch'],
+              [role='checkbox'],
+              [tabindex]:not([tabindex='-1'])
+            )
+        )
+      )
+      thead
+      th
+      button:not(:disabled, [aria-disabled='true'])
+  ) {
+    position: relative;
+  }
+  :where(
+    :is(
+        button,
+        a[href],
+        summary,
+        label:has(> input[type='checkbox'], > input[type='radio']),
+        [role='button'],
+        [role='tab'],
+        [role='radio'],
+        [role='option'],
+        [role='menuitem'],
+        [role='menuitemradio'],
+        [role='switch'],
+        [role='checkbox']
+      ):is([class^='ui-'] *, [class*=' ui-'] *, [class^='ui-'], [class*=' ui-']):not(
+        :disabled,
+        [aria-disabled='true'],
+        .ui-card__title,
+        .ui-product-card__name,
+        .ui-checkout-steps__step,
+        :is(p, .ui-text, .ui-markdown-view) a[href],
+        .ui-markdown-view label,
+        .ui-checkbox,
+        .ui-radio,
+        .ui-switch,
+        .ui-opt,
+        .ui-list__row,
+        .ui-gnb__item,
+        .ui-kebab,
+        .ui-payment-method,
+        .ui-hotspot__dot,
+        .ui-forgot-password-link,
+        .ui-accordion *,
+        .ui-recent-searches *,
+        .ui-month-picker *,
+        .ui-inline-calendar *,
+        .ui-month-view__day,
+        .ui-week-strip *,
+        .ui-wheel-picker *,
+        .ui-page-dots *,
+        .ui-pagination *,
+        .ui-list-view *,
+        .ui-kanban-board *,
+        .ui-tree-view *,
+        .ui-grouped-list *,
+        .ui-checklist *,
+        .ui-star-rating *,
+        .ui-nps-scale *,
+        .ui-thumbs-rating *,
+        .ui-emoji-reactions *,
+        .ui-rating-distribution *,
+        .ui-access-level *,
+        .ui-git-graph *,
+        .ui-spacing-scale *,
+        .ui-terms-consent *,
+        .ui-regenerate *,
+        .ui-response-feedback *,
+        .ui-number-stepper *,
+        .ui-cart-item *,
+        .ui-utility-nav *,
+        .ui-sub-navigation *,
+        .ui-gauge *,
+        .ui-status-count,
+        .ui-personalization *,
+        .ui-tap *,
+        .ui-text-decoration *,
+        .ui-text-align *,
+        .ui-edge-swipe *,
+        .ui-fitts-law *,
+        .ui-table :is(th, td) *,
+        .ui-search-bar__clear,
+        .ui-password-field__toggle,
+        .ui-color-picker__swatch,
+        .ui-chip__remove,
+        .ui-suggested-searches *,
+        .ui-option-picker [role='radio']
+      )
+  )::after,
+  /* a table's sort button draws its chevron on ::after, so it takes the area on ::before; only while no row (a row's
+     name in a th included) holds a control of its own, which the area would reach */
+  :where(
+      .ui-table:not(:has(:is(tbody, tfoot) :is(button, a[href], input, select, textarea, summary, label, [role='button'], [role='tab'], [role='radio'], [role='option'], [role='menuitem'], [role='menuitemradio'], [role='switch'], [role='checkbox'], [tabindex]:not([tabindex='-1'])))) thead th button:not(:disabled, [aria-disabled='true'])
+    )::before {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc((100% - var(--size-hit-touch)) / 2));
+  }
+}
+
+/* A sample whose subject is the movement itself sits inside [data-demo-motion] and keeps moving. */
+@media (prefers-reduced-motion: reduce) {
+  *:not([data-demo-motion], [data-demo-motion] *),
+  *:not([data-demo-motion], [data-demo-motion] *)::before,
+  *:not([data-demo-motion], [data-demo-motion] *)::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

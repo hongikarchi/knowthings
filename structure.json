@@ -9,6 +9,12 @@
       "root": "core",
       "language": "rust",
       "check": ["cargo clippy --workspace --all-targets -- -D warnings", "cargo test --workspace"]
+    },
+    {
+      "root": "web",
+      "template": "web",
+      "language": "typescript",
+      "check": "npm run check"
     }
   ],
   "allow": []

@@ -1,0 +1,7 @@
+/* schedule: the table takes the whole content width; its rows keep their own height. Nothing to place. */
+.template-schedule .layout-schedule {
+  max-height: 100%;
+}
+.template-schedule .layout-lane-graph {
+  height: 100%;
+}
