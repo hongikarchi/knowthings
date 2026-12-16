@@ -78,7 +78,7 @@ npm.cmd --prefix server run keeper
 url = "http://127.0.0.1:47190/mcp"
 ```
 
-그 프로젝트에서 새 대화를 열고 `/mcp`로 `knowthings`가 연결됐는지 확인하세요. 검색하고 인용문을 원문과 대조하는 순서는 [스킬 초안](../docs/skill/SKILL.md)에 있습니다.
+그 프로젝트에서 새 대화를 열고 `/mcp`로 `knowthings`가 연결됐는지 확인하세요. 검색하고 인용문을 원문과 대조하는 순서는 [AccountSwitch의 알것 스킬](https://github.com/hongikarchi/AccountSwitch/blob/main/setup-content/claude/skills/knowthings/SKILL.md)에 있습니다.
 
 ## 검사
 

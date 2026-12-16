@@ -110,9 +110,8 @@ function entries(records: Row[]) {
 
 // Keep this PC's own lines locally, scoped to the publication folder. Replay only missing
 // lines on reconnect, including after an exit between the local and remote appends.
-export function questionLog(home: string, folder: string) {
+export function questionLog(home: string, folder: string, locate = async () => folder) {
   const local = join(home, 'log', createHash('sha256').update(folder).digest('hex'));
-  const office = join(folder, 'questions');
   let tail = Promise.resolve();
   function serial<T>(fn: () => Promise<T>) {
     const next = tail.then(fn);
@@ -123,8 +122,10 @@ export function questionLog(home: string, folder: string) {
     return next;
   }
   async function publish(file: string) {
-    if (!folder) return;
-    await access(join(folder, 'current.json'));
+    const source = await locate();
+    if (!source) throw noServer;
+    const office = join(source, 'questions');
+    await access(join(source, 'current.json'));
     await mkdir(office, { recursive: true });
     const target = join(office, file);
     const known = new Set((await rows(target)).map((r) => JSON.stringify(r)));
@@ -156,13 +157,14 @@ export function questionLog(home: string, folder: string) {
   }
   async function list(all = false) {
     const own = await load(local).catch(() => []);
-    if (!folder) return entries(own);
+    const source = await locate();
+    if (!source) return entries(own);
     // The keeper needs the whole log. Only the reader can fall back to local entries.
-    const remote = load(office).catch(async (error) => {
+    const remote = load(join(source, 'questions')).catch(async (error) => {
       if (all) {
         if (error.code !== 'ENOENT') throw noServer;
         // A reachable folder can have no questions yet.
-        await access(folder).catch(() => {
+        await access(source).catch(() => {
           throw noServer;
         });
       }

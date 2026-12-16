@@ -40,7 +40,7 @@ export function FirstStart({ onDone }: { onDone: () => void }) {
         <SettingsFields
           value={value}
           onChange={setEdited}
-          hideFolder={!!loaded.data?.database_folder && !error}
+          hideFolder={!!loaded.data?.database_folder}
         />
       )}
       <div className="kt-part">

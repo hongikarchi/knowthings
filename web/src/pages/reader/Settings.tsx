@@ -38,7 +38,7 @@ export function SettingsFields({
       {!hideFolder && (
         <TextField
           label="알것 자료 폴더"
-          helperText="알것이 찾아볼 자료가 들어 있는 회사 서버의 폴더입니다. 보통은 바꿀 필요가 없습니다."
+          helperText="같은 자료 폴더의 주소가 여러 개면 안내받은 순서대로 세미콜론(;)으로 구분해 적으세요."
           value={value.database_folder}
           onChange={(e) => onChange({ ...value, database_folder: e.target.value })}
         />
@@ -54,7 +54,7 @@ export function SettingsFields({
 }
 
 export const complete = (v: ReaderSettings): boolean =>
-  !!v.database_folder.trim() && !!v.person.trim();
+  v.database_folder.split(';').every((address) => !!address.trim()) && !!v.person.trim();
 
 export function Settings({
   connection,

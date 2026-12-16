@@ -25,7 +25,6 @@ import { readerApi } from '../../lib/reader-api';
 import type { Connection, DatabaseState, Rating } from '../../lib/reader-types';
 import { uiIcon } from '../../lib/ui/react';
 import { go } from '../../lib/use-route';
-import { spokenDay } from '../../lib/words';
 import './Ask.css';
 
 const steps = [
@@ -96,12 +95,8 @@ export function Ask(props: AskProps) {
         </Banner>
       )}
       {connection?.file_server === false && !noData && (
-        <Banner
-          type="warn"
-          hasAction="false"
-          detail={`이 PC에 받아 둔 ${database?.read_up_to ? `${spokenDay(database.read_up_to)}까지의 ` : ''}자료로 계속 물을 수 있습니다. 원본 파일은 다시 연결되면 열립니다.`}
-        >
-          회사 서버에 연결할 수 없습니다.
+        <Banner type="warn" hasAction="false">
+          사무실 네트워크에 연결해 주세요.
         </Banner>
       )}
     </>

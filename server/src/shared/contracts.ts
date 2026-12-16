@@ -40,5 +40,5 @@ export const coreFailed = {
   code: 'core_failed',
   message: '자료 처리 프로그램에 연결할 수 없습니다.',
 };
-export const noServer = { code: 'no_server', message: '회사 서버에서 자료를 읽을 수 없습니다.' };
+export const noServer = { code: 'no_server', message: '사무실 네트워크에 연결해 주세요.' };
 export const notFound = { code: 'not_found', message: '요청한 항목을 찾을 수 없습니다.' };

@@ -5,12 +5,13 @@ import { join, resolve } from 'node:path';
 import { packServer } from './server.mjs';
 import { writeNotices } from './notices.mjs';
 import { checkReader } from './check-reader.mjs';
+import { validFolders } from '../../server/src/reader/folders.ts';
 
 const version = process.argv[2];
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Expected a numeric version');
-const folder = process.env.KNOWTHINGS_DATABASE_FOLDER || '';
-if (folder && !/^\\\\[^\\/:*?"<>|\r\n]+(?:\\[^\\/:*?"<>|\r\n]+){2,}$/.test(folder))
-  throw Error('Expected a UNC path with a share and a subfolder');
+const folder = (process.env.KNOWTHINGS_DATABASE_FOLDER || '').trim();
+if (folder && !validFolders(folder, true))
+  throw Error('Expected UNC or mapped drive subfolders separated by semicolons');
 
 const shell = 'desktop/windows';
 const out = resolve('.scratch/reader', version);

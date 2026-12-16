@@ -1,4 +1,4 @@
-import { join, isAbsolute } from 'node:path';
+import { join } from 'node:path';
 import { badInput, notFound } from '../shared/contracts.ts';
 import { questionId, questionLog, type Question } from '../shared/log.ts';
 import { openFile } from '../shared/open.ts';
@@ -7,7 +7,9 @@ import type { Call } from '../shared/core.ts';
 import type { Handler } from '../shared/http.ts';
 import { database } from './database.ts';
 import { diagnostics } from './diagnostics.ts';
-import { connected, program } from './connection.ts';
+import { program } from './connection.ts';
+import { publication } from './publication.ts';
+import { validFolders } from './folders.ts';
 import { conversations, history, page } from './questions.ts';
 
 type Answer = Question & {
@@ -24,15 +26,16 @@ export function readerApi(home: string, call: Call) {
     person: '',
     database_folder: process.env.KNOWTHINGS_DATABASE_FOLDER ?? '',
   });
-  let log = questionLog(home, settings.database_folder);
-  const report = diagnostics(home, () => settings.database_folder);
+  let locate = publication(home, settings.database_folder);
+  let log = questionLog(home, settings.database_folder, locate);
+  const report = diagnostics(home, () => locate());
   const db = database(home, call, report);
   let live: string | undefined;
   const pending = new Map<string, () => Promise<unknown>>();
   function refresh() {
     void report.sync();
     if (!settings.person || !settings.database_folder) return;
-    void db.update(settings.database_folder).catch(() => {});
+    void db.update(locate).catch(() => {});
     void log.sync().catch(report.error);
   }
   const handle: Handler = async (op, input, progress) => {
@@ -43,24 +46,23 @@ export function readerApi(home: string, call: Call) {
       case 'get_settings':
         return settings;
       case 'update_settings': {
-        if (!isAbsolute(input.database_folder) || !input.person.trim()) throw badInput;
+        if (!validFolders(input.database_folder) || !input.person.trim()) throw badInput;
         const changed = input.database_folder !== database_folder;
         if (changed && db.busy()) throw running;
         save(file, input);
         live = undefined;
         settings = input;
         if (changed) {
+          locate = publication(home, input.database_folder);
           void report.sync();
-          log = questionLog(home, input.database_folder);
+          log = questionLog(home, input.database_folder, locate);
           if (db.state().database_version) refresh();
         }
         return settings;
       }
       case 'get_connection': {
-        const [ai_program, file_server] = await Promise.all([
-          program(),
-          connected(database_folder),
-        ]);
+        const [ai_program, folder] = await Promise.all([program(), locate()]);
+        const file_server = !!folder;
         if (file_server) {
           void report.sync();
           void current.sync().catch(report.error);
@@ -70,9 +72,9 @@ export function readerApi(home: string, call: Call) {
       case 'get_database':
         return db.state();
       case 'copy_database':
-        return db.update(database_folder, progress);
+        return db.update(locate, progress);
       case 'open_file':
-        return openFile(call, input);
+        return openFile(call, input, await locate());
       case 'list_questions':
         return page(await current.list(), input);
       case 'list_conversations':

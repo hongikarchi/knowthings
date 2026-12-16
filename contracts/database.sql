@@ -12,6 +12,8 @@
 --   renumbered by any build and never kept outside one database version.
 -- - Dates are ISO 8601 text. `date` is a full day (YYYY-MM-DD); `date_precision` says how much of
 --   it is known ('day', 'month', 'year'; the rest is filled with 01). NULL when no date is known.
+-- - Archive paths start with the share name, never a server or drive letter.
+--   Each program supplies the server of the reachable publication folder at open time.
 -- - Text is UTF-8. Byte offsets count bytes of a document's text (see `passage`).
 -- - Search settings (list sizes, budgets, weights) are not part of the layout; they live in the
 --   reader (ADR-007).
@@ -24,7 +26,7 @@ CREATE TABLE meta (
     'layout_version',          -- '1': the version of this file
     'built_at',                -- when the build finished, ISO 8601 date and time with offset
     'read_up_to',              -- the date up to which the archive was read (YYYY-MM-DD)
-    'archive_root',            -- the folder on the file server that `file.path` is relative to
+    'archive_root',            -- legacy metadata, never used to locate originals
     'analyzer_name',           -- 'kiwi'
     'analyzer_version',        -- the analyzer library's version, e.g. '0.26.0'
     'analyzer_settings',       -- its fixed settings (ADR-008), as JSON
@@ -86,8 +88,8 @@ CREATE TABLE card_source (
 CREATE TABLE file (
   file_id        INTEGER PRIMARY KEY,         -- stable hash of `path`
   project_id     INTEGER REFERENCES project,  -- NULL outside any project folder
-  path           TEXT NOT NULL UNIQUE,        -- relative to `archive_root`, '/' between folders
-  folder         TEXT NOT NULL,               -- `path` without the file name; '' at the root
+  path           TEXT NOT NULL UNIQUE,        -- share/folder/file, '/' between folders
+  folder         TEXT NOT NULL,               -- `path` without the file name, including the share
   name           TEXT NOT NULL,               -- file name with its extension
   extension      TEXT NOT NULL,               -- lower case, without the dot; '' when none
   size_bytes     INTEGER NOT NULL,

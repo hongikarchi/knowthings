@@ -151,13 +151,13 @@ export function database(home: string, call: Call, metrics?: ReturnType<typeof d
     return state();
   }
   let running: Promise<ReturnType<typeof state>> | undefined;
-  async function update(folder: string, notify?: Progress) {
+  async function update(folder: string | (() => Promise<string>), notify?: Progress) {
     if (notify) {
       listeners.add(notify);
       if (progress) notify(progress);
     }
     try {
-      running ??= refresh(folder)
+      running ??= (typeof folder === 'string' ? refresh(folder) : folder().then(refresh))
         .catch((e) => {
           metrics?.error(e);
           throw e;

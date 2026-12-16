@@ -64,7 +64,7 @@ async function lines(path: string) {
   });
 }
 
-export function diagnostics(home: string, folder: () => string) {
+export function diagnostics(home: string, folder: () => string | Promise<string>) {
   const local = join(home, 'diagnostics');
   const files = () =>
     readdirSync(local)
@@ -78,9 +78,11 @@ export function diagnostics(home: string, folder: () => string) {
   }
   let delivery = Promise.resolve();
   function sync() {
-    const source = folder();
-    if (!source || !waiting.size) return delivery;
+    if (!waiting.size) return delivery;
     delivery = delivery.then(async () => {
+      if (!waiting.size) return;
+      const source = await folder();
+      if (!source) return;
       const remote = join(source, 'diagnostics');
       for (const file of waiting) {
         waiting.delete(file);
