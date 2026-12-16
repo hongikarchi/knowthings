@@ -1,4 +1,4 @@
-import { join, isAbsolute } from 'node:path';
+import { join } from 'node:path';
 import { badInput, notFound } from '../shared/contracts.ts';
 import { questionId, questionLog, type Question } from '../shared/log.ts';
 import { openFile } from '../shared/open.ts';
@@ -6,7 +6,10 @@ import { read, save } from '../shared/settings.ts';
 import type { Call } from '../shared/core.ts';
 import type { Handler } from '../shared/http.ts';
 import { database } from './database.ts';
-import { connected, program } from './connection.ts';
+import { diagnostics } from './diagnostics.ts';
+import { program } from './connection.ts';
+import { publication } from './publication.ts';
+import { validFolders } from './folders.ts';
 import { conversations, history, page } from './questions.ts';
 
 type Answer = Question & {
@@ -19,15 +22,21 @@ const running = { code: 'request_running', message: '이미 진행 중인 요청
 
 export function readerApi(home: string, call: Call) {
   const file = join(home, 'settings.json');
-  let settings = read(file, { person: '', database_folder: '' });
-  let log = questionLog(home, settings.database_folder);
-  const db = database(home, call);
+  let settings = read(file, {
+    person: '',
+    database_folder: process.env.KNOWTHINGS_DATABASE_FOLDER ?? '',
+  });
+  let locate = publication(home, settings.database_folder);
+  let log = questionLog(home, settings.database_folder, locate);
+  const report = diagnostics(home, () => locate());
+  const db = database(home, call, report);
   let live: string | undefined;
   const pending = new Map<string, () => Promise<unknown>>();
   function refresh() {
-    if (!settings.database_folder) return;
-    void db.update(settings.database_folder).catch(() => {});
-    void log.sync().catch(() => {});
+    void report.sync();
+    if (!settings.person || !settings.database_folder) return;
+    void db.update(locate).catch(() => {});
+    void log.sync().catch(report.error);
   }
   const handle: Handler = async (op, input, progress) => {
     const { person, database_folder } = settings;
@@ -37,32 +46,35 @@ export function readerApi(home: string, call: Call) {
       case 'get_settings':
         return settings;
       case 'update_settings': {
-        if (!isAbsolute(input.database_folder) || !input.person.trim()) throw badInput;
+        if (!validFolders(input.database_folder) || !input.person.trim()) throw badInput;
         const changed = input.database_folder !== database_folder;
         if (changed && db.busy()) throw running;
         save(file, input);
         live = undefined;
         settings = input;
         if (changed) {
-          log = questionLog(home, input.database_folder);
+          locate = publication(home, input.database_folder);
+          void report.sync();
+          log = questionLog(home, input.database_folder, locate);
           if (db.state().database_version) refresh();
         }
         return settings;
       }
       case 'get_connection': {
-        const [ai_program, file_server] = await Promise.all([
-          program(),
-          connected(database_folder),
-        ]);
-        if (file_server) void current.sync().catch(() => {});
+        const [ai_program, folder] = await Promise.all([program(), locate()]);
+        const file_server = !!folder;
+        if (file_server) {
+          void report.sync();
+          void current.sync().catch(report.error);
+        }
         return { ai_program, file_server };
       }
       case 'get_database':
         return db.state();
       case 'copy_database':
-        return db.update(database_folder, progress);
+        return db.update(locate, progress);
       case 'open_file':
-        return openFile(call, input);
+        return openFile(call, input, await locate());
       case 'list_questions':
         return page(await current.list(), input);
       case 'list_conversations':
@@ -82,6 +94,7 @@ export function readerApi(home: string, call: Call) {
         const { request_id, conversation_id, widen, question } = input;
         if (pending.has(request_id)) throw running;
         const question_id = questionId();
+        const timing = report.question(question_id);
         let stopped = false;
         pending.set(request_id, async () => {
           stopped = true;
@@ -105,12 +118,15 @@ export function readerApi(home: string, call: Call) {
             op,
             { request: input, question_id, history: entries },
             (p) => {
+              if (p.attempted) return timing.attempt(p.attempted);
+              timing.step(p.step);
               if (typeof p.standalone === 'string') standalone = p.standalone;
               progress(p);
             },
             question_id,
           );
           const { can_widen, found, ...record } = answer;
+          timing.step('log');
           await current.append(person, {
             ...record,
             kind: 'question',
@@ -120,7 +136,11 @@ export function readerApi(home: string, call: Call) {
           });
           if (settings.person === person && current === log && answer.ai_program)
             live = answer.conversation_id;
+          timing.finish(answer);
           return answer;
+        } catch (e) {
+          timing.finish(undefined, e);
+          throw e;
         } finally {
           pending.delete(request_id);
         }
@@ -130,7 +150,10 @@ export function readerApi(home: string, call: Call) {
     }
   };
   return {
-    handle,
+    handle: report.monitor(handle),
+    diagnostics: report.export,
+    syncDiagnostics: report.sync,
+    startDiagnostics: report.start,
     refresh,
     restore: () => {
       live = undefined;

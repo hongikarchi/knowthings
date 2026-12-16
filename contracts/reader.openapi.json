@@ -707,7 +707,7 @@
         "required": ["database_folder", "person"],
         "additionalProperties": false,
         "properties": {
-          "database_folder": { "type": "string", "description": "Initially supplied at packaging time." },
+          "database_folder": { "type": "string", "description": "Ordered UNC or mapped drive addresses of one publication folder, separated by semicolons. Initially supplied at packaging time." },
           "person": { "type": "string", "description": "Display name for the log. Empty before setup only." }
         }
       },

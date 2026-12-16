@@ -6,6 +6,7 @@ import { pipeline } from 'node:stream/promises';
 import type { Call, Progress } from '../shared/core.ts';
 import { coreFailed, noServer, validPointer } from '../shared/contracts.ts';
 import { read, save } from '../shared/settings.ts';
+import type { diagnostics } from './diagnostics.ts';
 
 type Published = { name: string; sha256: string };
 type Pointer = { database: Published; model: Published };
@@ -52,13 +53,14 @@ async function copy(
     if (hash.digest('hex') !== file.sha256)
       throw { code: 'no_server', message: '받은 파일이 원본과 달라서 자료를 바꾸지 않았습니다.' };
     await rename(tmp, dest);
+    return stream.bytesRead;
   } finally {
     stream.destroy();
     await rm(tmp, { force: true });
   }
 }
 
-export function database(home: string, call: Call) {
+export function database(home: string, call: Call, metrics?: ReturnType<typeof diagnostics>) {
   const manifest = join(home, 'versions.json');
   let versions = read<Pointer[]>(manifest, []).filter((v) => validPointer(v));
   let active: State = { database_version: null, built_at: null, read_up_to: null };
@@ -75,7 +77,8 @@ export function database(home: string, call: Call) {
     for (const v of versions.toReversed()) {
       try {
         active = await open(v);
-      } catch {
+      } catch (error) {
+        metrics?.error(error);
         /* An unreadable copy can be replaced by the next refresh. */
       }
     }
@@ -118,9 +121,11 @@ export function database(home: string, call: Call) {
             () => false,
           ));
         if (!present) {
-          await copy(folder, local(file), file, report).catch((e) => {
+          const start = performance.now();
+          const bytes = await copy(folder, local(file), file, report).catch((e) => {
             throw e.code === 'no_server' ? e : noServer;
           });
+          metrics?.copy(!versions.length, what, bytes, (performance.now() - start) / 1000);
           added.push(local(file));
         }
         report(100);
@@ -146,15 +151,20 @@ export function database(home: string, call: Call) {
     return state();
   }
   let running: Promise<ReturnType<typeof state>> | undefined;
-  async function update(folder: string, notify?: Progress) {
+  async function update(folder: string | (() => Promise<string>), notify?: Progress) {
     if (notify) {
       listeners.add(notify);
       if (progress) notify(progress);
     }
     try {
-      running ??= refresh(folder).finally(() => {
-        running = undefined;
-      });
+      running ??= (typeof folder === 'string' ? refresh(folder) : folder().then(refresh))
+        .catch((e) => {
+          metrics?.error(e);
+          throw e;
+        })
+        .finally(() => {
+          running = undefined;
+        });
       return await running;
     } finally {
       if (notify) listeners.delete(notify);

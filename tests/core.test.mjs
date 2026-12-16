@@ -32,6 +32,10 @@ test('the two executables take different requests and share document access', ()
 
 test('reader: the window gets the rewrite and the documents before the checked answer', () => {
   const turn = { id: 'a', op: 'create_answer' };
+  const failure = { progress: { attempted: 'codex' } };
+  valid({ ...turn, ...failure });
+  assert.notDeepEqual(event('create_answer', failure), []);
+  invalid({ ...turn, progress: { attempted: 'codex', text: 'private' } });
   const request = { request_id: 'attempt', question: '언제?', conversation_id: 'q1' };
   const input = { request, question_id: 'q2' };
   valid({ ...turn, input });

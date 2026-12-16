@@ -23,4 +23,7 @@ test('while a new version is being copied the line says that', () => {
   expect(archiveNote(state)).toBe('새 자료를 받는 중');
   expect(archiveNote({ ...state, copying: false })).toContain('까지의 자료');
   expect(archiveNote({ ...state, readUpTo: null })).toBe('받은 자료 없음');
+  expect(archiveNote({ ...state, copying: false, serverDown: true })).toBe(
+    '사무실 네트워크 연결 필요',
+  );
 });

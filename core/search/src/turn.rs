@@ -280,6 +280,7 @@ pub fn answer(database: &Database, session: &mut Session, limit: &Limit, turn: &
         }
     }
     if answer["ai_program"].is_null() {
+        progress(json!({"attempted":session.program()}));
         answer["status"] = json!(if limit.check().is_err() { "ai_late" } else { "ai_failed" });
     } else {
         session.remember(&request["question"], &search["standalone"], &answer);
