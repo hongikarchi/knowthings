@@ -41,6 +41,7 @@ listen(
       console.log(url.origin);
     }),
   close,
+  api.prepareQuit,
 );
 const timer = setInterval(async () => {
   await (ready ??= start());

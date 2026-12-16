@@ -201,8 +201,21 @@ Three screens, and the first start. The menu holds, from the top: a new conversa
 The first start's values can be changed later under settings, which the menu opens.
 
 The Windows reader (ADR-017) has one window per user. Another launch brings it forward.
-Closing hides it in the tray. Quit stops the local server and its children and applies
-any update downloaded from this repository's GitHub Releases.
+It remembers its position, size and maximized state. Closing hides it in the tray,
+with a notice the first time. The tray menu offers **알것 열기**, 설정, PC를 켤 때 같이 켜기
+(off by default), the update, then 종료. Starting with Windows runs the server
+without showing the window. Uninstalling removes that startup entry.
+The icon is the ink mark on a white disc with a fine grey edge, just 삶 below 48 px.
+The tray follows the taskbar theme and display scale.
+
+Only in the Windows window, settings shows the version and shares the tray's
+startup switch and update action. The reader checks GitHub Releases a minute
+after launch, every six hours and on demand. The action shows checking and
+downloading while disabled, allows another check when current or after failure,
+and offers to update and restart once downloaded, with one notification.
+Quit stops the server and its children and applies a downloaded update without
+restarting. If an answer or a database copy (including an automatic one) is
+under way, the reader explains that it must finish before quitting or restarting.
 
 Settings explains automatic diagnostics in one sentence and saves a local copy on request.
 The reader keeps a daily JSON-lines file per PC locally and sends missing records to

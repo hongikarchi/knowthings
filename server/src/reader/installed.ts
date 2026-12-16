@@ -1,4 +1,5 @@
 import { dirname, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
 import { getAsset, isSea } from 'node:sea';
 import { reader } from '../shared/contracts.ts';
 
@@ -14,8 +15,12 @@ export function configure() {
   return root;
 }
 
-// The window signals once the server belongs to its Windows job.
-export function listen(start: () => void, close: () => void) {
+// The first line confirms job membership. Later lines request a safe exit.
+export function listen(start: () => void, close: () => void, prepareQuit: () => boolean) {
   if (!isSea()) return start();
-  process.stdin.once('data', start).once('end', close);
+  const shell = createInterface({ input: process.stdin, crlfDelay: Infinity });
+  shell.once('close', close).once('line', () => {
+    start();
+    shell.on('line', () => console.log(prepareQuit() ? 'ok' : 'busy'));
+  });
 }

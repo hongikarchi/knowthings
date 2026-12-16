@@ -4,6 +4,7 @@ import { ProgramFrame } from '../../components/program-frame/ProgramFrame';
 import { SideNavGroup, SideNavItem } from '../../components/side-nav/SideNav';
 import { conversation, emptyConversation, isRunning, type Turn } from '../../lib/conversation';
 import { readerApi } from '../../lib/reader-api';
+import { listenToShell, type ShellState } from '../../lib/reader-shell';
 import type { Rating } from '../../lib/reader-types';
 import { errorWords, useLoaded } from '../../lib/use-loaded';
 import { go, useRoute } from '../../lib/use-route';
@@ -26,6 +27,8 @@ const places = ['ask', 'projects', 'questions', 'settings'];
 /** The reader: its menu, and what must outlive a change of screen: the conversation and the open document. */
 export function ReaderApp() {
   const [place = 'ask', id] = useRoute();
+  const [shell, setShell] = useState<ShellState | null>(null);
+  useEffect(() => listenToShell(setShell), []);
   const [talk, dispatch] = useReducer(conversation, emptyConversation);
   const [draft, setDraft] = useState({ text: '', turn: 0 });
 
@@ -193,6 +196,7 @@ export function ReaderApp() {
           (id ? <QuestionDetail id={id} onAskAgain={startNew} /> : <Questions />)}
         {current === 'settings' && (
           <Settings
+            shell={shell}
             connection={connection}
             onSaved={() => {
               refresh();

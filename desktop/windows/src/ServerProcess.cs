@@ -16,7 +16,11 @@ internal sealed class ServerProcess : IDisposable
     private readonly SafeFileHandle job = CreateJobObject(IntPtr.Zero, null);
     private bool started;
 
-    public async Task<string> Start(Action lost)
+    public Task<string> Address { get; }
+
+    public ServerProcess(Action lost) => Address = Start(lost);
+
+    private async Task<string> Start(Action lost)
     {
         var folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "program");
         var start = new ProcessStartInfo(Path.Combine(folder, "server.exe"))
@@ -47,6 +51,20 @@ internal sealed class ServerProcess : IDisposable
         if (!Regex.IsMatch(origin ?? "", @"^http://127\.0\.0\.1:\d+$"))
             throw new InvalidDataException();
         return origin;
+    }
+
+    // The server checks for work and blocks new work in one turn.
+    public async Task<bool> PrepareQuit()
+    {
+        try { await Address; }
+        catch (Exception) { return true; } // A failed start has no work to protect.
+        if (!started || server.HasExited) return true;
+        try
+        {
+            server.StandardInput.WriteLine();
+            return await server.StandardOutput.ReadLineAsync() == "ok" || server.HasExited;
+        }
+        catch (IOException) { return server.HasExited; }
     }
 
     public void Dispose()

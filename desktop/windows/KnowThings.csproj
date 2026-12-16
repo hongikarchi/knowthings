@@ -17,6 +17,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4258.31" />
     <PackageReference Include="Velopack" Version="1.2.158" />
-    <EmbeddedResource Include="assets/tray-*.ico" LogicalName="%(Filename)%(Extension)" />
+    <Reference Include="System.Web.Extensions" />
+    <EmbeddedResource Include="assets/*.ico" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
