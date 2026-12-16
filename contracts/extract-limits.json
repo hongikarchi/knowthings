@@ -1,0 +1,6 @@
+{
+  "idleMs": 120000,
+  "totalMs": 7200000,
+  "maxBytes": 268435456,
+  "pdfMaxBytes": 805306368
+}

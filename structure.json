@@ -11,6 +11,18 @@
       "check": ["cargo clippy --workspace --all-targets -- -D warnings", "cargo test --workspace"]
     },
     {
+      "root": "extract",
+      "language": "typescript",
+      "why": "ADR-006: kordoc runs on Node.",
+      "check": "npm run check"
+    },
+    {
+      "root": "extract-dwg",
+      "language": "csharp",
+      "why": "ADR-006: ACadSharp runs on .NET.",
+      "check": ["dotnet test --disable-build-servers", "dotnet format --verify-no-changes --no-restore"]
+    },
+    {
       "root": "web",
       "template": "web",
       "language": "typescript",

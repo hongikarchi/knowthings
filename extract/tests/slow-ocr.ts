@@ -1,0 +1,26 @@
+// Keep PDF parsing and rasterisation real, but run without downloading OCR models.
+import { registerHooks } from 'node:module'
+import { setTimeout as wait } from 'node:timers/promises'
+import { parse as original, type ParseOptions } from 'kordoc'
+import limits from '../../contracts/extract-limits.json' with { type: 'json' }
+
+limits.idleMs = 4000
+let pages = 0
+export function parse(input: Buffer, options: ParseOptions) {
+  if (options.ocr !== true) return original(input, options)
+  return original(input, {
+    ...options,
+    ocr: async () => {
+      if (++pages === 64) await new Promise(() => {})
+      await wait(75)
+      return 'Moon report page ' + pages
+    },
+  })
+}
+
+registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === 'kordoc') return { url: import.meta.url, shortCircuit: true }
+    return next(specifier, context)
+  },
+})
