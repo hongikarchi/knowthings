@@ -1,0 +1,307 @@
+/* parts.deck.css: the parts only the 16:9 deck has. Source [B]: the deck's style blocks; each part names its rules.
+   Colours and fonts through roles. A size or a weight of the deck that no role covers is written as it is, with the
+   rule it comes from. The deck's printed pages (#deck .dk) are 1600 wide, so their lengths are multiplied by 1.2. */
+
+/* ---------- tabs [B] #plAlts: pills in a row; the one shown is filled ---------- */
+.layout-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.layout-tabs__item {
+  padding: 6px 14px;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  font-size: 14px;
+  line-height: var(--layout-leading-label);
+  font-weight: 700;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+button.layout-tabs__item {
+  cursor: pointer;
+}
+.layout-tabs__item[data-state='on'] {
+  background: var(--color-cta);
+  border-color: var(--color-cta);
+  color: var(--color-on-cta);
+}
+/* tabs as boxes of three lines with a sign between them [B] #mxAx: a name, what it is, what it holds; the ones not in
+   use are faint */
+.layout-tabs[data-kind='box'] {
+  flex-wrap: nowrap;
+  gap: 14px;
+}
+.layout-tabs[data-kind='box'] .layout-tabs__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 12px 7px;
+  background: none;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: var(--layout-weight-text);
+  text-align: left;
+  opacity: 0.38;
+}
+.layout-tabs[data-kind='box'] .layout-tabs__item[data-state='on'] {
+  border-color: var(--color-ink-3);
+  color: var(--color-ink);
+  opacity: 1;
+}
+.layout-tabs__name {
+  font-size: 15px;
+  font-weight: var(--layout-weight-number);
+  color: var(--color-ink);
+}
+.layout-tabs__line {
+  font-size: 12px;
+  color: var(--color-ink-3);
+}
+.layout-tabs__items {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--color-ink-2);
+}
+.layout-tabs__by {
+  font-style: normal;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--color-ink-3);
+}
+
+/* ---------- lines in columns, joined by threads [B] #flowBox, #flowLines, .fgl, .fkg, .fk, .fq, .fc ----------
+   A line names the lines it leads to: data-to="b1 b4" finds data-id="b1". The template's mount draws one path each
+   into the svg. Where the columns stand is the template's. */
+.layout-threads {
+  position: relative;
+}
+.layout-threads__svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.layout-threads__svg path {
+  fill: none;
+  stroke: var(--color-line);
+  stroke-width: 0.8;
+} /* #flowLines path; its grey has no role, the nearest is line */
+.layout-threads__svg path[data-state='on'] {
+  stroke: var(--color-ink);
+  stroke-width: 1.1;
+} /* #flowLines path.hot */
+.layout-threads__label {
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+} /* .fgl */
+.layout-threads__head {
+  font-size: 15px;
+  line-height: var(--layout-leading-label);
+  font-weight: var(--layout-weight-strong);
+} /* .fkg */
+.layout-threads__line {
+  width: fit-content;
+  max-width: 410px;
+  white-space: pre-line;
+  font-size: 17px;
+  line-height: 1.36;
+  font-weight: var(--layout-weight-text);
+  color: var(--color-ink-2);
+} /* .fk: the text carries its own line break */
+.layout-threads__point {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: fit-content;
+  font-size: 14px;
+  line-height: 1.25;
+  font-weight: 700;
+} /* .fq */
+.layout-threads__point i {
+  font-style: normal;
+  font-size: 10.5px;
+  color: var(--color-accent);
+  font-variant-numeric: tabular-nums;
+} /* its number: by eye from the screen */
+.layout-threads__end {
+  width: 360px;
+  white-space: pre-line;
+} /* .fc */
+.layout-threads__end small {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  font-weight: 700;
+  color: var(--color-accent);
+} /* the small line over it: by eye from the screen */
+.layout-threads__end b {
+  display: block;
+  font-size: 22px;
+  line-height: 1.28;
+  font-weight: var(--layout-weight-strong);
+}
+.layout-threads__end span {
+  display: block;
+  margin-top: 5px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--color-ink-3);
+}
+
+/* ---------- one line under the page, between the two buttons [B] .pcap ---------- */
+.layout-footline {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: calc(30px - var(--layout-margin-bottom));
+  transform: translateX(-50%);
+  width: min(900px, 100%);
+  min-height: 1.5em;
+  text-align: center;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--color-ink);
+}
+.layout-footline small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--color-ink-4);
+}
+
+/* ---------- the parts of a document as a list: a numeral, a name, a grey line [B] .fg, .fg small ---------- */
+.layout-chapters__item + .layout-chapters__item {
+  margin-top: 23px;
+} /* by eye: 63 from name to name on the screen, at the sheet's scale there */
+.layout-chapters__name {
+  display: flex;
+  gap: 10px;
+  font-size: 22px;
+  line-height: var(--layout-leading-label);
+  font-weight: var(--layout-weight-strong);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.layout-chapters__line {
+  display: block;
+  max-width: 600px;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--color-ink-4);
+}
+
+/* ---------- an index: a kind, its names, their page numbers [B] #deck .tocp .toc (x 1.2) ---------- */
+.layout-toc {
+  display: grid;
+  grid-template-columns: 276px minmax(0, 1fr) 72px;
+  row-gap: 48px;
+  font-size: 18.6px;
+  line-height: 1.5;
+}
+.layout-toc__kind {
+  padding-top: 6px;
+  font-weight: 600;
+}
+.layout-toc__names b {
+  display: block;
+  font-size: 24px;
+  line-height: 1.6;
+  font-weight: var(--layout-weight-text);
+}
+.layout-toc__pages b {
+  display: block;
+  line-height: 2.07;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- rows of a small key and a line; the row that answers is strong [B] #plL .why, .why i, .why.an ---------- */
+.layout-pairs__row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  margin-top: 6px;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--color-ink-3);
+}
+.layout-pairs__key {
+  padding-top: 3px;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-ink-4);
+}
+.layout-pairs__row[data-state='on'] .layout-pairs__text {
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+/* ---------- short points, each after an accent dot [B] #plBody .plText ul, li, li::before ---------- */
+.layout-points__item {
+  position: relative;
+  margin-bottom: 7px;
+  padding-left: 16px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--color-ink-2);
+}
+.layout-points__item:last-child {
+  margin-bottom: 0;
+}
+.layout-points__item::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.62em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+/* ---------- a picture with its name on a tag at its lower left [B] #plBody figure, figure.ref figcaption ---------- */
+.layout-tagged {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--layout-radius-picture);
+}
+.layout-tagged > .layout-picture {
+  border-radius: 0;
+}
+.layout-tagged__tag {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 7px 12px;
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-size: 12.5px;
+  line-height: var(--layout-leading-label);
+  font-weight: 600;
+}
+
+/* ---------- a wall of small pictures (the printed deck's page of all its references): twelve a row, close set,
+   square corners; a picture may take two columns. No rule of [B] draws it; counts and gap are by eye from that page ---------- */
+.layout-wall {
+  display: grid;
+  height: 100%;
+  grid-template-columns: repeat(var(--_cols, 12), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--_rows, 8), minmax(0, 1fr));
+  gap: 6px;
+}
+.layout-wall > .layout-picture {
+  border-radius: 0;
+}
+.layout-wall__wide {
+  grid-column: span 2;
+}

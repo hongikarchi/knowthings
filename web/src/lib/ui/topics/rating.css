@@ -1,0 +1,766 @@
+/* Topic: 평가 (Rating). One marked block per component. Semantic roles only.
+   Marks of opinion are ink: a filled star, a filled heart, a filled thumb; an empty star is a thin outline. What is
+   pressed stands on the press ground, in the same weight. Numbers are the text face with tabular figures. */
+
+/* ===== star-rating · 별점 =====
+   Figma: Rating / Star rating   Value=4|0|5  Size=M|S  State=Default|Disabled */
+.ui-star-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+}
+.ui-star-rating__star {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-s);
+  color: var(--color-line-control);
+  transition:
+    color var(--motion-fast),
+    transform var(--motion-fast);
+}
+.ui-star-rating__star .ui-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.ui-star-rating__star[data-on] {
+  color: var(--color-ink);
+}
+.ui-star-rating__star[data-on] .ui-icon {
+  fill: currentColor;
+}
+.ui-star-rating__star:active {
+  transform: scale(0.88);
+}
+.ui-star-rating__star:focus-visible {
+  outline-offset: 0;
+}
+.ui-star-rating__star:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ui-star-rating[data-size='s'] .ui-star-rating__star {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.ui-star-rating[data-size='s'] .ui-star-rating__star .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-star-rating__word {
+  min-width: 4.25rem;
+  margin-left: var(--space-2);
+  font-size: var(--type-label);
+  color: var(--color-ink-2);
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .ui-star-rating .ui-star-rating__star {
+    min-width: var(--size-hit-touch);
+    min-height: var(--size-hit-touch);
+  }
+}
+
+/* ===== rating-display · 평점 표시 =====
+   Figma: Rating / Rating display   Layout=Inline|Summary|Stars
+   The stars are filled to the exact fraction of the average. With Layout=Stars only the stars show (one person's
+   rating, as in the review card's head). */
+.ui-rating-display {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ui-rating-display__score {
+  font-size: var(--type-label);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.ui-rating-display__stars {
+  position: relative;
+  display: inline-flex;
+}
+.ui-rating-display__stars > span {
+  display: inline-flex;
+  gap: 0.0625rem;
+  color: var(--color-line-control);
+}
+.ui-rating-display__stars > span + span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--_fill);
+  overflow: hidden;
+  color: var(--color-ink);
+}
+.ui-rating-display__stars .ui-icon {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: currentColor;
+  stroke-width: 1.5;
+}
+.ui-rating-display__stars > span:first-child .ui-icon {
+  fill: none;
+}
+.ui-rating-display__count {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.ui-rating-display[data-layout='stars'] .ui-rating-display__score,
+.ui-rating-display[data-layout='stars'] .ui-rating-display__count {
+  display: none;
+}
+
+/* ===== rating-distribution · 평점 분포 =====
+   Figma: Rating / Rating distribution   Summary=False|True
+   One quiet bar per score. A pressed row keeps only that score: it stands on the press ground and the others
+   fade. */
+.ui-rating-distribution {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+}
+.ui-rating-distribution__sum {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+.ui-rating-distribution__sum > b {
+  font-size: var(--type-display);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.ui-rating-distribution__sum .ui-rating-display__score {
+  display: none;
+}
+.ui-rating-distribution__bars {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ui-rating-distribution__row {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr) 1.5rem;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 1.25rem;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-s);
+  transition:
+    background var(--motion-fast),
+    opacity var(--motion-fast);
+}
+.ui-rating-distribution__n {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  font-size: var(--type-small);
+  color: var(--color-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.ui-rating-distribution__n .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+  fill: currentColor;
+  color: var(--color-ink-3);
+}
+.ui-rating-distribution__bar {
+  display: block;
+  height: 0.375rem;
+  overflow: hidden;
+  background: var(--color-recessed);
+  border-radius: var(--radius-pill);
+}
+.ui-rating-distribution__bar > i {
+  display: block;
+  height: 100%;
+  background: var(--color-ink-2);
+  border-radius: var(--radius-pill);
+}
+.ui-rating-distribution__c {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ui-rating-distribution__row:hover {
+  background: var(--color-hover);
+}
+.ui-rating-distribution__row:focus-visible {
+  outline-offset: -2px;
+}
+.ui-rating-distribution__row[aria-pressed='true'] {
+  background: var(--color-press);
+}
+.ui-rating-distribution__row[aria-pressed='true'] span {
+  color: var(--color-ink);
+}
+.ui-rating-distribution[data-filtered] .ui-rating-distribution__row[aria-pressed='false'] {
+  opacity: 0.5;
+}
+
+/* ===== thumbs-rating · 좋아요 싫어요 =====
+   Figma: Rating / Thumbs rating   Selected=None|Up|Down */
+.ui-thumbs-rating {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+.ui-thumbs-rating__btn {
+  display: grid;
+  place-items: center;
+  width: var(--size-control);
+  height: var(--size-control);
+  background: var(--color-surface);
+  color: var(--color-ink-2);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  transition:
+    background var(--motion-fast),
+    color var(--motion-fast);
+}
+.ui-thumbs-rating__btn .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-thumbs-rating__btn:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-thumbs-rating__btn[aria-pressed='true'] {
+  color: var(--color-ink);
+  border-color: transparent;
+  background: var(--color-press);
+}
+.ui-thumbs-rating__btn[aria-pressed='true'] .ui-icon {
+  fill: currentColor;
+  fill-opacity: 0.2;
+}
+.ui-thumbs-rating__btn:active {
+  background: var(--color-press);
+}
+@media (pointer: coarse) {
+  .ui-thumbs-rating__btn {
+    min-width: var(--size-hit-touch);
+    min-height: var(--size-hit-touch);
+  }
+}
+
+/* ===== like-button · 좋아요 버튼 =====
+   Figma: Rating / Like button   Pressed=False|True  Count=True|False
+   The filter chip's pill with a heart; pressed, the heart is filled and the pill stands on the press ground. Its
+   count shows its digits, and a hidden copy with its words is what is read and copied. */
+.ui-like-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: var(--size-control-s);
+  padding: 0 var(--space-3);
+  background: var(--color-surface);
+  color: var(--color-ink-2);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  font-size: var(--type-label);
+  line-height: 1;
+  transition: background var(--motion-fast);
+  font-weight: 500;
+}
+.ui-like-button .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink-3);
+}
+.ui-like-button__count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+.ui-like-button__count > [aria-hidden] {
+  user-select: none;
+}
+.ui-like-button:hover {
+  background: var(--color-hover);
+}
+.ui-like-button[aria-pressed='true'] {
+  color: var(--color-ink);
+  border-color: transparent;
+  background: var(--color-press);
+}
+.ui-like-button[aria-pressed='true'] .ui-icon {
+  color: var(--color-ink);
+  fill: currentColor;
+}
+.ui-like-button.is-popped .ui-icon {
+  animation: ui-like-button-pop var(--motion-slow) var(--motion-ease);
+}
+@keyframes ui-like-button-pop {
+  40% {
+    transform: scale(1.3);
+  }
+}
+.ui-like-button:active {
+  background: var(--color-press);
+}
+@media (pointer: coarse) {
+  .ui-like-button {
+    min-width: var(--size-hit-touch);
+    min-height: var(--size-hit-touch);
+  }
+}
+
+/* ===== emoji-reactions · 반응 달기 =====
+   Figma: Rating / Reactions   State=Default|Reacted
+   Pills of a line face and a count; yours stands on the press ground. */
+.ui-emoji-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.ui-emoji-reactions__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.75rem;
+  padding: 0 var(--space-2);
+  background: var(--color-surface);
+  color: var(--color-ink-2);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  font-size: var(--type-small);
+  line-height: 1;
+  transition: background var(--motion-fast);
+  font-variant-numeric: tabular-nums;
+}
+.ui-rating-distribution__n > [aria-hidden='true'],
+.ui-rating-distribution__c > [aria-hidden='true'],
+.ui-emoji-reactions__count > [aria-hidden] {
+  user-select: none;
+}
+.ui-emoji-reactions__chip .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-emoji-reactions__chip:hover {
+  background: var(--color-hover);
+}
+.ui-emoji-reactions__chip[aria-pressed='true'] {
+  color: var(--color-ink);
+  border-color: transparent;
+  background: var(--color-press);
+}
+.ui-emoji-reactions__add {
+  position: relative;
+  display: inline-flex;
+}
+.ui-emoji-reactions__pick {
+  display: flex;
+  gap: 0.125rem;
+  width: max-content;
+  min-width: 0;
+  padding: var(--space-1);
+}
+.ui-emoji-reactions__pick button {
+  display: grid;
+  place-items: center;
+  width: var(--size-control-s);
+  height: var(--size-control-s);
+  border-radius: var(--radius-s);
+  color: var(--color-ink-2);
+}
+.ui-emoji-reactions__pick button .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-emoji-reactions__pick button:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-emoji-reactions__pick button:focus-visible {
+  outline-offset: -2px;
+}
+.ui-emoji-reactions__chip:active,
+.ui-emoji-reactions__pick button:active {
+  background: var(--color-press);
+}
+@media (pointer: coarse) {
+  .ui-emoji-reactions__chip,
+  .ui-emoji-reactions__pick button {
+    min-width: var(--size-hit-touch);
+    min-height: var(--size-hit-touch);
+  }
+}
+
+/* ===== nps-scale · NPS 척도 =====
+   Figma: Rating / NPS scale   Value=None|9|3
+   Eleven equal cells; the chosen one stands on the press ground, like a chosen chip. */
+.ui-nps-scale {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+}
+.ui-nps-scale__row {
+  display: flex;
+  gap: 0.125rem;
+}
+.ui-nps-scale__n {
+  flex: 1;
+  min-width: 0;
+  height: var(--size-control-s);
+  display: grid;
+  place-items: center;
+  background: var(--color-surface);
+  color: var(--color-ink-2);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  font-size: var(--type-label);
+  transition: background var(--motion-fast);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.ui-nps-scale__n:hover {
+  background: var(--color-hover);
+}
+.ui-nps-scale__n[aria-checked='true'] {
+  background: var(--color-press);
+  color: var(--color-ink);
+  border-color: transparent;
+}
+.ui-nps-scale__ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-nps-scale__ends[data-picked] {
+  justify-content: center;
+  color: var(--color-ink-2);
+}
+.ui-nps-scale__ends[data-picked] span {
+  display: none;
+}
+.ui-nps-scale__ends[data-picked]::after {
+  content: attr(data-picked);
+}
+.ui-nps-scale__n:active {
+  background: var(--color-press);
+}
+@media (pointer: coarse) {
+  .ui-nps-scale__n {
+    height: var(--size-hit-touch);
+  }
+}
+
+/* ===== review-card · 리뷰 카드 =====
+   Figma: Rating / Review card   Layout=Full|Compact */
+.ui-review-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  width: 100%;
+  padding: 0.625rem var(--space-3);
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+}
+.ui-review-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--type-body);
+}
+.ui-review-card__head b {
+  font-weight: 500;
+}
+.ui-review-card__date {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.ui-review-card__head .ui-rating-display {
+  margin-left: auto;
+}
+.ui-review-card__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--type-body);
+  line-height: 1.45;
+  color: var(--color-ink);
+}
+.ui-review-card[data-layout='compact'] .ui-review-card__text {
+  -webkit-line-clamp: 1;
+}
+.ui-review-card[data-expanded] .ui-review-card__text {
+  -webkit-line-clamp: unset;
+}
+.ui-review-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ui-review-card__more {
+  font-size: var(--type-label);
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  border-radius: 0.125rem;
+  font-weight: 500;
+}
+.ui-review-card__help {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.625rem;
+  padding: 0 0.625rem;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  font-size: var(--type-label);
+  color: var(--color-ink);
+  font-weight: 500;
+  background: var(--color-surface);
+}
+.ui-review-card__help .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+/* the count: its digits shown, its words hidden and read (a card drawn before the words has a bare span) */
+.ui-review-card__help > span,
+.ui-review-card__count {
+  font-variant-numeric: tabular-nums;
+}
+.ui-review-card__count > [aria-hidden] {
+  user-select: none;
+}
+.ui-review-card__help:hover {
+  background: var(--color-hover);
+}
+.ui-review-card__help[aria-pressed='true'] {
+  color: var(--color-ink);
+  border-color: transparent;
+  background: var(--color-press);
+}
+.ui-review-card__help:active {
+  background: var(--color-press);
+}
+@media (pointer: coarse) {
+  .ui-review-card__help,
+  .ui-review-card__more {
+    min-width: var(--size-hit-touch);
+    min-height: var(--size-hit-touch);
+  }
+}
+
+/* ===== rating-prompt · 평가 요청 =====
+   Figma: Rating / Rating prompt   State=Asking|Thanked
+   A question card that floats in a corner; it does not block the page. */
+.ui-rating-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 14rem;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-float);
+  animation: ui-rise var(--motion-slow) var(--motion-ease);
+}
+.ui-rating-prompt.is-leaving {
+  animation: ui-sink var(--motion-fast) ease-in forwards;
+}
+.ui-rating-prompt__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 1.25rem;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-rating-prompt__close {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-right: -0.25rem;
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+}
+.ui-rating-prompt__close .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.ui-rating-prompt__close:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-rating-prompt__title {
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+.ui-rating-prompt .ui-star-rating__word {
+  min-width: 0;
+  margin-left: var(--space-1);
+}
+.ui-rating-prompt__thanks {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.25rem;
+  font-size: var(--type-label);
+}
+.ui-rating-prompt__thanks[hidden] {
+  display: none;
+}
+.ui-rating-prompt__thanks .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ok);
+}
+/* five stars a finger wide, edge to edge of the card */
+@media (pointer: coarse) {
+  .ui-rating-prompt {
+    width: 15.5rem;
+  }
+}
+.ui-rating-prompt .ui-star-rating {
+  flex-wrap: wrap;
+}
+
+/* frames for the samples of this topic */
+.demo-rating-ask {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+.demo-rating-ask > b {
+  font-weight: 600;
+}
+.demo-rating-said {
+  min-height: 1rem;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.demo-rating-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 6.25rem;
+  overflow: hidden;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+}
+.demo-rating-frame[data-at='corner'] {
+  background: var(--color-ground);
+}
+.demo-rating-frame[data-at='corner'] .ui-rating-prompt {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+}
+.demo-rating-again {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-2);
+  font-size: var(--type-small);
+}
+.demo-rating-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 1.875rem;
+  padding: 0 0.25rem 0 var(--space-2);
+  border-bottom: var(--line-hair) solid var(--color-line-2);
+  font-size: var(--type-label);
+}
+.demo-rating-bar b {
+  font-weight: 600;
+}
+.demo-rating-rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 1.375rem;
+  padding: 0 var(--space-2);
+  border-bottom: var(--line-hair) solid var(--color-line-2);
+  font-size: var(--type-label);
+}
+.demo-rating-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+}
+.demo-rating-pic {
+  flex: none;
+  width: 3.25rem;
+  height: 2.5rem;
+  overflow: hidden;
+  border: var(--line-hair) solid var(--color-line-2);
+  border-radius: var(--radius-s);
+}
+.demo-rating-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--type-label);
+}
+.demo-rating-meta b {
+  font-weight: 500;
+}
+.demo-rating-meta span {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.demo-rating-note {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+}
+.demo-rating-note p {
+  margin-bottom: var(--space-2);
+  font-size: var(--type-label);
+  color: var(--color-ink-2);
+}
+.demo-rating-note b {
+  font-weight: 500;
+  color: var(--color-ink);
+}
+.demo-rating-nps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  font-size: var(--type-label);
+}
+.demo-rating-nps > b {
+  font-weight: 600;
+}
+@media (pointer: coarse) {
+  .demo-rating-bar {
+    min-height: 3rem;
+  }
+  .demo-rating-frame[data-at='corner'] {
+    height: 10rem;
+  }
+}

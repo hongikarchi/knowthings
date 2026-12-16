@@ -1,0 +1,403 @@
+/* Topic: 글자 다루기 (Type styles). One marked block per item. Semantic roles only.
+   A specimen of text sits under a small switch; the value the switch sets is written in mono at the
+   right of the switch. Everything else is the plain look: hairline boxes, grey steps of text. */
+
+/* ===== font-weight · 굵기 =====
+   Only the three weights of the look: 400, 500, 600. */
+.ui-font-weight {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+.ui-font-weight b {
+  font-size: var(--type-display);
+  line-height: 1.25;
+  font-weight: 400;
+  transition: font-weight var(--motion-slow) var(--motion-ease);
+}
+.ui-font-weight span {
+  font-size: var(--type-label);
+  color: var(--color-ink-2);
+  font-weight: 400;
+  transition: font-weight var(--motion-slow) var(--motion-ease);
+}
+[data-v='500'] > .ui-font-weight b,
+[data-v='500'] > .ui-font-weight span {
+  font-weight: 500;
+}
+[data-v='600'] > .ui-font-weight b,
+[data-v='600'] > .ui-font-weight span {
+  font-weight: 600;
+}
+
+/* ===== letter-spacing · 자간 =====
+   The base is the tracking role. Numbers and codes in mono stay at 0 whatever the text does. */
+.ui-letter-spacing {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+.ui-letter-spacing b {
+  font-size: var(--type-display);
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: var(--type-tracking);
+  white-space: nowrap;
+  transition: letter-spacing var(--motion-slow) var(--motion-ease);
+}
+.ui-letter-spacing .ui-mono {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+  white-space: pre;
+}
+[data-v='tight'] > .ui-letter-spacing b {
+  letter-spacing: -0.06em;
+} /* look: ok, the term shows tight tracking */
+[data-v='wide'] > .ui-letter-spacing b {
+  letter-spacing: 0.12em;
+} /* look: ok, the term shows wide tracking */
+
+/* ===== line-height · 행간 =====
+   Faint bands show each line box, so the space between lines can be seen. */
+.ui-line-height {
+  --_lh: 1.5;
+  font-size: var(--type-label);
+  line-height: var(--_lh);
+  color: var(--color-ink-2);
+  transition: line-height var(--motion-slow) var(--motion-ease);
+}
+[data-v='1.2'] > .ui-line-height {
+  --_lh: 1.2;
+}
+[data-v='1.8'] > .ui-line-height {
+  --_lh: 1.8;
+}
+.demo-type-bands {
+  background: repeating-linear-gradient(
+    180deg,
+    var(--color-ground-2) 0 calc(var(--_lh) * 1em),
+    transparent calc(var(--_lh) * 1em) calc(var(--_lh) * 2em)
+  );
+}
+
+/* ===== text-align · 정렬 ===== */
+.ui-text-align {
+  font-size: var(--type-label);
+  line-height: 1.5;
+  color: var(--color-ink-2);
+  padding: var(--space-1) var(--space-2);
+  border-left: var(--line-hair) solid var(--color-line);
+  border-right: var(--line-hair) solid var(--color-line);
+}
+[data-v='center'] > .ui-text-align {
+  text-align: center;
+}
+[data-v='right'] > .ui-text-align {
+  text-align: right;
+}
+[data-v='justify'] > .ui-text-align {
+  text-align: justify;
+}
+
+/* ===== truncation · 말줄임 =====
+   End: one line and an ellipsis. Two lines: clamp. Middle: the start shrinks, the end (the version
+   and the extension) is kept. The whole name is in the title. */
+.ui-truncation {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+}
+.ui-truncation > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  color: var(--color-ink-3);
+}
+.ui-truncation__text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+}
+.ui-truncation__all {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ui-truncation__head,
+.ui-truncation__tail {
+  display: none;
+  white-space: nowrap;
+}
+[data-v='clamp'] > .ui-truncation .ui-truncation__all {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  word-break: break-all;
+}
+[data-v='middle'] > .ui-truncation .ui-truncation__all {
+  display: none;
+}
+[data-v='middle'] > .ui-truncation .ui-truncation__head {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-v='middle'] > .ui-truncation .ui-truncation__tail {
+  display: block;
+  flex: none;
+}
+
+/* ===== text-decoration · 글자 장식 =====
+   A link is underlined; a done task is struck; a term is dotted; a misspelling is a wavy danger line
+   with its sign. */
+.ui-text-decoration {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  font-size: var(--type-label);
+}
+.ui-text-decoration li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.375rem;
+  border-bottom: var(--line-hair) solid var(--color-line-2);
+}
+.ui-text-decoration li:last-child {
+  border-bottom: 0;
+}
+.ui-text-decoration li > .ui-mono {
+  flex: none;
+  width: 5.25rem;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-text-decoration li > button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 1.25rem;
+  padding: 0 var(--space-1);
+  margin-left: calc(-1 * var(--space-1));
+  border-radius: var(--radius-s);
+}
+.ui-text-decoration li > button:hover {
+  background: var(--color-hover);
+}
+.ui-text-decoration li > button .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.ui-text-decoration__done .ui-icon {
+  color: var(--color-ink-4);
+}
+.ui-text-decoration__done[aria-pressed='true'] {
+  color: var(--color-ink-3);
+}
+.ui-text-decoration__done[aria-pressed='true'] span {
+  text-decoration: line-through;
+}
+.ui-text-decoration__done[aria-pressed='true'] .ui-icon {
+  color: var(--color-ok);
+}
+.ui-text-decoration__term {
+  text-decoration: underline dotted var(--color-ink-3);
+  text-underline-offset: 0.25em;
+  cursor: help;
+  border-radius: 0.125rem;
+}
+.ui-text-decoration__typo .ui-icon {
+  color: var(--color-danger);
+}
+.ui-text-decoration__typo span {
+  text-decoration: underline wavy var(--color-danger);
+  text-underline-offset: 0.25em;
+  text-decoration-thickness: var(--line-hair);
+}
+.ui-text-decoration__typo[data-fixed='true'] .ui-icon {
+  color: var(--color-ok);
+}
+.ui-text-decoration__typo[data-fixed='true'] span {
+  text-decoration: none;
+}
+
+/* ===== highlight · 하이라이트 =====
+   The pen is the warn colour made faint, the way the look marks a quoted passage; never the accent. */
+.ui-highlight {
+  --_pen: color-mix(in srgb, var(--color-warn) 30%, transparent);
+  font-size: var(--type-label);
+  line-height: 1.6;
+  color: var(--color-ink-2);
+}
+.ui-highlight__bit {
+  padding: 0 0.0625rem;
+  border-radius: 0.125rem;
+  background: transparent;
+  color: var(--color-ink);
+  cursor: pointer;
+  transition: background var(--motion-fast);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.ui-highlight__bit:hover {
+  background: var(--color-hover);
+}
+.ui-highlight__bit[aria-pressed='true'] {
+  background: var(--_pen);
+}
+.ui-highlight__hint {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+
+/* ===== tabular-numbers · 고정폭 숫자 =====
+   The same figures with proportional widths and with one width each; a hairline marks the right edge. */
+.ui-tabular-numbers {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  font-size: var(--type-body);
+  line-height: 1.3;
+}
+.ui-tabular-numbers > span {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 var(--space-2);
+}
+.ui-tabular-numbers > span > span:first-child {
+  font-size: var(--type-label);
+  color: var(--color-ink-3);
+}
+.ui-tabular-numbers > span:last-child {
+  margin-top: 0.125rem;
+  padding-top: 0.125rem;
+  border-top: var(--line-hair) solid var(--color-line);
+  font-weight: 600;
+}
+.ui-tabular-numbers__n {
+  padding-right: var(--space-1);
+  border-right: var(--line-hair) solid var(--color-ink-4);
+  font-variant-numeric: proportional-nums;
+}
+[data-v='tabular'] > .ui-tabular-numbers .ui-tabular-numbers__n {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== type-hierarchy · 글자 위계 =====
+   The five type roles, each with its size read from the role. A press flattens them to body. */
+.ui-type-hierarchy {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-s);
+  text-align: left;
+}
+.ui-type-hierarchy:hover {
+  background: var(--color-hover);
+}
+.ui-type-hierarchy > span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  line-height: 1.2;
+}
+.ui-type-hierarchy__text {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: font-size var(--motion-slow) var(--motion-ease);
+}
+.ui-type-hierarchy__val {
+  flex: none;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+[data-role='display'] .ui-type-hierarchy__text {
+  font-size: var(--type-display);
+  font-weight: 600;
+}
+[data-role='title'] .ui-type-hierarchy__text {
+  font-size: var(--type-title);
+  font-weight: 600;
+}
+[data-role='body'] .ui-type-hierarchy__text {
+  font-size: var(--type-body);
+}
+[data-role='label'] .ui-type-hierarchy__text {
+  font-size: var(--type-label);
+  color: var(--color-ink-2);
+}
+[data-role='small'] .ui-type-hierarchy__text {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-type-hierarchy[aria-pressed='true'] .ui-type-hierarchy__text {
+  font-size: var(--type-body);
+  font-weight: 400;
+  color: var(--color-ink);
+}
+
+/* ===== line-length · 글줄 길이 =====
+   One paragraph in three widths; the readout counts the letters of its first line. */
+.ui-line-length {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+.ui-line-length p {
+  width: 9rem;
+  padding: 0 var(--space-1);
+  font-size: var(--type-small);
+  line-height: 1.5;
+  color: var(--color-ink-2);
+  border-left: var(--line-hair) solid var(--color-line);
+  border-right: var(--line-hair) solid var(--color-line);
+  transition: width var(--motion-slow) var(--motion-ease);
+}
+[data-v='short'] > .ui-line-length p {
+  width: 4.5rem;
+}
+[data-v='long'] > .ui-line-length p {
+  width: 100%;
+}
+
+/* frames for the samples of this topic */
+.demo-type-switch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+.demo-type-switch__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.demo-type-switch__bar .ui-segmented-control .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.demo-type-switch__out {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}

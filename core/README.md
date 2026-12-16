@@ -31,6 +31,8 @@ harness ask <db> <build> <claude|codex|both> "<question>"
 harness judge <db> <build> <questions dir> <budget> <none|claude|codex|both> <out.jsonl> [half] [first n]
 harness report <out.jsonl> ...
 harness vector-check <db> <build> <count> <cpu|gpu>
+harness passages <db> <build> <questions dir> <gold spans.tsv> <budget> <out.jsonl>   # where the answering passage ranks (ADR-012)
+harness recall <db> <build> <questions dir> <out.jsonl>                                # where the answering document ranks (ADR-013)
 ```
 
 `judge` appends one JSON line per question and skips questions already in the file, so a run

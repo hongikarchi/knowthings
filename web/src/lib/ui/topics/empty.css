@@ -1,0 +1,349 @@
+/* Topic: 빈 화면 (Empty states). Semantic roles only.
+   One shared layout, .ui-empty-state, is written once: a quiet icon in its box, one line, a note, one action.
+   No drawing and no colour: an empty place is a fact, not an event. Each item is that
+   layout in one situation; the root of each carries both classes, class="ui-<id> ui-empty-state",
+   and a marked block below holds only what its situation adds. */
+
+/* ===== shared layout: .ui-empty-state =====
+   Figma: Empty states / <Item>   Layout=Stack|Row
+   The icon in a small quiet box at the middle radius, the line as a title in ink at
+   weight 500, a quiet note under it, then the action. No drawing and no colour. Stack is the form for a whole
+   screen or panel; row is the small form for a strip, with the title at the body size. */
+.ui-empty-state {
+  display: grid;
+  grid-template-columns: minmax(0, auto);
+  justify-content: center;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-3);
+  min-width: 0;
+  color: var(--color-ink-3);
+  text-align: center;
+}
+.ui-empty-state__icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-m);
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-empty-state__icon > .ui-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.ui-empty-state__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+.ui-empty-state__text {
+  font-size: var(--type-title);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--color-ink);
+  text-wrap: balance;
+}
+.ui-empty-state__text b {
+  font-weight: 600;
+}
+.ui-empty-state__note {
+  font-size: var(--type-body);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.ui-empty-state__action {
+  display: flex;
+  flex-wrap: wrap; /* several ways on, on a narrow screen */
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.ui-empty-state[data-layout='row'] {
+  grid-template-columns: auto minmax(0, auto);
+  justify-items: start;
+  align-items: start;
+  text-align: left;
+}
+.ui-empty-state[data-layout='row'] > .ui-empty-state__icon {
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-s);
+}
+.ui-empty-state[data-layout='row'] > .ui-empty-state__icon > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-empty-state[data-layout='row'] > .ui-empty-state__body {
+  align-items: flex-start;
+  gap: 0;
+}
+.ui-empty-state[data-layout='row'] .ui-empty-state__text {
+  font-size: var(--type-body);
+}
+.ui-empty-state[data-layout='row'] .ui-empty-state__note {
+  font-size: var(--type-small);
+  line-height: 1.4;
+}
+.ui-empty-state[data-layout='row'] .ui-empty-state__action {
+  justify-content: start;
+  margin-top: var(--space-2);
+}
+/* the action while it is working: its icon turns */
+.ui-empty-state[data-state='retrying'] .ui-empty-state__action .ui-icon {
+  animation: ui-spin 0.8s linear infinite;
+}
+
+/* ===== first-use-empty · 첫 사용 빈 화면 =====
+   Figma: Empty states / First-use empty state   Layout=Stack|Row
+   Nothing of its own. The note says what the place will hold; the action is the primary one: here it is the only
+   way forward. */
+
+/* ===== no-search-results · 검색 결과 없음 =====
+   Figma: Empty states / No search results   Layout=Row|Stack
+   The searched word comes back in the line, cut short when it is long; the note says what to try next. */
+.ui-no-search-results .ui-empty-state__text b {
+  display: inline-block;
+  max-width: 6.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+/* ===== no-filter-results · 필터 결과 없음 =====
+   Figma: Empty states / No filter results   Layout=Row|Stack
+   The note names the filters that are on. */
+.ui-no-filter-results .ui-empty-state__note b {
+  font-weight: 500;
+  color: var(--color-ink-2);
+}
+
+/* ===== offline-state · 오프라인 화면 =====
+   Figma: Empty states / Offline state   Layout=Stack|Row  State=Default|Retrying|Failed
+   A retry that fails says so in the line; nothing shakes. */
+.ui-offline-state[data-state='failed'] .ui-empty-state__text {
+  animation: ui-fade var(--motion-slow);
+}
+
+/* ===== permission-request · 권한 요청 화면 =====
+   Figma: Empty states / Permission request   Layout=Row|Stack  State=Default|Denied
+   Refused, the sign stands back in the quiet ink (it still reads on its box); the line says so in words. */
+.ui-permission-request[data-state='denied'] .ui-empty-state__icon {
+  color: var(--color-ink-3);
+}
+
+/* ===== all-done · 모두 완료 =====
+   Figma: Empty states / All done   Layout=Stack|Row
+   Calm: a check, the line, how many were done in the note. No celebration. */
+.ui-all-done .ui-empty-state__note {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== after-delete · 지운 뒤 빈 화면 =====
+   Figma: Empty states / After-delete empty state   Layout=Stack|Row
+   Nothing of its own. The action is the way back. */
+
+/* ===== gone-state · 사라진 것 화면 =====
+   Figma: Empty states / Gone state   Reason=Broken link|Deleted|Ended  Layout=Stack|Row
+   The shared layout as it is: a quiet grey icon (not the error's red), the line, when or why, and a way elsewhere. */
+
+/* ===== error-state · 오류 화면 =====
+   Figma: Empty states / Error state   Layout=Row|Stack  State=Default|Retrying
+   The only item with a state colour, and it comes with its sign. The note says what went wrong;
+   the code is in the words of the machine. */
+.ui-error-state .ui-empty-state__icon {
+  color: var(--color-danger);
+}
+.ui-error-state .ui-empty-state__note code {
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  font-size: var(--type-small);
+}
+
+/* ===== locked-state · 잠긴 화면 =====
+   Figma: Empty states / Locked state   Layout=Row|Stack  State=Locked|Unlocked
+   The note says what opens it. Unlocked swaps the icon; the line follows. */
+.ui-locked-state[data-state='unlocked'] .ui-empty-state__icon {
+  color: var(--color-ink-2);
+}
+
+/* frames for the samples of this topic: a piece of a screen that is either empty or filled */
+.demo-empty-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 6.375rem;
+  overflow: hidden;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+}
+.demo-empty-screen > .ui-empty-state {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--space-2);
+  animation: ui-fade var(--motion-slow);
+}
+/* the stack is the form for a whole screen: on this small piece of one its icon and words are drawn at two thirds
+   of their size and the gaps are closed; the action keeps its size, and with it a finger's target */
+.demo-empty-screen > .ui-empty-state[data-layout='stack'],
+.demo-empty-screen > .ui-empty-state[data-layout='stack'] > .ui-empty-state__body {
+  gap: var(--space-1);
+}
+.demo-empty-screen
+  > .ui-empty-state[data-layout='stack']
+  :is(.ui-empty-state__icon, .ui-empty-state__text, .ui-empty-state__note) {
+  zoom: 0.66;
+}
+.demo-empty-screen > .ui-empty-state[data-layout='stack'] .ui-empty-state__action {
+  margin-top: 0;
+}
+.demo-empty-screen[data-view='filled'] > .ui-empty-state,
+.demo-empty-screen[data-view='empty'] > .demo-empty-filled {
+  display: none;
+}
+.demo-empty-filled {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.demo-empty-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 1.625rem;
+  padding: 0 0 0 var(--space-2);
+  border-bottom: var(--line-hair) solid var(--color-line);
+  background: var(--color-ground-2);
+  font-size: var(--type-label);
+  white-space: nowrap;
+}
+.demo-empty-head b {
+  font-weight: 600;
+}
+.demo-empty-head i {
+  font-style: normal;
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.demo-empty-head .ui-button {
+  margin-left: auto;
+}
+.demo-empty-head .ui-button:focus-visible,
+.demo-empty-row button:focus-visible {
+  outline-offset: -2px;
+}
+.demo-empty-head .ui-button[data-busy='true'] .ui-icon {
+  animation: ui-spin 0.7s linear infinite;
+}
+.demo-empty-list {
+  padding: 0 var(--space-1);
+}
+.demo-empty-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 1.5625rem;
+  padding: 0 var(--space-1);
+  border-bottom: var(--line-hair) solid var(--color-line-2);
+  font-size: var(--type-label);
+  animation: ui-rise var(--motion-slow) var(--motion-ease) backwards;
+}
+.demo-empty-row:last-child {
+  border-bottom: 0;
+}
+.demo-empty-row:nth-child(2) {
+  animation-delay: 50ms;
+}
+.demo-empty-row:nth-child(3) {
+  animation-delay: 100ms;
+}
+.demo-empty-row > .ui-icon {
+  color: var(--color-ink-3);
+}
+.demo-empty-row > span,
+.demo-empty-row > label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.demo-empty-row > i {
+  font-style: normal;
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.demo-empty-row button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+}
+.demo-empty-row button:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+/* the head of the search sample: a small field that stays while the body changes; caret only, no ring */
+.demo-empty-find {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 1.625rem;
+  padding: 0 var(--space-2);
+  border-bottom: var(--line-hair) solid var(--color-line);
+  color: var(--color-ink-3);
+  font-size: var(--type-label);
+  cursor: text;
+  transition: border-color var(--motion-fast);
+}
+.demo-empty-find input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-ink);
+  appearance: none;
+  -webkit-appearance: none;
+}
+/* under a finger: the field's touch size (type/input-touch, as the well of form.css), so iOS Safari does not zoom into it */
+@media (pointer: coarse) {
+  .demo-empty-find input {
+    font-size: var(--type-input-touch);
+  }
+}
+.demo-empty-find input::-webkit-search-cancel-button {
+  display: none;
+}
+.demo-empty-find:focus-within {
+  border-bottom-color: var(--color-ink-4);
+}
+/* the head of the filter sample: the filters that are on */
+.demo-empty-chips {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 2rem;
+  padding: 0 var(--space-1);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}

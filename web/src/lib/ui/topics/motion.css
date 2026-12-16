@@ -1,0 +1,396 @@
+/* Topic: 움직임 (Motion). One marked block per term. Semantic roles only.
+   Every frame rests on the end of its movement and plays it once per press. The curve, the duration
+   and the gap come from the item's spec as --_ease, --_dur and --_gap on the frame (motion.ts), so the
+   drawing, the figures in the panel and the movement are the same numbers. The cell prints no figures.
+   Ink only; nothing loops. */
+
+/* ===== ease-in · 이즈 인 =====
+   Slow start, fast end: the eased dot lags the even one and catches up at the end. */
+.demo-motion[data-for='ease-in'] {
+  --_to: calc(100% - 0.75rem);
+}
+
+/* ===== ease-out · 이즈 아웃 =====
+   Fast start, slow end: the eased dot runs ahead and settles gently. */
+.demo-motion[data-for='ease-out'] {
+  --_to: calc(100% - 0.75rem);
+}
+
+/* ===== spring · 스프링 =====
+   The dot passes the mark, comes back and settles; the mark shows where it rests.
+   Its figure in the panel reads spring(mass, stiffness, damping). */
+.demo-motion[data-for='spring'] {
+  --_to: calc(78% - 0.75rem);
+}
+
+/* ===== bounce · 바운스 =====
+   The ball falls to the floor and bounces lower each time. */
+.demo-motion__drop {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-bottom: var(--line-hair) solid var(--color-ink-3);
+}
+.demo-motion__drop i {
+  position: absolute;
+  left: calc(50% - 0.375rem);
+  bottom: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+}
+.demo-motion[data-run] .demo-motion__drop i {
+  animation: demo-motion-drop var(--_dur) var(--_ease) both;
+}
+@keyframes demo-motion-drop {
+  from {
+    bottom: calc(100% - 0.75rem);
+  }
+  to {
+    bottom: 0;
+  }
+}
+
+/* ===== stagger · 스태거 =====
+   The same rise for each row, each a fixed gap after the one before. */
+.demo-motion__rows {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
+  height: 100%;
+}
+.demo-motion__rows i {
+  display: block;
+  height: 0.375rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-ink-3);
+}
+.demo-motion__rows i:nth-child(2n) {
+  width: 80%;
+}
+.demo-motion__rows i:nth-child(3) {
+  width: 90%;
+}
+.demo-motion[data-run] .demo-motion__rows i {
+  animation: demo-motion-rise var(--_dur) var(--_ease) calc(var(--_i) * var(--_gap)) both;
+}
+@keyframes demo-motion-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+.demo-motion[data-for='stagger'] .demo-motion__plot rect {
+  fill: var(--color-ink-3);
+  stroke: none;
+}
+
+/* ===== fade · 페이드 =====
+   Only the opacity changes; the note stays where it is. */
+.demo-motion__toast {
+  position: absolute;
+  left: 50%;
+  bottom: 0.375rem;
+  transform: translateX(-50%);
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--color-cta);
+  color: var(--color-on-cta);
+  font-size: var(--type-small);
+  white-space: nowrap;
+}
+.demo-motion[data-run] .demo-motion__toast {
+  animation: demo-motion-fade var(--_dur) var(--_ease) both;
+}
+@keyframes demo-motion-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ===== slide · 슬라이드 =====
+   A panel comes in from the edge; what lies behind it does not move. */
+.demo-motion__panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: 55%;
+  padding: 0.25rem 0.375rem;
+  background: var(--color-surface);
+  border-left: var(--line-hair) solid var(--color-line);
+  box-shadow: var(--shadow-float);
+}
+.demo-motion__panel b {
+  font-size: var(--type-small);
+  font-weight: 600;
+}
+.demo-motion__panel .demo-lines {
+  margin: 0.25rem 0 0;
+}
+.demo-motion[data-run] .demo-motion__panel {
+  animation: demo-motion-slide var(--_dur) var(--_ease) both;
+}
+@keyframes demo-motion-slide {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+/* ===== zoom-transition · 줌 전환 =====
+   The next screen grows from the middle while it fades in. */
+.demo-motion__tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.25rem;
+  padding: 0.375rem;
+}
+.demo-motion__tiles i {
+  height: 1.25rem;
+  border-radius: var(--radius-s);
+  background: var(--color-ground-2);
+  border: var(--line-hair) solid var(--color-line);
+}
+.demo-motion__zoomed {
+  position: absolute;
+  inset: 0.25rem;
+  overflow: hidden;
+  border: var(--line-hair) solid var(--color-line-2);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+}
+.demo-motion__zoomed .ui-pic {
+  width: 100%;
+  height: 100%;
+}
+.demo-motion[data-run] .demo-motion__zoomed {
+  animation: demo-motion-zoom var(--_dur) var(--_ease) both;
+}
+@keyframes demo-motion-zoom {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+/* ===== shared-element-transition · 공유 요소 전환 =====
+   One picture: small in the list, large at the top of the detail. Its place and size move;
+   the rows fade out and the detail's text fades in around it. */
+.demo-motion__list {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.375rem;
+  transition: opacity var(--motion-fast);
+}
+.demo-motion__list i {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 0.875rem;
+}
+.demo-motion__list i::before {
+  content: '';
+  flex: none;
+  width: 1.25rem;
+  height: 100%;
+  border-radius: var(--radius-s);
+  background: var(--color-ground-2);
+}
+.demo-motion__list i::after {
+  content: '';
+  flex: 1;
+  height: 0.25rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-line);
+}
+.demo-motion__detail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 55%;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.125rem 0.375rem;
+  opacity: 0;
+  transition: opacity var(--motion-fast);
+}
+.demo-motion__detail b {
+  font-size: var(--type-small);
+  font-weight: 600;
+}
+.demo-motion__detail .demo-lines {
+  margin: 0.125rem 0 0;
+}
+.demo-motion__shared {
+  position: absolute;
+  left: 0.375rem;
+  top: 0.375rem;
+  width: 1.25rem;
+  height: 0.875rem;
+  overflow: hidden;
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  transition:
+    left var(--_dur) var(--_ease),
+    top var(--_dur) var(--_ease),
+    width var(--_dur) var(--_ease),
+    height var(--_dur) var(--_ease),
+    border-radius var(--_dur) var(--_ease);
+}
+.demo-motion__shared .ui-pic {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.demo-motion[data-view='detail'] .demo-motion__shared {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 55%;
+  border-radius: 0;
+}
+.demo-motion[data-view='detail'] .demo-motion__list {
+  opacity: 0;
+}
+.demo-motion[data-view='detail'] .demo-motion__detail {
+  opacity: 1;
+  transition-delay: calc(var(--_dur) / 2);
+}
+
+/* frames for the samples of this topic */
+.demo-motion {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 6.25rem;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--motion-fast);
+}
+.demo-motion:hover {
+  border-color: var(--color-ink-3);
+}
+.demo-motion__row {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-3);
+  padding-right: var(--space-3);
+}
+.demo-motion__area {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.demo-motion__again {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  color: var(--color-ink-4);
+  transition: color var(--motion-fast);
+}
+.demo-motion__again .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.demo-motion:hover .demo-motion__again {
+  color: var(--color-ink-2);
+}
+/* the drawn curve: time to the right, progress up, the even speed dashed */
+.demo-motion__plot {
+  flex: none;
+  width: 3.25rem;
+  height: 3.25rem;
+  align-self: center;
+  overflow: visible;
+  border-left: var(--line-hair) solid var(--color-line);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.demo-motion__plot path {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: var(--line-strong);
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+.demo-motion__plot path.demo-motion__even {
+  stroke: var(--color-ink-4);
+  stroke-width: var(--line-hair);
+  stroke-dasharray: 2 2;
+}
+/* two rails: above, a hollow dot at an even speed; below, the eased dot; a tick where they stop */
+.demo-motion__rail {
+  position: relative;
+  display: block;
+  height: 50%;
+}
+.demo-motion__rail::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: var(--line-hair) solid var(--color-line);
+}
+.demo-motion__rail::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 0.5rem);
+  left: calc(var(--_to) + 0.375rem);
+  height: 1rem;
+  border-left: var(--line-hair) solid var(--color-ink-3);
+}
+.demo-motion__rail i {
+  position: absolute;
+  top: calc(50% - 0.375rem);
+  left: var(--_to);
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+}
+.demo-motion__rail[data-even] i {
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-ink-3);
+}
+.demo-motion__rail[data-even]::after {
+  display: none;
+}
+.demo-motion[data-run] .demo-motion__rail i {
+  animation: demo-motion-travel var(--_dur) var(--_ease) both;
+}
+.demo-motion[data-run] .demo-motion__rail[data-even] i {
+  animation-timing-function: linear;
+}
+@keyframes demo-motion-travel {
+  from {
+    left: 0;
+  }
+  to {
+    left: var(--_to);
+  }
+}
+/* a small screen for the demos that move a whole piece */
+.demo-motion__screen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--color-ground);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+}

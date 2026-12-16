@@ -1,0 +1,1050 @@
+/* Topic: 화면 배치 (Layout). One marked block per item. Semantic roles only.
+   The drawings are measured drawings: a hairline page frame, faint column bands, blocks outlined in
+   a darker grey, dimension brackets with small labels. Sizes of the work-screen frame are the
+   layout roles times one scale factor, so the frame stays to scale under any theme. */
+
+/* ===== layout-grid · 레이아웃 그리드 =====
+   Figma: Layout / Layout grid   Split=12|6 6|4 4 4|8 4|3 9  Width=Desktop|Tablet|Phone
+   Drawn at a quarter of the real margin and gutter; the labels give the real values. */
+.ui-layout-grid {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  --_n: 12;
+  --_m: calc(var(--space-6) / 4);
+  --_g: calc(var(--space-5) / 4);
+  --_w: 100%;
+}
+.ui-layout-grid[data-width='tablet'] {
+  --_n: 8;
+  --_m: calc(var(--space-5) / 4);
+  --_g: calc(var(--space-4) / 4);
+  --_w: 70%;
+}
+.ui-layout-grid[data-width='phone'] {
+  --_n: 4;
+  --_m: calc(var(--space-4) / 4);
+  --_g: calc(var(--space-3) / 4);
+  --_w: 44%;
+}
+.ui-layout-grid > span {
+  width: var(--_w);
+  margin: 0 auto;
+  transition: width var(--motion-slow) var(--motion-ease);
+}
+.ui-layout-grid__marks,
+.ui-layout-grid__cols,
+.ui-layout-grid__blocks {
+  display: grid;
+  grid-template-columns: repeat(var(--_n), minmax(0, 1fr));
+  column-gap: var(--_g);
+  padding: 0 var(--_m);
+}
+.ui-layout-grid__marks {
+  height: 1rem;
+  font-size: var(--type-small);
+  line-height: 1;
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+.ui-layout-grid__mark {
+  position: relative;
+}
+.ui-layout-grid__mark > span {
+  position: absolute;
+}
+.ui-layout-grid__mark .ui-mono {
+  margin-left: 0.1875rem;
+  color: var(--color-ink-2);
+}
+.ui-layout-grid__mark::after {
+  content: '';
+  position: absolute;
+  height: 0.25rem;
+  border: var(--line-hair) solid var(--color-ink-3);
+}
+.ui-layout-grid__marks[data-row='top'] .ui-layout-grid__mark > span {
+  top: 0;
+}
+.ui-layout-grid__marks[data-row='top'] .ui-layout-grid__mark::after {
+  bottom: 0;
+  border-bottom: 0;
+}
+.ui-layout-grid__marks[data-row='bottom'] .ui-layout-grid__mark > span {
+  bottom: 0;
+}
+.ui-layout-grid__marks[data-row='bottom'] .ui-layout-grid__mark::after {
+  top: 0;
+  border-top: 0;
+}
+/* margin: the bracket spans the margin, the words start at the page edge */
+.ui-layout-grid__mark[data-is='margin'] {
+  grid-column: 1;
+}
+.ui-layout-grid__mark[data-is='margin'] > span {
+  left: calc(-1 * var(--_m));
+}
+.ui-layout-grid__mark[data-is='margin']::after {
+  left: calc(-1 * var(--_m));
+  width: var(--_m);
+}
+/* column: the bracket spans the last column, the words end at its right edge */
+.ui-layout-grid__mark[data-is='column'] > span {
+  right: 0;
+}
+.ui-layout-grid__mark[data-is='column']::after {
+  left: 0;
+  right: 0;
+}
+/* gutter: the bracket spans the gap after the first column, the words start just past it */
+.ui-layout-grid__mark[data-is='gutter'] {
+  grid-column: 1;
+}
+.ui-layout-grid__mark[data-is='gutter'] > span {
+  left: calc(100% + var(--_g) + 0.25rem);
+}
+.ui-layout-grid__mark[data-is='gutter']::after {
+  left: 100%;
+  width: var(--_g);
+}
+.ui-layout-grid__frame {
+  position: relative;
+  display: block;
+  height: 2.5rem;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  transition: border-color var(--motion-fast);
+}
+.ui-layout-grid__cols {
+  position: absolute;
+  inset: 0;
+}
+.ui-layout-grid__cols i {
+  background: var(--color-hover);
+}
+.ui-layout-grid__blocks {
+  position: absolute;
+  inset: 0.25rem 0;
+  grid-auto-rows: minmax(0, 1fr);
+  row-gap: 0.125rem;
+}
+.ui-layout-grid__blocks i {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--color-selected);
+  border: var(--line-hair) solid var(--color-ink-3);
+  border-radius: 0.125rem;
+  font-style: normal;
+  font-size: var(--type-small);
+  line-height: 1;
+  color: var(--color-ink-2);
+  animation: ui-fade var(--motion-slow) var(--motion-ease);
+}
+
+/* ===== column-splits · 단 나누기 =====
+   Figma: Layout / Column splits   Split=1 1|2 1|1 2|1 1 1|1 1 1 1 */
+.ui-column-splits {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 5.75rem;
+  overflow: hidden;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+}
+.ui-column-splits__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 1.375rem;
+  padding: 0 var(--space-2);
+  background: var(--color-ground-2);
+  border-bottom: var(--line-hair) solid var(--color-line);
+  font-size: var(--type-label);
+}
+.ui-column-splits__head b {
+  font-weight: 600;
+}
+.ui-column-splits__head .ui-mono {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-column-splits__body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+.ui-column-splits[data-split='2-1'] .ui-column-splits__body {
+  grid-template-columns: 2fr 1fr;
+}
+.ui-column-splits[data-split='1-2'] .ui-column-splits__body {
+  grid-template-columns: 1fr 2fr;
+}
+.ui-column-splits[data-split='1-1-1'] .ui-column-splits__body {
+  grid-template-columns: repeat(3, 1fr);
+}
+.ui-column-splits[data-split='1-1-1-1'] .ui-column-splits__body {
+  grid-template-columns: repeat(4, 1fr);
+}
+.ui-column-splits__block {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  animation: ui-fade var(--motion-slow) var(--motion-ease);
+}
+.ui-column-splits__block b {
+  font-size: var(--type-small);
+  font-weight: 600;
+  color: var(--color-ink-2);
+  white-space: nowrap;
+}
+.ui-column-splits__block .demo-lines {
+  margin: var(--space-1) 0 0;
+}
+
+/* ===== spacing-scale · 간격 체계 =====
+   The real steps of space drawn as squares on a ruler, each with its value above and its step below. */
+.ui-spacing-scale {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+}
+.ui-spacing-scale__ruler {
+  display: flex;
+  align-items: flex-end;
+}
+.ui-spacing-scale__step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.125rem;
+  padding: 0.125rem 0.25rem 0;
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+  transition: background var(--motion-fast);
+}
+.ui-spacing-scale__step:hover {
+  background: var(--color-hover);
+}
+.ui-spacing-scale__step:focus-visible {
+  outline-offset: -2px;
+}
+.ui-spacing-scale__val {
+  font-size: var(--type-small);
+  line-height: 1;
+  color: var(--color-ink-3);
+}
+.ui-spacing-scale__step i {
+  display: block;
+  flex: none;
+  background: var(--color-press);
+  box-shadow: inset 0 0 0 var(--line-hair) var(--color-line);
+  transition: background var(--motion-fast);
+}
+.ui-spacing-scale__n {
+  align-self: stretch;
+  margin: 0 -0.25rem;
+  padding-top: 0.125rem;
+  border-top: var(--line-hair) solid var(--color-ink-3);
+  font-size: var(--type-small);
+  line-height: 1;
+  text-align: center;
+  color: var(--color-ink-3);
+}
+.ui-spacing-scale__step[aria-checked='true'] i {
+  background: var(--color-ink-2);
+  box-shadow: none;
+}
+.ui-spacing-scale__step[aria-checked='true'] .ui-spacing-scale__val,
+.ui-spacing-scale__step[aria-checked='true'] .ui-spacing-scale__n {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.ui-spacing-scale__say {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  height: 1rem;
+  font-size: var(--type-label);
+  color: var(--color-ink-2);
+  white-space: nowrap;
+}
+.ui-spacing-scale__say .ui-mono {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-spacing-scale__say .ui-mono + .ui-mono {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+/* ===== single-column · 1단 레이아웃 =====
+   One column of a fixed most width, centred; the sides give way when the screen narrows. */
+.ui-single-column.demo-screen {
+  align-items: center;
+  background: var(--color-ground-2);
+  transition: width var(--motion-slow) var(--motion-ease);
+}
+.ui-single-column__bar {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 1.125rem;
+  padding: 0 var(--space-2);
+  background: var(--color-surface);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-single-column__bar i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 0.125rem;
+  background: var(--color-ink-3);
+}
+.ui-single-column__bar .ui-mono {
+  font-size: var(--type-small);
+  line-height: 1;
+  color: var(--color-ink-3);
+}
+.ui-single-column__col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 7.5rem;
+  padding: var(--space-2) var(--space-2) 0;
+  background: var(--color-surface);
+  border-left: var(--line-hair) solid var(--color-line);
+  border-right: var(--line-hair) solid var(--color-line);
+}
+.ui-single-column__col b {
+  font-size: var(--type-label);
+  font-weight: 600;
+}
+.ui-single-column__col .demo-lines {
+  margin: var(--space-1) 0 0;
+}
+.demo-layout-single[data-narrow='true'] .ui-single-column {
+  width: 6.5rem;
+}
+
+/* ===== sidebar-layout · 사이드바 레이아웃 =====
+   The work-screen frame at 0.4 of its real size: rail, side panel, main, status bar. The rail button
+   folds the side panel; the status bar carries the measures under the columns they measure. */
+.ui-sidebar-layout.demo-screen {
+  --_k: 0.4;
+  display: grid;
+  grid-template-columns:
+    calc(var(--screen-rail) * var(--_k)) calc(var(--screen-side) * var(--_k))
+    minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) calc(var(--screen-status) * var(--_k));
+  transition: grid-template-columns var(--motion-slow) var(--motion-ease);
+}
+.ui-sidebar-layout[data-side='closed'] {
+  grid-template-columns: calc(var(--screen-rail) * var(--_k)) 0 minmax(0, 1fr);
+}
+.ui-sidebar-layout__rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  padding-top: 0.125rem;
+  background: var(--color-ground-2);
+  border-right: var(--line-hair) solid var(--color-line-2);
+  color: var(--color-ink-3);
+}
+.ui-sidebar-layout__rail > * {
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 0.25rem;
+}
+.ui-sidebar-layout__rail .ui-icon {
+  width: 0.6875rem;
+  height: 0.6875rem;
+}
+.ui-sidebar-layout__toggle:hover {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-sidebar-layout__toggle[aria-pressed='true'] {
+  background: var(--color-selected);
+  color: var(--color-ink);
+}
+.ui-sidebar-layout__toggle:focus-visible {
+  outline-offset: 0;
+}
+.ui-sidebar-layout__side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  padding-top: var(--space-1);
+  border-right: var(--line-hair) solid var(--color-line);
+  white-space: nowrap;
+}
+.ui-sidebar-layout__side b {
+  margin: 0 var(--space-2);
+  font-size: var(--type-small);
+  font-weight: 600;
+}
+.ui-sidebar-layout__side .demo-lines {
+  margin: var(--space-1) var(--space-2) 0;
+}
+.ui-sidebar-layout__main {
+  min-width: 0;
+  overflow: hidden;
+  background: var(--color-recessed);
+}
+.ui-sidebar-layout__status {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  background: var(--color-ground-2);
+  border-top: var(--line-hair) solid var(--color-line-2);
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  font-size: var(--type-small);
+  line-height: 1;
+  color: var(--color-ink-3);
+}
+.ui-sidebar-layout__status > span {
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* ===== split-view · 스플릿 뷰 =====
+   Figma: Layout / Split view   Narrow=Start|End|None  Resizable=False|True  Form=Auto|Pc|Phone  Show=Start|End
+   Two panes side by side on one ground with a hairline between them, each scrolling on its own, and one bar over both:
+   the name at weight 600, the tabs standing on the bar's own hairline, the buttons at its end. The narrow pane is as
+   wide as it was asked to be and gives way first, down to its least; the other takes the rest. A pane's head and foot
+   stay and only what is between them scrolls. The divider is a 6px strip on the hairline that shows under the pointer,
+   as the program's own columns have; drag it, or move it with the arrow keys.
+   Phone: one pane at a time, with no divider; the bar's tabs take a line of their own. `auto` is that form below
+   --screen-pc-from, written as 64rem, as the app frame does. */
+.ui-split-view {
+  /* the frame's inner margin: 24 on a PC, 16 in the phone form */
+  --_pad: var(--space-5);
+  position: relative;
+  display: grid;
+  grid-template-columns: clamp(var(--_least), 100% - var(--_other), var(--_width)) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: 'bar bar' 'start end';
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-size: var(--type-body);
+}
+.ui-split-view[data-narrow='end'] {
+  grid-template-columns: minmax(0, 1fr) clamp(var(--_least), 100% - var(--_other), var(--_width));
+}
+.ui-split-view[data-narrow='none'] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.ui-split-view__bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: 0 var(--space-5);
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0 var(--_pad);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-split-view__heading {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--type-body);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* the chosen tab's line lies on the bar's hairline */
+.ui-split-view__tabs {
+  flex: 0 1 auto;
+  align-self: stretch;
+  display: flex;
+  min-width: 0;
+  margin-bottom: calc(-1 * var(--line-hair));
+}
+.ui-split-view__tabs > .ui-top-tabs {
+  justify-content: center;
+  height: auto;
+}
+.ui-split-view__tabs > .ui-top-tabs[data-type='underline'] > .ui-top-tabs__list {
+  flex: 1 1 auto;
+}
+/* as high as the bar, so its word stands on the name's line and its underline on the bar's hairline */
+.ui-split-view__tabs > .ui-top-tabs[data-type='underline'] [role='tab'] {
+  height: auto;
+  min-height: var(--size-control);
+  margin-bottom: 0;
+}
+.ui-split-view__actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+.ui-split-view__pane {
+  grid-area: end;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.ui-split-view__pane[data-side='start'] {
+  grid-area: start;
+  border-right: var(--line-hair) solid var(--color-line);
+}
+.ui-split-view__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 3rem;
+  padding: var(--space-2) var(--_pad);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-split-view__head > :is(b, h2, h3, h4) {
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+.ui-split-view__body {
+  /* words only a screen reader gets (.ui-vh) stay inside what scrolls */
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-3) var(--_pad) var(--_pad);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+.ui-split-view__body > * {
+  flex: none;
+}
+/* rows lie on the pane's edges less their own padding, so their words stand under the head's */
+.ui-split-view__body > .ui-list:only-child {
+  width: auto;
+  margin: 0 calc(-1 * var(--space-3));
+}
+/* so does a comment: its face stands on the pane's edge, and its ground a step out of it */
+.ui-split-view__body > :is(.ui-comment-item, .ui-comment-thread) {
+  width: auto;
+  margin-inline: calc(-1 * var(--space-2));
+}
+.ui-split-view__body:has(> .ui-detail-panel) {
+  padding: 0;
+  overflow: hidden;
+}
+.ui-split-view__body > .ui-detail-panel {
+  flex: 1 1 auto;
+}
+.ui-split-view__foot {
+  flex: none;
+  padding: var(--space-3) var(--_pad);
+  border-top: var(--line-hair) solid var(--color-line);
+}
+.ui-split-view__divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--_at);
+  z-index: 2;
+  width: 0.375rem;
+  transform: translateX(-50%);
+  cursor: col-resize;
+  touch-action: none;
+  transition: background var(--motion-fast);
+}
+/* in the split view it stands on the edge of the narrow pane: a grid area is what it is placed against */
+.ui-split-view > .ui-split-view__divider {
+  grid-area: start;
+  right: 0;
+  left: auto;
+  transform: translateX(50%);
+}
+.ui-split-view__divider:hover,
+.ui-split-view__divider[data-drag='true'] {
+  background: var(--color-line);
+}
+/* taken with the pointer it needs no ring: what moves says it. The ring comes back with the first key. */
+.ui-split-view__divider:focus-visible {
+  outline-offset: 0;
+  background: var(--color-line);
+}
+.ui-split-view__divider[data-held='true']:focus-visible {
+  outline: 0;
+}
+.ui-split-view__divider[data-held='true']:not(:hover, [data-drag='true']) {
+  background: none;
+}
+/* under a finger the strip is taken from beside it too; where controls stand close to it, the place that uses it says
+   how far (--_grip-start, --_grip-end) */
+@media (pointer: coarse) {
+  .ui-split-view__divider::after {
+    content: '';
+    position: absolute;
+    inset: 0 calc(-1 * var(--_grip-end, 1.1875rem)) 0 calc(-1 * var(--_grip-start, 1.1875rem));
+  }
+  .ui-split-view > .ui-split-view__divider {
+    --_grip-start: var(--space-3);
+    --_grip-end: var(--space-3);
+  }
+}
+/* the phone form, forced or below --screen-pc-from: written twice, as app-frame's, since a media query cannot share a
+   selector list with the forced form */
+.ui-split-view[data-form='phone'] {
+  --_pad: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'bar' 'start';
+}
+.ui-split-view[data-form='phone'] > .ui-split-view__pane {
+  grid-area: start;
+  border: 0;
+}
+.ui-split-view[data-form='phone'][data-show='start'] > [data-side='end'],
+.ui-split-view[data-form='phone'][data-show='end'] > [data-side='start'],
+.ui-split-view[data-form='phone'] > .ui-split-view__divider {
+  display: none;
+}
+.ui-split-view[data-form='phone'] > .ui-split-view__bar {
+  flex-wrap: wrap;
+}
+.ui-split-view[data-form='phone'] > .ui-split-view__bar > .ui-split-view__tabs {
+  order: 1;
+  flex-basis: 100%;
+}
+.ui-split-view[data-form='phone'] > .ui-split-view__bar > :is(h1, h2, h3, .ui-split-view__actions) {
+  margin-block: var(--space-2);
+}
+@media (width < 64rem) {
+  .ui-split-view[data-form='auto'] {
+    --_pad: var(--space-4);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'bar' 'start';
+  }
+  .ui-split-view[data-form='auto'] > .ui-split-view__pane {
+    grid-area: start;
+    border: 0;
+  }
+  .ui-split-view[data-form='auto'][data-show='start'] > [data-side='end'],
+  .ui-split-view[data-form='auto'][data-show='end'] > [data-side='start'],
+  .ui-split-view[data-form='auto'] > .ui-split-view__divider {
+    display: none;
+  }
+  .ui-split-view[data-form='auto'] > .ui-split-view__bar {
+    flex-wrap: wrap;
+  }
+  .ui-split-view[data-form='auto'] > .ui-split-view__bar > .ui-split-view__tabs {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .ui-split-view[data-form='auto']
+    > .ui-split-view__bar
+    > :is(h1, h2, h3, .ui-split-view__actions) {
+    margin-block: var(--space-2);
+  }
+}
+/* alone in the frame's screen: edge to edge, and the screen holds still, so only the panes scroll */
+.ui-app-frame__screen:has(> .ui-split-view) {
+  --_frame-pad: 0px;
+  gap: 0;
+  overflow: hidden;
+}
+.ui-app-frame__screen > .ui-split-view {
+  flex: 1 1 auto;
+}
+/* the specimen: both panes in a small screen of the catalogue */
+.ui-split-view[data-static] {
+  --_pad: var(--space-2);
+  height: 6.5rem;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+}
+.ui-split-view[data-static] :is(.ui-split-view__bar, .ui-split-view__head) {
+  min-height: 1.75rem;
+  padding-block: 0;
+}
+.ui-split-view[data-static] .ui-split-view__body {
+  padding-top: var(--space-1);
+}
+
+/* ===== master-detail · 마스터 디테일 =====
+   A list on the left; the row chosen there fills the detail on the right. */
+.ui-master-detail.demo-screen {
+  display: grid;
+  grid-template-columns: 5.75rem minmax(0, 1fr);
+}
+.ui-master-detail__list {
+  padding: var(--space-1);
+  border-right: var(--line-hair) solid var(--color-line);
+  background: var(--color-ground-2);
+}
+.ui-master-detail__list .ui-list__row {
+  padding: 0 var(--space-1);
+}
+.ui-master-detail__detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+  padding: var(--space-2);
+}
+.ui-master-detail__detail > * {
+  animation: ui-fade var(--motion-slow) var(--motion-ease);
+}
+.ui-master-detail__detail b {
+  font-size: var(--type-label);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ui-master-detail__detail .ui-mono {
+  font-size: var(--type-small);
+  line-height: 1.2;
+  color: var(--color-ink-3);
+}
+.ui-master-detail__pic {
+  flex: 1;
+  min-height: 0;
+  margin-top: var(--space-1);
+  overflow: hidden;
+  border: var(--line-hair) solid var(--color-line-2);
+  border-radius: var(--radius-s);
+}
+
+/* ===== bento-grid · 벤토 그리드 =====
+   Tiles of different sizes fitted into one grid. A press gives the big place to that tile. */
+.ui-bento-grid {
+  display: grid;
+  width: 100%;
+  height: 6rem;
+  gap: var(--space-1);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-template-areas: 'a a b c' 'a a d d';
+}
+.ui-bento-grid__tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  min-width: 0;
+  overflow: hidden;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+  transition: background var(--motion-fast);
+  animation: ui-fade var(--motion-slow) var(--motion-ease);
+}
+.ui-bento-grid__tile[data-area='a'] {
+  grid-area: a;
+}
+.ui-bento-grid__tile[data-area='b'] {
+  grid-area: b;
+}
+.ui-bento-grid__tile[data-area='c'] {
+  grid-area: c;
+}
+.ui-bento-grid__tile[data-area='d'] {
+  grid-area: d;
+}
+.ui-bento-grid__tile:hover {
+  background: var(--color-hover);
+}
+.ui-bento-grid__tile > .ui-pic {
+  position: absolute;
+  inset: 0;
+}
+.ui-bento-grid__tile b {
+  position: relative;
+  padding: 0 0.25rem;
+  margin-left: -0.25rem;
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  font-size: var(--type-small);
+  font-weight: 600;
+  color: var(--color-ink-2);
+  white-space: nowrap;
+}
+.ui-bento-grid__tile:not(:has(.ui-pic)) b {
+  background: none;
+  color: var(--color-ink-3);
+  font-weight: 400;
+}
+.ui-bento-grid__tile > .ui-mono {
+  font-size: var(--type-title);
+  font-weight: 600;
+  line-height: 1.1;
+}
+.ui-bento-grid__tile[data-area='a'] > .ui-mono {
+  font-size: var(--type-display);
+}
+
+/* ===== holy-grail-layout · 성배 레이아웃 =====
+   Header, three columns, footer. The side columns are as tall as the main one and the footer
+   stays last, however long the main column is. */
+.ui-holy-grail-layout.demo-screen {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'head head head' 'nav main aside' 'foot foot foot';
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+  scroll-behavior: smooth;
+}
+.ui-holy-grail-layout[data-long='true'] {
+  grid-template-rows: auto auto auto;
+}
+.ui-holy-grail-layout__head,
+.ui-holy-grail-layout__foot,
+.ui-holy-grail-layout__nav,
+.ui-holy-grail-layout__aside {
+  font-size: var(--type-small);
+  line-height: 1;
+  color: var(--color-ink-3);
+}
+.ui-holy-grail-layout__head,
+.ui-holy-grail-layout__foot {
+  display: flex;
+  align-items: center;
+  height: 1.125rem;
+  padding: 0 var(--space-2);
+  background: var(--color-ground-2);
+}
+.ui-holy-grail-layout__head {
+  grid-area: head;
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-holy-grail-layout__foot {
+  grid-area: foot;
+  border-top: var(--line-hair) solid var(--color-line);
+}
+.ui-holy-grail-layout__nav,
+.ui-holy-grail-layout__aside {
+  padding: var(--space-1);
+  background: var(--color-ground-2);
+}
+.ui-holy-grail-layout__nav {
+  grid-area: nav;
+  border-right: var(--line-hair) solid var(--color-line-2);
+}
+.ui-holy-grail-layout__aside {
+  grid-area: aside;
+  border-left: var(--line-hair) solid var(--color-line-2);
+  text-align: right;
+}
+.ui-holy-grail-layout__main {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+}
+.ui-holy-grail-layout__main .demo-lines {
+  flex: none;
+  align-self: stretch;
+  height: 1.25rem;
+  margin: 0;
+  transition: height var(--motion-slow) var(--motion-ease);
+}
+.ui-holy-grail-layout[data-long='true'] .demo-lines {
+  height: 6rem;
+}
+
+/* ===== breakpoints · 브레이크포인트 =====
+   One frame at three widths. Its layout follows its own width (a container query): under 7rem it
+   is one pane with tabs, from 7rem the main area and the aside, from 12rem the whole work screen.
+   The labels are the frame's real breakpoints: 900 and 1280. */
+.ui-breakpoints {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+}
+.ui-breakpoints .ui-segmented-control .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.ui-breakpoints .ui-segmented-control [role='radio'] {
+  gap: 0.25rem;
+}
+.ui-breakpoints__frame {
+  display: block;
+  width: 100%;
+  height: 4.25rem;
+  overflow: hidden;
+  container-type: inline-size;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  transition:
+    width var(--motion-slow) var(--motion-ease),
+    border-color var(--motion-fast);
+}
+.ui-breakpoints__frame:hover {
+  border-color: var(--color-ink-3);
+}
+.ui-breakpoints[data-width='tablet'] .ui-breakpoints__frame {
+  width: 8.75rem;
+}
+.ui-breakpoints[data-width='phone'] .ui-breakpoints__frame {
+  width: 4.5rem;
+}
+.ui-breakpoints__in {
+  --_k: 0.2;
+  display: grid;
+  height: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.ui-breakpoints__in > .demo-layout-work__rail,
+.ui-breakpoints__in > .demo-layout-work__side,
+.ui-breakpoints__in > .demo-layout-work__aside {
+  display: none;
+}
+.ui-breakpoints__tabs {
+  display: flex;
+  gap: 0.125rem;
+  padding: 0.125rem;
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-breakpoints__tabs i {
+  flex: 1;
+  height: 0.5rem;
+  border-radius: 0.125rem;
+  background: var(--color-ground-2);
+}
+.ui-breakpoints__tabs i:first-child {
+  background: var(--color-press);
+}
+.demo-layout-work__rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1875rem;
+  padding-top: 0.1875rem;
+  background: var(--color-ground-2);
+  border-right: var(--line-hair) solid var(--color-line-2);
+}
+.demo-layout-work__rail i {
+  width: 0.3125rem;
+  height: 0.3125rem;
+  border-radius: 0.0625rem;
+  background: var(--color-ink-4);
+}
+.demo-layout-work__side,
+.demo-layout-work__aside {
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+}
+.demo-layout-work__side {
+  border-right: var(--line-hair) solid var(--color-line);
+}
+.demo-layout-work__aside {
+  border-left: var(--line-hair) solid var(--color-line);
+}
+.demo-layout-work__side .demo-lines,
+.demo-layout-work__aside .demo-lines {
+  margin: var(--space-1);
+}
+.demo-layout-work__main {
+  min-width: 0;
+  overflow: hidden;
+  background: var(--color-recessed);
+}
+@container (min-width: 7rem) {
+  .ui-breakpoints__in {
+    grid-template-columns: minmax(0, 1fr) 40%;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .ui-breakpoints__in > .ui-breakpoints__tabs {
+    display: none;
+  }
+  .ui-breakpoints__in > .demo-layout-work__aside {
+    display: flex;
+  }
+}
+@container (min-width: 12rem) {
+  .ui-breakpoints__in {
+    grid-template-columns:
+      calc(var(--screen-rail) * var(--_k)) calc(var(--screen-side) * var(--_k))
+      minmax(0, 1fr) calc(var(--screen-aside) * var(--_k));
+  }
+  .ui-breakpoints__in > .demo-layout-work__rail,
+  .ui-breakpoints__in > .demo-layout-work__side {
+    display: flex;
+  }
+}
+
+/* frames for the samples of this topic */
+.demo-layout-gridbox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+}
+.demo-layout-gridbox__hit {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-s);
+}
+.demo-layout-gridbox__hit:hover .ui-layout-grid__frame {
+  border-color: var(--color-ink-3);
+}
+.demo-layout-gridbox__tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.demo-layout-gridbox__tools .ui-segmented-control [role='radio'] {
+  gap: 0.25rem;
+}
+.demo-layout-gridbox__tools .ui-segmented-control .ui-icon,
+.demo-layout-gridbox__tools .ui-button .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.demo-layout-cycle {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  border-radius: var(--radius-s);
+}
+.demo-layout-cycle:hover .ui-column-splits,
+.demo-layout-cycle:hover .ui-single-column {
+  border-color: var(--color-ink-3);
+}

@@ -1,0 +1,44 @@
+/* map-tiles: the map box on columns 1 to 6, the tiles on columns 7 to 12, both over all six rows (page 02).
+   Inside the box everything stands 10 pt in from its edge (16 px, DESIGN.md:83); the rest is by eye from page 02. */
+.template-map-tiles__numbers {
+  position: absolute;
+  left: 16px;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+} /* first figure's middle 40 under the box's top, figures 77 apart */
+.template-map-tiles__note {
+  display: block;
+  margin-top: 8px;
+}
+/* the marks: a column on each edge, 20 pt apart as on the printed page; the right column from the top, the left one under the numbers */
+.template-map-tiles__marks {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 16.24px;
+}
+.template-map-tiles__marks[data-side='right'] {
+  right: 16px;
+  top: 36px;
+} /* first mark's middle 44 under the box's top */
+.template-map-tiles__marks[data-side='left'] {
+  left: 16px;
+  top: 332px;
+} /* first mark's middle 340 under the box's top */
+.template-map-tiles__mark {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.template-map-tiles__marks[data-side='right'] .template-map-tiles__mark {
+  flex-direction: row-reverse;
+}
+/* a leader: a level line from the mark toward the map, 80 pt long, its dot on the map's side (h.draw "leader") */
+/* the legend inside the map at its lower right (DESIGN.md:124): the drawing's key, three rows to a column (258 x 77 on page 02) */
+.template-map-tiles__legend {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+}

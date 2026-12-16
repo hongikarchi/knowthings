@@ -1,0 +1,1130 @@
+/* Topic: 입력 폼 (Form). One marked block per component. Semantic roles only.
+   Three atoms are shared by every field here and may be used by other topics:
+   .ui-label (the name above a field), .ui-help (the line below), .ui-input (the well you type in).
+   A field at rest has the control edge (--color-line-control, 3:1 on the grounds it stands on), as the box of a
+   checkbox and the ring of a radio have; under the pointer it steps to the third ink. A focused field takes its
+   edge in the focus grey, a clear step stronger, inside the shared ring (ui.css); a wrong one its edge, and with
+   the focus its ring, in the danger colour. */
+
+/* ===== shared atoms ===== */
+.ui-label {
+  font-size: var(--type-body);
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--color-ink);
+}
+.ui-help {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--type-body);
+  line-height: 1.4;
+  color: var(--color-ink-3);
+}
+.ui-help[data-tone='error'] {
+  color: var(--color-danger);
+}
+/* a field that is wrong says so in its name too, and one that is off quiets its name with it */
+[data-state='error'] > .ui-label {
+  color: var(--color-danger);
+}
+[data-state='disabled'] > .ui-label {
+  opacity: 0.5;
+}
+.ui-input {
+  display: block;
+  width: 100%;
+  height: var(--size-control);
+  padding: 0 var(--space-3);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: var(--line-hair) solid var(--color-line-control);
+  border-radius: var(--radius-s);
+  font-size: var(--type-body);
+  line-height: 1.4;
+  text-align: left;
+  transition:
+    border-color var(--motion-fast),
+    background var(--motion-fast);
+}
+/* under a finger (pointer: coarse) the text in the well is at least 16px, since iOS Safari zooms the page into a
+   field set smaller when it takes the focus; with a mouse it keeps the body size. A rule that sets a field's size
+   more specifically, or a field that is not this well, repeats this for coarse pointers;
+   scripts/check/touch-fields.ts finds a field in a part or on the catalogue page that does not. The buttons that share
+   the well (select, date and time pickers) follow it to line up with the fields; the select's open list keeps
+   the body size, since a list is not typed into. */
+@media (pointer: coarse) {
+  .ui-input {
+    font-size: var(--type-input-touch);
+  }
+}
+.ui-input::placeholder {
+  color: var(--color-ink-3);
+}
+.ui-input:hover,
+.ui-input[data-state='hover'],
+[data-state='hover'] > .ui-input,
+[data-state='hover'] > .ui-number-field__box > .ui-input {
+  border-color: var(--color-ink-3);
+}
+/* focus: the well's edge in the focus grey inside the shared ring (ui.css). A forced state is set on the field's
+   root, which then draws no ring of its own. */
+.ui-input:focus-visible,
+.ui-input[data-state='focus'],
+[data-state='focus'] > .ui-input,
+[data-state='focus'] > .ui-number-field__box > .ui-input {
+  border-color: var(--color-focus);
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: 0;
+}
+[data-state='focus']:has(> .ui-input, > .ui-number-field__box > .ui-input) {
+  outline: 0;
+}
+/* wrong: the edge in the danger colour, and the ring too once the field has the focus */
+.ui-input[aria-invalid='true'],
+[data-state='error'] > .ui-input {
+  border-color: var(--color-danger);
+}
+.ui-input[aria-invalid='true']:focus-visible {
+  outline-color: color-mix(in srgb, var(--color-danger) 70%, transparent);
+}
+.ui-input:disabled,
+.ui-input[data-state='disabled'],
+[data-state='disabled'] > .ui-input {
+  border-color: var(--color-line);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ui-input:read-only:not(button),
+[data-state='readonly'] > .ui-input {
+  background: var(--color-ground-2);
+  border-color: var(--color-line);
+}
+
+/* ===== text-field · 텍스트 필드 =====
+   Figma: Form / Text field   State=Default|Hover|Focus|Error|Disabled|Readonly
+   The name at weight 500 over a control-high well with a hairline, the help line under it. */
+.ui-text-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+
+/* ===== text-area · 텍스트 에어리어 =====
+   Figma: Form / Text area   State=Default|Focus|Error|Disabled
+   The same well, taller. The count is in tabular figures of the text face. */
+.ui-text-area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+.ui-text-area > textarea.ui-input {
+  height: auto;
+  min-height: 3.5rem;
+  padding: var(--space-2) var(--space-3);
+  line-height: 1.45;
+  resize: none;
+}
+.ui-text-area__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.ui-text-area__count {
+  font-size: var(--type-small);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+.ui-text-area__count[data-over='true'] {
+  color: var(--color-danger);
+}
+
+/* ===== select · 셀렉트 =====
+   Figma: Form / Select   Open=False|True  State=Default|Hover|Focus|Disabled  Many=False|True
+   The field's well as a button with a quiet chevron at its end; open, it wears the focus
+   edge and ring, and its list is the floating surface with the chosen option ticked (ui.css).
+   Many: several options are ticked while the list stays open, and the field names them in one line. An option may lead
+   with a face and end with a quiet note. */
+.ui-select {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+.ui-select__box {
+  position: relative;
+}
+.ui-select__button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+.ui-select__value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-select__button .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink-3);
+}
+.ui-select__button:hover,
+.ui-select[data-state='hover'] .ui-select__button {
+  background: var(--color-hover);
+  border-color: var(--color-ink-3);
+}
+.ui-select__button:active {
+  background: var(--color-press);
+}
+.ui-select__button[aria-expanded='true'],
+.ui-select[data-state='focus'] .ui-select__button {
+  background: var(--color-surface);
+  border-color: var(--color-focus);
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: 0;
+}
+.ui-select[data-state='focus'] {
+  outline: 0;
+}
+.ui-select[data-state='disabled'] .ui-select__button,
+.ui-select__button:disabled {
+  background: var(--color-surface);
+  border-color: var(--color-line);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ui-select .ui-float {
+  max-height: 12rem;
+  overflow: auto;
+}
+.ui-select__value[data-empty='true'],
+.ui-select__note {
+  color: var(--color-ink-3);
+}
+.ui-select__note {
+  font-size: var(--type-small);
+}
+/* on the chosen and the pressed ground the third grey falls under 4.5:1 */
+.ui-select .ui-opt:is(:active, [aria-selected='true']) > .ui-select__note {
+  color: var(--color-ink-2);
+}
+
+/* ===== checkbox · 체크박스 =====
+   Figma: Form / Checkbox   Checked=False|True|Indeterminate  State=Default|Hover|Focus|Disabled
+   A 16 box at the small radius with the control edge. Checked is the near-black of the primary
+   action, not the point colour. */
+.ui-checkbox {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.5rem;
+  cursor: pointer;
+}
+.ui-checkbox input {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1rem;
+  height: 1rem;
+  margin: -0.5rem 0 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.ui-checkbox__box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line-control);
+  border-radius: var(--radius-s);
+  transition:
+    background var(--motion-fast),
+    border-color var(--motion-fast);
+}
+.ui-checkbox__box::after {
+  content: '';
+  width: 0.5625rem;
+  height: 0.3125rem;
+  border-left: 1.5px solid var(--color-on-cta);
+  border-bottom: 1.5px solid var(--color-on-cta);
+  transform: translateY(-1px) rotate(-45deg) scale(0);
+  transition: transform var(--motion-fast);
+}
+.ui-checkbox:hover .ui-checkbox__box,
+.ui-checkbox[data-state='hover'] .ui-checkbox__box {
+  border-color: var(--color-ink-3);
+}
+.ui-checkbox input:checked + .ui-checkbox__box,
+.ui-checkbox input:indeterminate + .ui-checkbox__box {
+  background: var(--color-cta);
+  border-color: var(--color-cta);
+}
+.ui-checkbox input:checked + .ui-checkbox__box::after {
+  transform: translateY(-1px) rotate(-45deg) scale(1);
+}
+.ui-checkbox input:indeterminate + .ui-checkbox__box::after {
+  width: 0.5rem;
+  height: 0;
+  border-left: 0;
+  transform: none;
+}
+.ui-checkbox input:focus-visible + .ui-checkbox__box,
+.ui-checkbox[data-state='focus'] .ui-checkbox__box {
+  border-color: var(--color-focus);
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: 0;
+}
+.ui-checkbox[data-state='focus'] {
+  outline: 0;
+}
+.ui-checkbox:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ===== radio · 라디오 버튼 =====
+   Figma: Form / Radio   Checked=False|True  State=Default|Hover|Focus|Disabled
+   A 16 ring with the control edge, as the checkbox's box has. Chosen, a dot in the near-black of the primary
+   action stands in it; the ring keeps its edge. Radios of one group stand a small step apart. */
+.ui-radio {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.5rem;
+  cursor: pointer;
+}
+.ui-radio input {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1rem;
+  height: 1rem;
+  margin: -0.5rem 0 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.ui-radio__dot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line-control);
+  border-radius: var(--radius-pill);
+  transition: border-color var(--motion-fast);
+}
+.ui-radio__dot::after {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-cta);
+  transform: scale(0);
+  transition: transform var(--motion-fast);
+}
+.ui-radio:hover .ui-radio__dot,
+.ui-radio[data-state='hover'] .ui-radio__dot {
+  border-color: var(--color-ink-3);
+}
+.ui-radio:active .ui-radio__dot {
+  border-color: var(--color-ink);
+}
+.ui-radio input:checked + .ui-radio__dot::after {
+  transform: scale(1);
+}
+.ui-radio input:focus-visible + .ui-radio__dot,
+.ui-radio[data-state='focus'] .ui-radio__dot {
+  border-color: var(--color-focus);
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: 0;
+}
+.ui-radio[data-state='focus'] {
+  outline: 0;
+}
+.ui-radio:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ui-radio:has(input:disabled):is(:hover, :active) .ui-radio__dot {
+  border-color: var(--color-line-control);
+}
+.ui-radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* ===== switch · 스위치 =====
+   Figma: Form / Switch   Checked=False|True  State=Default|Hover|Focus|Disabled
+   A pill track two thumbs wide with a round thumb a hairline inside it. Off, the track is a neutral fill, the
+   control edge's grey, so the control stands off the ground it is on (3:1); on, it is the near-black of the primary
+   action. The thumb is the surface off and the action's text colour on, so it reads on either fill in both themes. */
+.ui-switch {
+  --_off: var(--color-line-control);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.5rem;
+  cursor: pointer;
+}
+.ui-switch input {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 2rem;
+  height: 1.125rem;
+  margin: -0.5625rem 0 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.ui-switch__track {
+  position: relative;
+  flex: none;
+  width: 2rem;
+  height: 1.125rem;
+  background: var(--_off);
+  border-radius: var(--radius-pill);
+  transition: background var(--motion-fast);
+}
+.ui-switch__track::after {
+  content: '';
+  position: absolute;
+  top: 0.0625rem;
+  left: 0.0625rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  transition: transform var(--motion-fast) var(--motion-ease);
+}
+.ui-switch:hover .ui-switch__track,
+.ui-switch[data-state='hover'] .ui-switch__track {
+  background: var(--color-ink-3);
+}
+.ui-switch:active .ui-switch__track {
+  background: var(--color-ink-2);
+}
+.ui-switch input:checked + .ui-switch__track {
+  background: var(--color-cta);
+}
+.ui-switch:hover input:checked + .ui-switch__track,
+.ui-switch[data-state='hover'] input:checked + .ui-switch__track {
+  background: var(--color-cta-hover);
+}
+.ui-switch:active input:checked + .ui-switch__track {
+  background: color-mix(in srgb, var(--color-cta) 80%, var(--color-surface));
+}
+.ui-switch input:checked + .ui-switch__track::after {
+  background: var(--color-on-cta);
+  transform: translateX(0.875rem);
+}
+.ui-switch input:focus-visible + .ui-switch__track,
+.ui-switch[data-state='focus'] .ui-switch__track {
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: 0;
+}
+.ui-switch[data-state='focus'] {
+  outline: 0;
+}
+.ui-switch:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ui-switch:has(input:disabled):is(:hover, :active) input:not(:checked) + .ui-switch__track {
+  background: var(--_off);
+}
+.ui-switch:has(input:disabled):is(:hover, :active) input:checked + .ui-switch__track {
+  background: var(--color-cta);
+}
+
+/* ===== segmented-control · 세그먼트 컨트롤 =====
+   Figma: Form / Segmented control   Size=M|S  State=Default|Hover|Focus|Disabled
+   The boxed tabs' form (navigation.css, top-tabs): the segments stand in a recessed trough at the middle radius,
+   their words quiet at weight 500; the chosen one is a raised surface with a hairline and its words in ink, never a
+   heavier weight. A segment under the pointer turns ink, a pressed one takes the press ground. Under a finger, and in
+   the phone form of the app frame, the control is a finger high (--size-hit-touch) at either size. */
+.ui-segmented-control {
+  display: inline-flex;
+  padding: 0.1875rem;
+  border-radius: var(--radius-m);
+  background: var(--color-recessed);
+  box-shadow: inset 0 0 0 var(--line-hair) var(--color-line);
+}
+.ui-segmented-control [role='radio'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: calc(var(--size-control) - 0.375rem);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+  font-size: var(--type-body);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background var(--motion-fast),
+    color var(--motion-fast);
+}
+.ui-segmented-control [role='radio'] > .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.ui-segmented-control[data-size='s'] [role='radio'] {
+  min-height: calc(var(--size-control-s) - 0.375rem);
+  padding: 0 0.625rem;
+  font-size: var(--type-label);
+}
+.ui-segmented-control [role='radio']:hover,
+.ui-segmented-control[data-state='hover'] [role='radio']:nth-child(2) {
+  color: var(--color-ink);
+}
+.ui-segmented-control [role='radio']:active {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-segmented-control [role='radio'][aria-checked='true'] {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 0 0 var(--line-hair) var(--color-line);
+}
+.ui-segmented-control [role='radio']:focus-visible,
+.ui-segmented-control[data-state='focus'] [role='radio']:nth-child(2) {
+  position: relative;
+  z-index: 1;
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: 0;
+}
+.ui-segmented-control[data-state='focus'] {
+  outline: 0;
+}
+.ui-segmented-control[data-state='disabled'],
+.ui-segmented-control:has([role='radio']:disabled) {
+  opacity: 0.5;
+}
+.ui-segmented-control[data-state='disabled'] [role='radio'],
+.ui-segmented-control [role='radio']:disabled {
+  cursor: not-allowed;
+}
+.ui-segmented-control[data-state='disabled'] [role='radio']:not([aria-checked='true']),
+.ui-segmented-control [role='radio']:disabled:not([aria-checked='true']) {
+  background: transparent;
+  color: var(--color-ink-3);
+}
+
+/* the trough is a finger high, the segments that less its edge (written three times, as the chips of basics.css: a
+   media query cannot share a selector list with the forced phone form) */
+@media (pointer: coarse) {
+  .ui-segmented-control [role='radio'],
+  .ui-segmented-control[data-size='s'] [role='radio'] {
+    min-height: calc(var(--size-hit-touch) - 0.375rem);
+  }
+}
+.ui-app-frame[data-form='phone']:not([data-static]) .ui-segmented-control [role='radio'] {
+  min-height: calc(var(--size-hit-touch) - 0.375rem);
+}
+@media (width < 64rem) {
+  .ui-app-frame[data-form='auto']:not([data-static]) .ui-segmented-control [role='radio'] {
+    min-height: calc(var(--size-hit-touch) - 0.375rem);
+  }
+}
+
+/* ===== slider · 슬라이더 =====
+   Figma: Form / Slider   State=Default|Hover|Focus|Disabled
+   A round-ended track, a faint tint of the action colour, filled with that colour up to the value, as the progress
+   bar; the thumb is a surface disc with an edge in the action colour, which takes a soft band under the pointer and
+   the focus band when it has the focus. The value is always written beside it, in tabular figures. */
+.ui-slider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+}
+.ui-slider input {
+  --_at: 40%;
+  --_band: transparent;
+  flex: 1;
+  min-width: 0;
+  height: 1.5rem;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  border-radius: var(--radius-s);
+}
+.ui-slider input::-webkit-slider-runnable-track {
+  height: 0.375rem;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    90deg,
+    var(--color-cta) var(--_at),
+    color-mix(in srgb, var(--color-cta) 16%, transparent) var(--_at)
+  );
+} /* look: ok, the filled part of the track */
+.ui-slider input::-moz-range-track {
+  height: 0.375rem;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    90deg,
+    var(--color-cta) var(--_at),
+    color-mix(in srgb, var(--color-cta) 16%, transparent) var(--_at)
+  );
+} /* look: ok, the filled part of the track */
+.ui-slider input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  width: 1rem;
+  height: 1rem;
+  margin-top: -0.3125rem;
+  border: 1.5px solid var(--color-cta);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 0.1875rem var(--_band);
+  transition: box-shadow var(--motion-fast);
+}
+.ui-slider input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 1rem;
+  height: 1rem;
+  border: 1.5px solid var(--color-cta);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 0.1875rem var(--_band);
+}
+.ui-slider input:hover,
+.ui-slider[data-state='hover'] input {
+  --_band: color-mix(in srgb, var(--color-focus) 20%, transparent);
+}
+/* the focus band stands around the thumb, the thing the keys move */
+.ui-slider input:focus-visible,
+.ui-slider[data-state='focus'] input {
+  --_band: color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline: 0;
+}
+.ui-slider[data-state='focus'] {
+  outline: 0;
+}
+.ui-slider:has(input:disabled) {
+  opacity: 0.5;
+}
+.ui-slider input:disabled {
+  --_band: transparent;
+  cursor: not-allowed;
+}
+.ui-slider output {
+  flex: none;
+  min-width: 2.25rem;
+  text-align: right;
+  font-size: var(--type-label);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
+}
+
+/* ===== number-stepper · 수량 스테퍼 =====
+   Figma: Form / Number stepper   State=Default|Minimum|Disabled
+   One box in the field's edge, a small control high: minus, the number in tabular figures between two hairlines, plus.
+   The box takes the field's focus when the number has it. Under a finger each of the three is a finger's size. */
+.ui-number-stepper {
+  --_h: calc(var(--size-control-s) - 2 * var(--line-hair)); /* the box less its edge */
+  display: inline-flex;
+  align-items: center;
+  border: var(--line-hair) solid var(--color-line-control);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+}
+.ui-number-stepper:has(input:focus-visible) {
+  border-color: var(--color-focus);
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+}
+.ui-number-stepper button {
+  display: grid;
+  place-items: center;
+  width: var(--size-control-s);
+  height: var(--_h);
+  color: var(--color-ink);
+  transition: background var(--motion-fast);
+}
+/* the inner corner of the box: its own less the edge */
+.ui-number-stepper button:first-child {
+  border-radius: calc(var(--radius-s) - 1px) 0 0 calc(var(--radius-s) - 1px);
+}
+.ui-number-stepper button:last-child {
+  border-radius: 0 calc(var(--radius-s) - 1px) calc(var(--radius-s) - 1px) 0;
+}
+.ui-number-stepper button .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-number-stepper button:hover {
+  background: var(--color-hover);
+}
+.ui-number-stepper button:active {
+  background: var(--color-press);
+}
+.ui-number-stepper button:disabled {
+  color: var(--color-ink-4);
+  cursor: not-allowed;
+  background: none;
+}
+.ui-number-stepper input {
+  width: 3rem;
+  height: var(--_h);
+  padding: 0 var(--space-1);
+  background: transparent;
+  border: 0 solid var(--color-line);
+  border-width: 0 var(--line-hair);
+  outline: 0;
+  font-size: var(--type-body);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.ui-number-stepper[data-state='disabled'] {
+  opacity: 0.5;
+  border-color: var(--color-line);
+}
+/* under a finger: each part a finger's size, and the number the field's touch size (type/input-touch, as the well of
+   form.css), so iOS Safari does not zoom into it */
+@media (pointer: coarse) {
+  .ui-number-stepper {
+    --_h: var(--size-hit-touch);
+  }
+  .ui-number-stepper button {
+    width: var(--size-hit-touch);
+  }
+  .ui-number-stepper input {
+    font-size: var(--type-input-touch);
+  }
+}
+
+/* ===== number-field · 숫자 필드 =====
+   Figma: Form / Number field   State=Default|Hover|Focus|Error|Disabled|Readonly
+   A text field for a whole number, with the text field's gaps, edges and states: the digits right-aligned in tabular
+   figures and grouped by threes, the unit quiet after them inside the well. */
+.ui-number-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+.ui-number-field__box {
+  position: relative;
+  display: block;
+}
+.ui-number-field__box > .ui-input {
+  padding-right: calc(var(--space-3) + var(--_unit, 1.25rem) + var(--space-1));
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.ui-number-field__unit {
+  position: absolute;
+  top: 0;
+  right: var(--space-3);
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  font-size: var(--type-body);
+  color: var(--color-ink-3);
+  pointer-events: none;
+}
+/* the unit keeps the digits' size, under a finger too */
+@media (pointer: coarse) {
+  .ui-number-field__unit {
+    font-size: var(--type-input-touch);
+  }
+}
+.ui-number-field:focus-within .ui-input:not([aria-invalid='true'], :read-only),
+.ui-number-field[data-state='focus'] .ui-input {
+  border-color: var(--color-focus);
+}
+.ui-number-field[data-state='focus'] {
+  outline: 0;
+}
+.ui-number-field:has(.ui-input:disabled) .ui-number-field__unit {
+  opacity: 0.5;
+}
+
+/* ===== file-upload · 파일 업로드 =====
+   Figma: Form / File upload   State=Default|Hover|Dragover|Filled  Disabled=False|True
+   A field one fills with a file: a dashed hairline in the control edge at the middle radius, and inside it the
+   empty state's form in small: the sign in its quiet box, a line at weight 500 with the words that open the file
+   dialog underlined, a quiet line of what may be given. While a file is held over it, the point colour marks the
+   target. Filled, it is a solid hairline row: the file's sign, its name at weight 500, its size quiet in tabular
+   figures, and a cross that takes it away. Turned off, it is drawn as a turned-off field and neither the drop nor
+   the cross answers. */
+.ui-file-upload {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  width: 100%;
+  min-height: 5.75rem;
+  padding: var(--space-2) var(--space-4);
+  border: var(--line-hair) dashed var(--color-line-control);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background var(--motion-fast),
+    border-color var(--motion-fast);
+}
+/* the sign's quiet box is the icon's own padding, so the markup holds the icon alone */
+.ui-file-upload > .ui-icon {
+  width: 2rem;
+  height: 2rem;
+  margin-bottom: var(--space-1);
+  padding: 0.5rem;
+  border-radius: var(--radius-s);
+  background: var(--color-hover);
+  color: var(--color-ink);
+  transition: background var(--motion-fast);
+}
+.ui-file-upload:hover,
+.ui-file-upload[data-state='hover'] {
+  border-color: var(--color-ink-3);
+  background: var(--color-hover);
+}
+.ui-file-upload:hover > .ui-icon,
+.ui-file-upload[data-state='hover'] > .ui-icon {
+  background: var(--color-press);
+}
+.ui-file-upload:active {
+  background: var(--color-press);
+}
+.ui-file-upload[data-state='dragover'] {
+  border-style: solid;
+  border-color: var(--color-accent);
+  background: var(--color-accent-subtle);
+}
+.ui-file-upload[data-state='dragover'] > .ui-icon {
+  background: var(--color-accent-muted);
+}
+.ui-file-upload:has(input:focus-visible) {
+  border-color: var(--color-focus);
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: 0;
+}
+.ui-file-upload__text {
+  font-weight: 500;
+  line-height: 1.4;
+}
+.ui-file-upload__text u {
+  text-underline-offset: 0.25em;
+  text-decoration-color: var(--color-ink-4);
+}
+.ui-file-upload:hover .ui-file-upload__text u {
+  text-decoration-color: currentColor;
+}
+.ui-file-upload__hint {
+  font-size: var(--type-small);
+  line-height: 1.4;
+  color: var(--color-ink-3);
+}
+.ui-file-upload__file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  text-align: left;
+}
+.ui-file-upload__file > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink-3);
+}
+.ui-file-upload__file span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.ui-file-upload__file i {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--type-label);
+  color: var(--color-ink-3);
+}
+.ui-file-upload__file button {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--size-control-s);
+  height: var(--size-control-s);
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+  transition: background var(--motion-fast);
+}
+.ui-file-upload__file button:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-file-upload__file button:active {
+  background: var(--color-press);
+}
+/* filled, the box keeps its height, so what stands under it does not move when a file comes or goes */
+.ui-file-upload[data-state='filled'] {
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  border-style: solid;
+  cursor: default;
+}
+.ui-file-upload[data-state='filled']:is(:hover, :active) {
+  border-color: var(--color-line-control);
+  background: var(--color-surface);
+}
+/* turned off: as a turned-off field (the well of the shared atoms), and nothing answers the pointer */
+.ui-file-upload[data-disabled='true'],
+.ui-file-upload[data-disabled='true']:is(:hover, :active) {
+  border-color: var(--color-line);
+  background: var(--color-surface);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ui-file-upload[data-disabled='true'] > .ui-icon {
+  background: var(--color-hover);
+}
+.ui-file-upload[data-disabled='true'] .ui-file-upload__text u {
+  text-decoration-color: var(--color-ink-4);
+}
+.ui-file-upload[data-disabled='true'] .ui-file-upload__file button,
+.ui-file-upload[data-disabled='true'] .ui-file-upload__file button:hover {
+  background: none;
+  color: var(--color-ink-3);
+  cursor: not-allowed;
+}
+
+/* ===== color-picker · 색 고르기 =====
+   Figma: Form / Color picker   State=Default|Hover|Focus|Error|Disabled  Open=False|True
+   A text field with the value's swatch in front, with the field's edges and states; the swatch opens a floating panel
+   with the plane at the value's hue, the hue strip and the project's colours under a small quiet name. Both thumbs are
+   surface discs. The plane and the strip are pictures of colour, not of the theme: their colours are set inline from
+   the value, never here. */
+.ui-color-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+.ui-color-picker__box {
+  position: relative;
+}
+.ui-color-picker__field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--size-control);
+  padding: 0 var(--space-3) 0 0.3125rem;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line-control);
+  border-radius: var(--radius-s);
+  transition: border-color var(--motion-fast);
+}
+.ui-color-picker__field:hover,
+.ui-color-picker[data-state='hover'] .ui-color-picker__field {
+  border-color: var(--color-ink-3);
+}
+.ui-color-picker__field:has(.ui-color-picker__value:focus-visible),
+.ui-color-picker[data-state='focus'] .ui-color-picker__field {
+  border-color: var(--color-focus);
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+}
+.ui-color-picker[data-state='focus'] {
+  outline: 0;
+}
+.ui-color-picker[data-state='error'] .ui-color-picker__field,
+.ui-color-picker__field:has([aria-invalid='true']) {
+  border-color: var(--color-danger);
+}
+.ui-color-picker__field:has([aria-invalid='true']:focus-visible) {
+  outline-color: color-mix(in srgb, var(--color-danger) 70%, transparent);
+}
+.ui-color-picker[data-state='disabled'] .ui-color-picker__field,
+.ui-color-picker__field:has(.ui-color-picker__value:disabled) {
+  border-color: var(--color-line);
+  opacity: 0.5;
+}
+.ui-color-picker__swatch {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+.ui-color-picker__swatch:focus-visible {
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: 0;
+}
+.ui-color-picker__swatch:disabled {
+  cursor: not-allowed;
+}
+.ui-color-picker__value {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  color: var(--color-ink);
+  border: 0;
+  outline: 0;
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  font-size: var(--type-label);
+}
+/* under a finger: the field's touch size (type/input-touch, as the well of form.css), so iOS Safari does not zoom into it */
+@media (pointer: coarse) {
+  .ui-color-picker__value {
+    font-size: var(--type-input-touch);
+  }
+}
+.ui-color-picker__value:disabled {
+  cursor: not-allowed;
+}
+.ui-color-picker__panel {
+  width: 100%;
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+/* in a modal, which scrolls and so would clip a float, the panel opens in the flow under the field and the modal grows */
+.ui-modal .ui-color-picker__panel {
+  position: static;
+  margin-top: var(--space-1);
+  box-shadow: none;
+}
+.ui-color-picker__panel[hidden] {
+  display: none;
+}
+.ui-color-picker__plane {
+  position: relative;
+  aspect-ratio: 2;
+  border-radius: var(--radius-s);
+  box-shadow: inset 0 0 0 var(--line-hair) var(--color-line);
+  cursor: crosshair;
+  touch-action: none;
+}
+.ui-color-picker__thumb {
+  position: absolute;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: var(--line-strong) solid var(--color-surface);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 var(--line-hair) var(--color-ink);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.ui-color-picker__hue {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  margin: var(--space-1) 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.ui-color-picker__hue::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: 1rem;
+  height: 1rem;
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-cta);
+  border-radius: var(--radius-pill);
+}
+.ui-color-picker__hue::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 1rem;
+  height: 1rem;
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-cta);
+  border-radius: var(--radius-pill);
+}
+.ui-color-picker__hue:focus-visible {
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: 0;
+}
+.ui-color-picker__panel > .ui-label {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+/* the rows reach the panel's edge by the float's own padding, so their grounds stand as a menu's do */
+.ui-color-picker__values {
+  display: flex;
+  flex-direction: column;
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2));
+}
+.ui-color-picker__values .ui-opt {
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  font-size: var(--type-label);
+}
+@media (pointer: coarse) {
+  .ui-color-picker__values .ui-opt {
+    min-height: var(--size-hit-touch);
+  }
+}
+
+/* frames for the samples of this topic */
+.demo-form-stack {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+.demo-form-view {
+  width: 100%;
+  height: 2.25rem;
+  margin-top: var(--space-2);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  background-color: var(--color-surface);
+  background-origin: content-box;
+  background-clip: content-box;
+  background-repeat: repeat;
+  padding: var(--space-2);
+}
+.demo-form-view[data-view='list'] {
+  background-image: repeating-linear-gradient(
+    180deg,
+    var(--color-press) 0 0.1875rem,
+    transparent 0.1875rem 0.5rem
+  );
+}
+.demo-form-view[data-view='grid'] {
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--color-press) 0 1.25rem,
+    transparent 1.25rem 1.625rem
+  );
+}
+.demo-form-view[data-view='map'] {
+  background-image:
+    radial-gradient(circle at 30% 40%, var(--color-ink-3) 0 0.1875rem, transparent 0.2rem),
+    radial-gradient(circle at 70% 65%, var(--color-ink-3) 0 0.1875rem, transparent 0.2rem),
+    repeating-linear-gradient(135deg, var(--color-line) 0 1px, transparent 1px 0.5rem);
+}

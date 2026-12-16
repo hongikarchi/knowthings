@@ -1,0 +1,116 @@
+/* picture-text. [A] the two halves of the grid (columns 1-6 and 7-12); [B] 1.25 to 1 with a gap of 60 on the deck's
+   1600 stage (deck.css 825), which is 72 here. */
+.template-picture-text__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--layout-gutter);
+  height: 100%;
+}
+/* pictures: one large over two small, 10 apart (perform_pages.py:1060-1064); alone, the large one takes all */
+.template-picture-text__pictures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 10px;
+  min-height: 0;
+}
+.template-picture-text__pictures > :first-child {
+  grid-column: 1 / 3;
+}
+.template-picture-text__pictures[data-count='1'] > :first-child {
+  grid-row: 1 / 3;
+}
+.template-picture-text__pictures[data-count='2'] > :nth-child(2) {
+  grid-column: 1 / 3;
+}
+.template-picture-text__pictures .layout-picture {
+  border-radius: 0;
+}
+.template-picture-text__column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+/* the fact table: two pairs a row, keys 96 wide, under an ink rule (perform_pages.py:1069-1070) */
+.template-picture-text__facts {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 96px minmax(0, 1fr);
+  gap: 6px 0;
+  padding-top: 16px;
+  border-top: var(--line-hair) solid var(--color-ink);
+  font-size: var(--layout-type-small);
+  line-height: var(--layout-leading-small);
+}
+.template-picture-text__facts dt {
+  color: var(--color-ink-3);
+}
+.template-picture-text__facts dd {
+  padding-right: 16px;
+}
+.template-picture-text__facts dd[data-wide] {
+  grid-column: 2 / 5;
+}
+.template-picture-text__text {
+  margin-top: 26px;
+  padding-top: 22px;
+  border-top: var(--line-hair) solid var(--color-line);
+} /* :1071 */
+.template-picture-text__text p + p {
+  margin-top: 0.7em;
+}
+.template-picture-text__drawing {
+  flex: 1 1 0;
+  min-height: 0;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: var(--line-hair) solid var(--color-line);
+} /* :1089 */
+.template-picture-text__drawing .layout-drawing {
+  border: 0;
+}
+
+/* [B] the name at the head of the right column (deck.css 997-1007, x 1.2) */
+.layout-page[data-frame='wide'] .template-picture-text__body {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  column-gap: 72px;
+}
+.layout-page[data-frame='wide'] .template-picture-text__pictures {
+  grid-template-rows: minmax(0, 491fr) minmax(0, 243fr);
+} /* 736 x 491 over two of 364 x 243 */
+.template-picture-text__title {
+  font-size: var(--layout-type-figure);
+  line-height: var(--layout-leading-figure);
+  letter-spacing: var(--layout-tracking-figure);
+  font-weight: var(--layout-weight-title);
+}
+.template-picture-text__sub {
+  margin: 7px 0 26px;
+  font-size: var(--layout-type-body);
+  line-height: var(--layout-leading-body);
+  color: var(--color-ink-3);
+}
+.layout-page[data-frame='wide'] .template-picture-text__facts {
+  grid-template-columns: 84px minmax(0, 1fr) 84px minmax(0, 1fr);
+  gap: 3.6px 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.layout-page[data-frame='wide'] .template-picture-text__text {
+  margin-top: 29px;
+  padding-top: 0;
+  border-top: 0;
+}
+.template-picture-text__foot {
+  margin-top: auto;
+  padding-top: 16px;
+  font-size: var(--layout-type-small);
+  line-height: var(--layout-leading-small);
+  color: var(--color-ink-3);
+}
+.template-picture-text__foot b {
+  margin-right: 31px;
+  font-weight: var(--layout-weight-strong);
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}

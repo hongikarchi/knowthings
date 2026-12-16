@@ -1,0 +1,52 @@
+/* cover: one centred block [A] build.py:346-351; [B] #cover */
+.template-cover .layout-bleed {
+  z-index: 2;
+}
+.template-cover__box {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-46%);
+  padding: 0 24px;
+  text-align: center;
+}
+.template-cover__kicker {
+  margin-bottom: 22px;
+  font-size: var(--layout-type-lead);
+  line-height: var(--layout-leading-lead);
+  font-weight: var(--layout-weight-strong);
+  color: var(--color-accent);
+}
+.template-cover__title {
+  font-size: var(--layout-type-display);
+  line-height: var(--layout-leading-display);
+  letter-spacing: var(--layout-tracking-display);
+  font-weight: var(--layout-weight-title);
+}
+.template-cover__subtitle {
+  margin-top: 40px;
+  font-size: var(--layout-type-figure);
+  line-height: var(--layout-leading-figure);
+  letter-spacing: var(--layout-tracking-figure);
+  color: var(--color-ink-3);
+}
+.template-cover__meta {
+  margin-top: 30px;
+  font-size: var(--layout-type-lead);
+  line-height: var(--layout-leading-lead);
+  color: var(--color-ink-3);
+}
+.template-cover__meta p + p {
+  margin-top: 18px;
+}
+.template-cover__logo {
+  display: block;
+  width: 130px;
+  height: auto;
+  margin: 96px auto 0;
+}
+/* [B] the lines under the sub-title stand further off (.cvMeta:first-of-type) */
+.template-cover[data-frame='wide'] .template-cover__meta {
+  margin-top: 96px;
+}

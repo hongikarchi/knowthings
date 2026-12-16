@@ -24,6 +24,7 @@ struct Doc {
     project: usize,
     year: i32,
     copy_group: i64,
+    version_group: Option<i64>,
     name: String,
     date: String,
     first_p: i64,
@@ -31,6 +32,7 @@ struct Doc {
 }
 
 struct Project {
+    id: i64,
     name: String,
     facts: String,
     terms: HashSet<String>,
@@ -81,6 +83,11 @@ pub struct SearchResult {
     pub chars: usize,
     /// The project the question names, with its facts, when step 2 finds one.
     pub project_facts: Option<String>,
+    /// The word list and the meaning list before fusion (documents, copies shown once), and the
+    /// project step's best project with its score: kept for diagnosis.
+    pub word_list: Vec<i64>,
+    pub meaning_list: Vec<i64>,
+    pub top_project: Option<(i64, f64)>,
     /// For each document read, its next best passages not handed over (for the AI's one request for more).
     pub next: HashMap<i64, Vec<i64>>,
     pub timings: Timings,
@@ -118,7 +125,7 @@ impl Reader {
                 let mut c = db.prepare_cached("SELECT field, text FROM card WHERE project_id = ?1 ORDER BY card_id")?;
                 let facts: Vec<String> = c.query_map([id], |r| Ok(format!("{}: {}", r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?.filter_map(|x| x.ok()).collect();
                 proj_ix.insert(id, projects.len());
-                projects.push(Project { name, facts: facts.join("\n"), terms, strings });
+                projects.push(Project { id, name, facts: facts.join("\n"), terms, strings });
             }
         }
         let n = projects.len() as f64;
@@ -135,7 +142,7 @@ impl Reader {
         let mut doc_ix = HashMap::new();
         {
             let mut st = db.prepare(
-                "SELECT d.doc_id, d.project_id, d.date, d.copy_group, f.name, min(p.passage_id), max(p.passage_id)
+                "SELECT d.doc_id, d.project_id, d.date, d.copy_group, f.name, min(p.passage_id), max(p.passage_id), d.version_group
                  FROM document d JOIN file f ON f.file_id = d.file_id JOIN passage p ON p.doc_id = d.doc_id
                  GROUP BY d.doc_id",
             )?;
@@ -149,6 +156,7 @@ impl Reader {
                     project: pid.and_then(|p| proj_ix.get(&p).copied()).unwrap_or(usize::MAX),
                     year: date.as_deref().and_then(|d| d.get(..4)).and_then(|y| y.parse().ok()).unwrap_or(0),
                     copy_group: r.get(3)?,
+                    version_group: r.get(7)?,
                     name: r.get(4)?,
                     date: date.unwrap_or_else(|| "-".into()),
                     first_p: r.get(5)?,
@@ -195,6 +203,14 @@ impl Reader {
         let d = &self.docs[self.doc_ix[&doc_id]];
         let p = self.projects.get(d.project).map(|p| p.name.as_str()).unwrap_or("-");
         format!("[{p}] {} {}\n", d.name, d.date)
+    }
+
+    pub fn project_id_of(&self, doc_id: i64) -> Option<i64> {
+        self.doc_ix.get(&doc_id).and_then(|&i| self.projects.get(self.docs[i].project)).map(|p| p.id)
+    }
+
+    pub fn version_group(&self, doc_id: i64) -> Option<i64> {
+        self.doc_ix.get(&doc_id).and_then(|&i| self.docs[i].version_group)
     }
 
     pub fn copy_group(&self, doc_id: i64) -> Option<i64> {
@@ -409,7 +425,9 @@ impl Reader {
         next.retain(|d, _| picked.iter().any(|p| p.doc_id == *d));
         tm.pick_ms = ms(t);
         tm.total_ms = ms(t0);
-        Ok(SearchResult { ranked: ranked.iter().map(|&i| self.docs[i].doc_id).collect(), picked, next, chars: used, project_facts, timings: tm })
+        let ids = |v: &[usize]| v.iter().map(|&i| self.docs[i].doc_id).collect::<Vec<_>>();
+        let top_project = top.map(|(i, v)| (self.projects[i].id, *v));
+        Ok(SearchResult { ranked: ids(&ranked), picked, next, chars: used, project_facts, word_list: ids(&word), meaning_list: ids(&meaning), top_project, timings: tm })
     }
 
     /// Keeps the first document of each copy group, up to `k`.

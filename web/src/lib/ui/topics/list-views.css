@@ -1,0 +1,1240 @@
+/* Topic: 목록 보기 (List views). One marked block per component. Semantic roles only.
+   Rows are the desktop tool's table rows: a quiet head, hairline rules, hover on the quiet fill,
+   the chosen row a faint ground and weight 600. The tree is its layer tree: a 0.75rem chevron that
+   turns, one 0.875rem indent per level, counts in mono. No side bars, no shadows on what lies flat. */
+
+/* ===== list-view · 리스트 뷰 =====
+   Figma: List views / List view   Density=Regular|Compact  State=Default|Hover|Selected (of the second row)
+   The table's rows as buttons: a head at weight 500 in the quiet ink with no band behind it, rows a row high (compact:
+   a small control high) parted by hairlines. A number of a sheet is a code, in mono; a date is compared, in tabular
+   figures of the text face. The chosen row is the selected ground at the same weight. */
+.ui-list-view {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  font-size: var(--type-body);
+  --_cols: 1rem minmax(0, 1fr) 3.25rem 3rem;
+  --_row: var(--size-row);
+}
+.ui-list-view[data-density='compact'] {
+  --_row: var(--size-control-s);
+}
+.ui-list-view__head,
+.ui-list-view__row {
+  display: grid;
+  grid-template-columns: var(--_cols);
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--_row);
+  padding: 0 var(--space-3);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-list-view__head {
+  font-size: var(--type-label);
+  font-weight: 500;
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+.ui-list-view__head span:first-child {
+  grid-column: 1 / 3;
+}
+.ui-list-view__head span:last-child {
+  text-align: right;
+}
+.ui-list-view__row {
+  width: 100%;
+  text-align: left;
+  transition: background var(--motion-fast);
+}
+.ui-list-view__row:last-child {
+  border-bottom: 0;
+}
+.ui-list-view__row > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink-3);
+}
+.ui-list-view__name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ui-list-view__no,
+.ui-list-view__date {
+  font-size: var(--type-label);
+  color: var(--color-ink-2);
+}
+.ui-list-view__no {
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+}
+.ui-list-view__date {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.ui-list-view__row:hover,
+.ui-list-view__row[data-state='hover'] {
+  background: color-mix(in srgb, var(--color-hover) 50%, transparent);
+}
+.ui-list-view__row:active {
+  background: var(--color-press);
+}
+.ui-list-view__row:focus-visible {
+  outline-offset: -0.1875rem;
+}
+.ui-list-view__row[aria-current],
+.ui-list-view__row[data-state='selected'] {
+  background: var(--color-selected);
+}
+@media (pointer: coarse) {
+  .ui-list-view__row {
+    min-height: var(--size-hit-touch);
+  }
+}
+
+/* ===== grid-view · 그리드 뷰 =====
+   Figma: List views / Grid view   Size=M|S  State=Default|Hover|Selected (of the second tile)
+   Tiles of one size: the picture in a hairline frame of one proportion (16 to 10, whatever the tile's width), the
+   name under it at weight 500. A tile is pressed, so it takes the hover and press grounds; the current tile is the
+   selected ground at the same weight. */
+.ui-grid-view {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+  width: 100%;
+}
+/* what a page wraps a tile in (a tile with a menu over it) is no wider than its column, and the tile fills it */
+.ui-grid-view > * {
+  min-width: 0;
+}
+.ui-grid-view[data-size='s'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.ui-grid-view__tile {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0.375rem;
+  border-radius: var(--radius-m);
+  text-align: left;
+  transition: background var(--motion-fast);
+}
+.ui-grid-view[data-size='s'] .ui-grid-view__tile {
+  gap: var(--space-1);
+  padding: var(--space-1);
+}
+.ui-grid-view__pic {
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+}
+.ui-grid-view__pic > :is(img, svg) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ui-grid-view__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--type-label);
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--color-ink);
+}
+.ui-grid-view[data-size='s'] .ui-grid-view__name {
+  font-size: var(--type-small);
+}
+.ui-grid-view__tile:hover,
+.ui-grid-view__tile[data-state='hover'] {
+  background: var(--color-hover);
+}
+.ui-grid-view__tile:active {
+  background: var(--color-press);
+}
+.ui-grid-view__tile[aria-current],
+.ui-grid-view__tile[data-state='selected'] {
+  background: var(--color-selected);
+}
+
+/* ===== masonry · 메이슨리 =====
+   Figma: List views / Masonry   Columns=3|2
+   Columns of their own, a role gap apart; each picture keeps its height in a hairline frame. */
+.ui-masonry {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+}
+.ui-masonry__col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.ui-masonry__tile {
+  display: block;
+  height: var(--_h, 2rem);
+  overflow: hidden;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+}
+.ui-masonry__tile[data-new] {
+  animation: ui-rise var(--motion-slow) var(--motion-ease);
+}
+
+/* ===== carousel · 캐러셀 =====
+   Figma: List views / Carousel   Controls=Arrows|Dots
+   A strip that snaps one card at a time; the next card peeks in. A card is a hairline box with its name at weight 500
+   under the picture; an arrow is a round outlined button in the middle of the pictures; the dots are the page dots. */
+.ui-carousel {
+  --_pic: 3.25rem;
+  position: relative;
+  width: 100%;
+}
+.ui-carousel__track {
+  position: relative; /* words only a screen reader gets (.ui-vh) stay inside what scrolls, and do not widen the page */
+  display: flex;
+  gap: var(--space-3);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  border-radius: var(--radius-m);
+}
+.ui-carousel__track::-webkit-scrollbar {
+  display: none;
+}
+.ui-carousel__track:focus-visible {
+  outline-offset: 0;
+}
+.ui-carousel__card {
+  flex: 0 0 7rem;
+  scroll-snap-align: start;
+  overflow: hidden;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+}
+.ui-carousel__pic {
+  display: block;
+  height: var(--_pic);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-carousel__card figcaption {
+  padding: 0.25rem 0.625rem;
+  font-size: var(--type-label);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ui-carousel__step {
+  position: absolute;
+  top: calc((var(--_pic) - var(--size-control-s)) / 2);
+  display: grid;
+  place-items: center;
+  width: var(--size-control-s);
+  height: var(--size-control-s);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  transition:
+    opacity var(--motion-fast),
+    background var(--motion-fast);
+}
+.ui-carousel__step .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-carousel__step[data-step='-1'] {
+  left: var(--space-2);
+}
+.ui-carousel__step[data-step='1'] {
+  right: var(--space-2);
+}
+.ui-carousel__step:hover {
+  background: var(--color-hover);
+}
+.ui-carousel__step:active {
+  background: var(--color-press);
+}
+.ui-carousel__step:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+.ui-carousel__dots {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: 0.625rem;
+}
+.ui-carousel__dots i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-line-control);
+  transition:
+    width var(--motion-fast),
+    background var(--motion-fast);
+}
+.ui-carousel__dots i[data-on] {
+  width: 1.5rem;
+  background: var(--color-ink);
+}
+
+/* ===== kanban-board · 칸반 보드 =====
+   Figma: List views / Kanban board   State=Default|Dragging
+   Lanes on the quiet fill, cards on the surface. A lane's head is its name at weight 500 with the count beside it,
+   quiet, in tabular figures. A card is a hairline box a control high with its title at weight 500; it is pressed, so
+   it takes the hover and press grounds as a card does. A lane under a dragged card takes the selected ground; the
+   dragged card is faint with a dashed edge.
+   A card is a box: its open control (a button or a link) is stretched over the whole box, and its action corner sits
+   beside it above that stretch, as the card's action does (basics.css), so no button is ever inside another; the
+   card whose corner has a menu or popover open stands above the others, so later corners do not cover it.
+   The lanes stand in one row whatever their number and share it. On a board narrower than 32rem (a phone) the row
+   scrolls sideways, one lane wide at a time with the next one's edge in sight, and stops at each lane; only there
+   does the row clip (and it makes room for an open popover), so on a wide board a popover may reach past it. */
+.ui-kanban-board {
+  position: relative;
+  width: 100%;
+  container-type: inline-size; /* its width comes from where it stands, never from its lanes: give it one */
+}
+.ui-kanban-board__lanes {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+@container (width < 32rem) {
+  .ui-kanban-board__lanes {
+    position: relative; /* words only a screen reader gets (.ui-vh) stay inside what scrolls, and do not widen the page */
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+  }
+  /* above the lane's own flex, which comes after */
+  .ui-kanban-board__lanes > .ui-kanban-board__lane {
+    flex: 0 0 calc(100% - 1.5rem);
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+  /* a scrolling row clips both ways: while a popover is open in a card, the row makes room above and under itself
+     so the popover is not cut; the room takes no space on the page and lets presses through to what is under it */
+  .ui-kanban-board__lanes:has(.ui-kanban-board__action .ui-float:not([hidden], [popover])) {
+    padding-block: 16rem;
+    margin-block: -16rem;
+    pointer-events: none;
+  }
+  .ui-kanban-board__lanes:has(.ui-kanban-board__action .ui-float:not([hidden], [popover]))
+    > .ui-kanban-board__lane {
+    pointer-events: auto;
+  }
+}
+.ui-kanban-board__lane {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-height: 4.5rem;
+  padding: 0.375rem;
+  background: var(--color-ground-2);
+  border-radius: var(--radius-m);
+  transition: background var(--motion-fast);
+}
+.ui-kanban-board__lane[data-over] {
+  background: var(--color-selected);
+}
+.ui-kanban-board__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 1.25rem;
+  padding: 0 0.375rem;
+  font-size: var(--type-label);
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--color-ink);
+}
+/* a tag in the head (a lane's title given as a part) is drawn at the text weight, not the head's */
+.ui-kanban-board__head :is(.ui-tag, .ui-status-tag) {
+  font-weight: 400;
+}
+.ui-kanban-board__count {
+  font-size: var(--type-small);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+.ui-kanban-board__cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.ui-kanban-board__card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--size-control-s);
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  font-size: var(--type-label);
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: grab;
+  transition:
+    background var(--motion-fast),
+    border-color var(--motion-fast);
+}
+.ui-kanban-board__card:hover {
+  background: var(--color-hover);
+}
+.ui-kanban-board__card:has(.ui-kanban-board__open:active) {
+  background: var(--color-press);
+}
+.ui-kanban-board__card[data-state='dragging'] {
+  opacity: 0.5;
+  border-style: dashed;
+}
+.ui-kanban-board__card:has(
+  .ui-kanban-board__action :is([aria-expanded='true'], .ui-float:not([hidden], [popover]))
+) {
+  z-index: 2;
+}
+.ui-kanban-board__card.is-moved {
+  animation: ui-rise var(--motion-slow) var(--motion-ease);
+}
+.ui-kanban-board__open {
+  flex: 1;
+  min-width: 0;
+  padding: 0.375rem 0.625rem;
+  color: inherit;
+  font-weight: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: inherit; /* the card's grab: it is pressed and dragged alike */
+}
+.ui-kanban-board__open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+} /* the whole card opens */
+.ui-kanban-board__card:has(.ui-kanban-board__open:focus-visible) {
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: 0;
+}
+.ui-kanban-board__open:focus-visible {
+  outline: 0;
+}
+.ui-kanban-board__action {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  margin-block: calc(
+    -1 * var(--line-hair)
+  ); /* a small icon button is as high as the card: it lies over the edges */
+}
+/* what opens from the corner lines up with the card's end, so it stays over the card's own lane */
+.ui-kanban-board__action .ui-float:not([popover]) {
+  left: auto;
+  right: 0;
+}
+/* a small icon button there keeps the card's quiet look */
+.ui-kanban-board__action :is(.ui-kebab, .ui-button) {
+  color: var(--color-ink-3);
+}
+
+/* ===== timeline · 타임라인 =====
+   Figma: List views / Timeline   Orientation=Vertical|Horizontal
+   One hairline joins the dots; the latest dot is filled ink, the others are hollow. When it happened stands quiet
+   in tabular figures of the text face (a date is compared, it is not a code); what happened is the text. Who did it
+   is the small avatar's mark: a quiet round ground with a hairline, the initial at weight 500.
+   Vertical: the times share one column as wide as the longest of them, so every dot stands on one line whatever the
+   times say. A text longer than its column wraps, its mark staying at its end on the first line, so nothing leaves a
+   phone's width; the time and the dot stand on the first line. Horizontal: each entry is a column under its dot, its
+   words centred and wrapped. */
+.ui-timeline {
+  --_dot: 0.5rem;
+  --_line: calc(var(--type-body) * 1.4); /* the first line of a text */
+  --_pad: 0.25rem;
+  display: grid;
+  grid-template-columns: auto 0.75rem minmax(0, 1fr);
+  align-content: start;
+  column-gap: var(--space-2);
+  width: 100%;
+  font-size: var(--type-body);
+  line-height: var(--_line);
+}
+.ui-timeline li {
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
+  padding: var(--_pad) 0;
+}
+/* the line: in the dot's column, under the dot, from the row's top to its bottom; the first and the last row draw
+   only the part that leads to their neighbour */
+.ui-timeline li::before {
+  content: '';
+  grid-area: 1 / 2;
+  justify-self: center;
+  align-self: stretch;
+  margin-block: calc(-1 * var(--_pad));
+  border-left: var(--line-hair) solid var(--color-line);
+}
+.ui-timeline li:first-child::before {
+  margin-top: calc(var(--_line) / 2);
+}
+.ui-timeline li:last-child::before {
+  align-self: start;
+  height: calc(var(--_pad) + var(--_line) / 2);
+}
+.ui-timeline li:only-child::before {
+  display: none;
+}
+.ui-timeline__time {
+  grid-area: 1 / 1;
+  font-size: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+  text-align: right;
+  white-space: nowrap;
+}
+.ui-timeline__dot {
+  grid-area: 1 / 2;
+  position: relative;
+  justify-self: center;
+  margin-top: calc((var(--_line) - var(--_dot)) / 2);
+  width: var(--_dot);
+  height: var(--_dot);
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-ink-3);
+  border-radius: var(--radius-pill);
+}
+.ui-timeline li[data-latest] .ui-timeline__dot {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+}
+.ui-timeline__text {
+  grid-area: 1 / 3;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ui-timeline__who,
+.ui-change-entry__who {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-hover);
+  color: var(--color-ink);
+  font-size: var(--type-small);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ui-timeline li[data-new] {
+  animation: ui-rise var(--motion-slow) var(--motion-ease);
+}
+.ui-timeline[data-orientation='horizontal'] {
+  display: flex;
+}
+.ui-timeline[data-orientation='horizontal'] li {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  min-width: 0;
+  padding: 0 var(--space-1);
+}
+.ui-timeline[data-orientation='horizontal'] li::before {
+  position: absolute;
+  top: calc(var(--_dot) / 2);
+  left: 0;
+  right: 0;
+  height: auto;
+  margin: 0;
+  border-left: 0;
+  border-top: var(--line-hair) solid var(--color-line);
+}
+.ui-timeline[data-orientation='horizontal'] li:first-child::before {
+  left: 50%;
+}
+.ui-timeline[data-orientation='horizontal'] li:last-child::before {
+  right: 50%;
+}
+.ui-timeline[data-orientation='horizontal'] .ui-timeline__dot {
+  justify-self: auto;
+  margin: 0 0 var(--space-1);
+}
+.ui-timeline[data-orientation='horizontal'] .ui-timeline__text {
+  display: block;
+  max-width: 100%;
+  font-size: var(--type-label);
+  text-align: center;
+}
+
+/* ===== change-entry · 변경 기록 한 줄 =====
+   Figma: List views / Change entry   Layout=Inline|Stacked  Expanded=True|False  State=Default|Hover
+   Who (the timeline's mark and the name at weight 500), how much and when on one row, a small control high, over a
+   list of fields that starts under the name, as the key-value list lines its keys up. The value before is struck on
+   the danger ground, the value after on the ok ground (the grounds of the diff view, DESIGN.md); inline joins them
+   with an arrow, stacked puts them on two lines with − and +; a hidden 전 / 후 says it to a screen reader. An empty
+   side is a dash in the quiet ink. A time is compared, in tabular figures of the text face. */
+.ui-change-entry {
+  width: 100%;
+  font-size: var(--type-body);
+  line-height: 1.4;
+}
+.ui-change-entry__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-control-s);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-s);
+  list-style: none;
+  cursor: pointer;
+  transition: background var(--motion-fast);
+}
+.ui-change-entry__head::-webkit-details-marker {
+  display: none;
+}
+.ui-change-entry__head:hover,
+.ui-change-entry__head[data-state='hover'] {
+  background: var(--color-hover);
+}
+.ui-change-entry__head:active {
+  background: var(--color-press);
+}
+/* on the press ground the third grey falls under 4.5:1 in the dark theme */
+.ui-change-entry__head:active :is(.ui-change-entry__count, .ui-change-entry__time) {
+  color: var(--color-ink-2);
+}
+.ui-change-entry__head:focus-visible {
+  outline-offset: -0.1875rem;
+}
+.ui-change-entry__head b {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ui-change-entry__count {
+  font-size: var(--type-label);
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+.ui-change-entry__time {
+  margin-left: auto;
+  font-size: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+.ui-change-entry__head > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink-3);
+  transform: rotate(-90deg);
+  transition: transform var(--motion-fast);
+}
+.ui-change-entry[open] > .ui-change-entry__head > .ui-icon {
+  transform: none;
+}
+.ui-change-entry__fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.375rem var(--space-4);
+  margin: 0;
+  /* under the name: the head's padding, the mark and the gap after it */
+  padding: var(--space-1) var(--space-2) var(--space-2) calc(1.25rem + 2 * var(--space-2));
+  font-size: var(--type-label);
+}
+.ui-change-entry__field {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+.ui-change-entry__field dt {
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+.ui-change-entry__field dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) 0.375rem;
+  min-width: 0;
+  margin: 0;
+}
+.ui-change-entry__field dd > .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--color-ink-3);
+}
+.ui-change-entry[data-layout='stacked'] .ui-change-entry__field dd {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.ui-change-entry__line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
+}
+.ui-change-entry__line > i {
+  width: 0.5rem;
+  font-family: var(--font-mono);
+  font-style: normal;
+  color: var(--color-ink-3);
+}
+.ui-change-entry__before,
+.ui-change-entry__after {
+  padding: 0.0625rem 0.375rem;
+  border-radius: var(--radius-s);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.ui-change-entry__before {
+  background: var(--color-danger-subtle);
+  color: var(--color-ink-2);
+  text-decoration: line-through;
+}
+.ui-change-entry__after {
+  background: var(--color-ok-subtle);
+  color: var(--color-ink);
+}
+.ui-change-entry__before:empty,
+.ui-change-entry__after:empty {
+  padding: 0;
+  background: none;
+  text-decoration: none;
+}
+.ui-change-entry__before:empty::before,
+.ui-change-entry__after:empty::before {
+  content: '–';
+  color: var(--color-ink-3);
+}
+@media (pointer: coarse) {
+  .ui-change-entry__head {
+    min-height: var(--size-hit-touch);
+  }
+}
+
+/* ===== tree-view · 트리 뷰 =====
+   Figma: List views / Tree view   Expanded=True|False  State=Default|Hover|Selected (of the first leaf)
+   The side navigation's rows (navigation.css, side-nav) in levels: a row a small control high per node, each level a
+   step of 1rem in; the chevron turns a quarter when open. The current row is the selected ground at the same weight.
+   A branch's count, small and quiet in tabular figures, shows its digits, and a hidden copy with its words is what is
+   read and copied. Under a finger a row is a finger high, since rows touch. */
+.ui-tree-view {
+  width: 100%;
+  font-size: var(--type-body);
+}
+.ui-tree-view__row {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: 100%;
+  min-height: var(--size-control-s);
+  padding: 0 var(--space-2) 0 calc(var(--space-1) + var(--_depth, 0) * 1rem);
+  border-radius: var(--radius-s);
+  color: var(--color-ink);
+  text-align: left;
+  transition: background var(--motion-fast);
+}
+.ui-tree-view__row > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink-3);
+}
+.ui-tree-view__chev {
+  flex: none;
+  display: inline-flex;
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink-3);
+  transition: transform var(--motion-fast);
+}
+.ui-tree-view__chev .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-tree-view__row[aria-expanded='true'] > .ui-tree-view__chev {
+  transform: rotate(90deg);
+}
+.ui-tree-view__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ui-tree-view__count {
+  font-size: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+.ui-tree-view__count > [aria-hidden] {
+  user-select: none;
+}
+.ui-tree-view__row:hover,
+.ui-tree-view__row[data-state='hover'] {
+  background: var(--color-hover);
+}
+.ui-tree-view__row:active {
+  background: var(--color-press);
+}
+.ui-tree-view__row:focus-visible {
+  outline-offset: -0.1875rem;
+}
+.ui-tree-view__row[aria-current],
+.ui-tree-view__row[data-state='selected'] {
+  background: var(--color-selected);
+}
+.ui-tree-view__row:is([aria-current], [data-state='selected']) > .ui-icon {
+  color: var(--color-ink);
+}
+/* on the selected and the press ground the third grey falls under 4.5:1 in the dark theme */
+.ui-tree-view__row:is([aria-current], [data-state='selected'], :active) .ui-tree-view__count {
+  color: var(--color-ink-2);
+}
+@media (pointer: coarse) {
+  .ui-tree-view__row {
+    min-height: var(--size-hit-touch);
+  }
+}
+
+/* ===== grouped-list · 그룹 리스트 =====
+   Figma: List views / Grouped list   Header=Sticky|Plain  Row=Button|Plain  Fold=True|False  Lines=One|Two  Has note=False|True  Has value=False|True
+   The rows of the list (basics.css) under a quiet head per group: rounded rows a row high with no rules between
+   them, the hover and press grounds under the pointer, the current row on the selected ground at the text weight.
+   The head is a small label at weight 500 in the quiet ink, with no band behind it; only a sticky head, which stays at
+   the top while its rows scroll under it, stands on the quiet fill so nothing shows through. The head is a button
+   that folds its group and then shows a chevron that turns (down when open), or with Fold=False a plain heading (a
+   span); it may hold a tag beside its title, and ends with the count in tabular figures (__count; its digits are
+   shown, and a hidden copy with its words is what is read and copied). With Has note=True a short note in ink-3 sits
+   under the head (and stays when the group is closed). A row is a title and its meta (a time, a date: quiet, in
+   tabular figures of the text face; a code in it carries .ui-mono), and may be a button, a link (<a>), or with
+   Row=Plain a div that ends with its own button part in __action (an icon or a text ghost button of size s), so no
+   button sits inside another; a plain row has no hover ground. With Lines=Two the meta goes under the title inside
+   __text, up to two lines, and the title over it is weight 500. With Has value=True a value (an amount, a size) ends
+   the row before its button, right-aligned in tabular figures; the meta then follows the title, so only the value is
+   pinned to the end, and the meta gives way before the title. */
+.ui-grouped-list {
+  width: 100%;
+  font-size: var(--type-body);
+}
+.ui-grouped-list h3 {
+  font-weight: inherit;
+}
+.ui-grouped-list__group + .ui-grouped-list__group {
+  margin-top: var(--space-2);
+}
+.ui-grouped-list__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--size-control-s);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-s);
+  font-size: var(--type-small);
+  font-weight: 500;
+  color: var(--color-ink-3);
+  transition:
+    background var(--motion-fast),
+    color var(--motion-fast);
+}
+.ui-grouped-list[data-header='sticky'] .ui-grouped-list__group h3 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-ground-2);
+  border-radius: var(--radius-s);
+}
+/* the fold mark: a chevron before the name, pointing down while the group is open and to the side when it is closed */
+button.ui-grouped-list__head::before {
+  content: '';
+  flex: none;
+  width: 0.375rem;
+  height: 0.375rem;
+  margin: 0 0.125rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-25%) rotate(45deg);
+  transition: transform var(--motion-fast);
+} /* look: ok, chevron drawn by two borders */
+button.ui-grouped-list__head[aria-expanded='false']::before {
+  transform: translateX(-25%) rotate(-45deg);
+}
+/* a tag in the head is drawn at the text weight, not the head's */
+.ui-grouped-list__head :is(.ui-tag, .ui-status-tag) {
+  font-weight: 400;
+}
+.ui-grouped-list__count {
+  margin-left: auto;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.ui-grouped-list__count > [aria-hidden] {
+  user-select: none;
+}
+button.ui-grouped-list__head:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+button.ui-grouped-list__head:active {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-grouped-list__head:focus-visible,
+.ui-grouped-list__row:focus-visible {
+  outline-offset: -0.1875rem;
+}
+.ui-grouped-list__title:focus-visible {
+  outline-offset: 0.125rem;
+  border-radius: var(--radius-s);
+}
+.ui-grouped-list__note {
+  padding: 0 var(--space-3) var(--space-1);
+  font-size: var(--type-small);
+  line-height: 1.4;
+  color: var(--color-ink-3);
+}
+.ui-grouped-list__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.0625rem;
+}
+.ui-grouped-list__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  width: 100%;
+  min-height: var(--size-row);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-s);
+  color: var(--color-ink);
+  text-align: left;
+  text-decoration: none;
+  transition: background var(--motion-fast);
+}
+/* the icon a row leads with, and what ends a group (a small button that brings the rest) */
+.ui-grouped-list__row > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink-3);
+}
+.ui-grouped-list__more {
+  padding: var(--space-1) var(--space-3);
+}
+.ui-grouped-list__title {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ui-grouped-list__meta {
+  flex: none;
+  font-size: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+.ui-grouped-list__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.625rem 0;
+  line-height: 1.4;
+}
+.ui-grouped-list__text > .ui-grouped-list__title {
+  flex: none;
+  font-weight: 500;
+}
+.ui-grouped-list[data-lines='two'] .ui-grouped-list__meta {
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+/* the value at a row's end (an amount, a size): right-aligned and in tabular figures (.ui-tabular), as a table's
+   numbers, so the values of stacked rows line up (in a plain list, when the rows end with the same kind of button);
+   in the row's own face and colour. In a one-line row with a value the title takes only its width and the meta
+   follows it, so the meta does not zigzag with the values' widths; the meta is cut before the title is. */
+.ui-grouped-list__value {
+  flex: none;
+  margin-left: auto;
+  text-align: right;
+  white-space: nowrap;
+}
+.ui-grouped-list__row:has(> .ui-grouped-list__value) > .ui-grouped-list__title {
+  flex: 0 1 auto;
+}
+.ui-grouped-list__row:has(> .ui-grouped-list__value) > .ui-grouped-list__meta {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ui-grouped-list__action {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-right: calc(
+    -1 * var(--space-1)
+  ); /* an icon button's own room stands in for part of the row's padding */
+}
+.ui-grouped-list__row:hover {
+  background: var(--color-hover);
+}
+:is(button, a).ui-grouped-list__row:active {
+  background: var(--color-press);
+}
+/* on the press ground the third grey falls under 4.5:1 in the dark theme; the second keeps the meta readable */
+:is(button, a).ui-grouped-list__row:active .ui-grouped-list__meta {
+  color: var(--color-ink-2);
+}
+.ui-grouped-list[data-row='plain'] .ui-grouped-list__row:not([aria-current]):hover {
+  background: none;
+}
+.ui-grouped-list__row[aria-current] {
+  background: var(--color-selected);
+}
+
+/* ===== checklist · 체크리스트 =====
+   Figma: List views / Checklist   Progress=True|False  Emphasis=Default|Remaining
+   The tick is the form's checkbox, one line a small control high, with no rules between the lines. A done line
+   turns quiet; its tick says it is done. The count is in tabular figures beside a thin bar in ink.
+   Emphasis=Remaining: what is left to do leads. A line that is not ticked is weight 600 in ink, a ticked one stays
+   quiet at the text weight; the rule reads the box itself, so a line follows its tick. */
+.ui-checklist {
+  width: 100%;
+  font-size: var(--type-body);
+}
+.ui-checklist__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.5rem;
+}
+.ui-checklist__head b {
+  font-weight: 600;
+}
+.ui-checklist__count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+  font-size: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+.ui-checklist__bar {
+  display: block;
+  width: 4rem;
+  height: 0.25rem;
+  overflow: hidden;
+  background: var(--color-press);
+  border-radius: var(--radius-pill);
+}
+.ui-checklist__bar > i {
+  display: block;
+  height: 100%;
+  background: var(--color-ink);
+  border-radius: var(--radius-pill);
+  transition: width var(--motion-slow) var(--motion-ease);
+}
+.ui-checklist__done {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+  font-size: var(--type-small);
+  color: var(--color-ok);
+}
+.ui-checklist__done[hidden] {
+  display: none;
+}
+.ui-checklist__done .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.ui-checklist__items {
+  margin-top: var(--space-1);
+}
+.ui-checklist__items li {
+  display: flex;
+  align-items: center;
+  min-height: 1.75rem;
+}
+.ui-checklist__text {
+  transition: color var(--motion-fast);
+}
+.ui-checklist li:has(input:checked) .ui-checklist__text {
+  color: var(--color-ink-3);
+}
+.ui-checklist[data-emphasis='remaining'] li:has(input:not(:checked)) .ui-checklist__text {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+/* ===== consent-list · 동의 목록 =====
+   Figma: List views / Consent list   All=True|False
+   The form's checkbox per row, as a field with its description: the name at weight 500 and one line of why under it
+   in the quiet ink. The box sits on the name's line. No rules between the rows; the "allow all" row stands apart
+   from the rows it speaks for by one hairline under it. The group's name is a small title (weight 600). Needs
+   form.css for the checkbox. */
+.ui-consent-list {
+  width: 100%;
+  font-size: var(--type-body);
+  line-height: 1.4;
+}
+.ui-consent-list__head {
+  padding: 0 0 var(--space-1);
+  font-weight: 600;
+}
+.ui-consent-list .ui-consent-list__all {
+  display: flex;
+  min-height: var(--size-control-s);
+  font-weight: 500;
+}
+.ui-consent-list__all + .ui-consent-list__items {
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: var(--line-hair) solid var(--color-line);
+}
+.ui-consent-list .ui-consent-list__item {
+  display: flex;
+  align-items: flex-start;
+  padding: 0.375rem 0;
+}
+/* the box on the name's line: half of what the line is higher than the box */
+.ui-consent-list__item > .ui-checkbox__box {
+  margin-top: 0.125rem;
+}
+.ui-consent-list .ui-consent-list__item > input {
+  top: 1rem; /* the box's middle: row padding, the box's margin and half the box */
+}
+.ui-consent-list__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.ui-consent-list__title {
+  font-weight: 500;
+  color: var(--color-ink);
+}
+/* a required row: ticked and kept so; the box is muted as the form's disabled checkbox, the words stay readable */
+.ui-consent-list .ui-consent-list__item[data-required='true'] {
+  cursor: default;
+}
+.ui-consent-list__item[data-required='true'] > .ui-checkbox__box {
+  opacity: 0.5;
+}
+/* the row stays focusable, so its focus ring is drawn in full */
+.ui-consent-list__item[data-required='true'] > input:focus-visible + .ui-checkbox__box {
+  opacity: 1;
+}
+.ui-consent-list__desc {
+  font-size: var(--type-label);
+  color: var(--color-ink-3);
+}
+
+/* frames for the samples of this topic */
+.demo-list-views-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 6.25rem;
+  overflow: hidden;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+}
+.demo-list-views-frame[data-scroll] {
+  overflow: auto;
+  padding: 0.25rem;
+}
+.demo-list-views-frame[data-pad] {
+  overflow: auto;
+  padding: var(--space-1);
+}
+.demo-list-views-frame > .ui-consent-list {
+  padding: 0 var(--space-2);
+}
+.demo-list-views-frame > .ui-masonry {
+  height: 100%;
+  overflow: auto;
+  padding: var(--space-1);
+  scrollbar-width: thin;
+}
+.demo-list-views-frame > .ui-grouped-list {
+  height: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.demo-list-views-frame > .ui-timeline {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.125rem var(--space-2);
+  flex-wrap: nowrap;
+  scrollbar-width: thin;
+}
+.demo-list-views-frame > .ui-timeline[data-orientation='horizontal'] {
+  padding-top: var(--space-3);
+}
+.demo-list-views-add {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+}
+.demo-list-views-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  min-height: 2.5rem;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border-bottom: var(--line-hair) solid var(--color-line);
+  font-size: var(--type-body);
+}
+.demo-list-views-bar b {
+  font-weight: 600;
+}
+.demo-list-views-changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+}

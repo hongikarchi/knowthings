@@ -1,0 +1,270 @@
+/* Topic: 글자 움직임 (Type motion). One marked block per item. Semantic roles only.
+   Every sample is a hairline frame that shows the end state at rest and plays once when pressed.
+   Durations are steps of the slow motion role, so a theme that slows motion slows these too. */
+
+/* ===== typewriter · 타자기 효과 =====
+   A caret that stands while letters are typed, blinks three times when done and goes. */
+.ui-typewriter {
+  font-size: var(--type-title);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ui-typewriter__caret {
+  display: inline-block;
+  width: 0.125rem;
+  height: 1.1em;
+  margin-left: 0.0625rem;
+  vertical-align: -0.15em;
+  background: var(--color-ink);
+  opacity: 0;
+}
+[data-run] .ui-typewriter__caret {
+  opacity: 1;
+}
+[data-run][data-typing='false'] .ui-typewriter__caret {
+  animation: ui-typewriter-blink calc(var(--motion-slow) * 6) steps(1) forwards;
+}
+@keyframes ui-typewriter-blink {
+  0%,
+  33%,
+  66% {
+    opacity: 1;
+  }
+  16%,
+  50%,
+  83%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ===== word-stagger · 단어 순차 등장 =====
+   Each word rises a little later than the one before it. */
+.ui-word-stagger {
+  font-size: var(--type-title);
+  font-weight: 600;
+  text-align: center;
+}
+.ui-word-stagger__w {
+  display: inline-block;
+}
+[data-run] .ui-word-stagger__w {
+  animation: ui-word-stagger-rise calc(var(--motion-slow) * 1.75) var(--motion-ease) both;
+  animation-delay: calc(var(--_i) * var(--motion-slow) * 0.4);
+}
+@keyframes ui-word-stagger-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em);
+  }
+}
+
+/* ===== count-up · 카운트 업 ===== */
+.ui-count-up,
+.ui-text-scramble,
+.ui-rolling-number,
+.ui-blur-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+}
+.ui-count-up__n {
+  font-size: var(--type-display);
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.ui-count-up__label,
+.ui-text-scramble__label,
+.ui-rolling-number__label {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+
+/* ===== marquee · 마키 =====
+   Two copies of the line in a row slide by half their length: one seamless pass. A press runs two
+   passes and stops; the pointer over it holds it still. */
+.ui-marquee {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  padding: var(--space-1) 0;
+  border-top: var(--line-hair) solid var(--color-line);
+  border-bottom: var(--line-hair) solid var(--color-line);
+  font-size: var(--type-label);
+}
+.ui-marquee__track {
+  display: flex;
+  width: max-content;
+}
+.ui-marquee__track > span {
+  flex: none;
+  white-space: nowrap;
+  padding-left: var(--space-1);
+}
+[data-run] .ui-marquee__track {
+  animation: ui-marquee-pass calc(var(--motion-slow) * 30) linear 2;
+}
+.demo-tm:hover .ui-marquee__track {
+  animation-play-state: paused;
+}
+@keyframes ui-marquee-pass {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* ===== text-scramble · 텍스트 스크램블 =====
+   Mono, so a changing sign never changes the width. */
+.ui-text-scramble__text {
+  font-size: var(--type-display);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: pre;
+}
+
+/* ===== highlight-sweep · 하이라이트 스윕 =====
+   The pen (the faint warn colour, as in the highlight) is drawn from left to right behind the words. */
+.ui-highlight-sweep {
+  isolation: isolate;
+  font-size: var(--type-title);
+}
+.ui-highlight-sweep__pen {
+  position: relative;
+  padding: 0 0.0625rem;
+  background: none;
+  color: inherit;
+  font-weight: 600;
+}
+.ui-highlight-sweep__pen::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0.1em -0.0625rem 0;
+  border-radius: 0.125rem;
+  background: color-mix(in srgb, var(--color-warn) 30%, transparent);
+  transform-origin: left;
+}
+[data-run] .ui-highlight-sweep__pen::before {
+  animation: ui-highlight-sweep-draw calc(var(--motion-slow) * 2.5) var(--motion-ease)
+    var(--motion-slow) both;
+}
+@keyframes ui-highlight-sweep-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* ===== mask-reveal · 마스크 리빌 =====
+   Each line sits in a box that hides what is below it; the line slides up into its box. */
+.ui-mask-reveal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: var(--type-display);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.ui-mask-reveal__line {
+  display: block;
+  overflow: hidden;
+}
+.ui-mask-reveal__line > span {
+  display: block;
+}
+[data-run] .ui-mask-reveal__line > span {
+  animation: ui-mask-reveal-up calc(var(--motion-slow) * 2) var(--motion-ease) both;
+  animation-delay: calc(var(--_i) * var(--motion-slow) * 0.5);
+}
+@keyframes ui-mask-reveal-up {
+  from {
+    transform: translateY(110%);
+  }
+}
+
+/* ===== blur-in · 블러 인 ===== */
+.ui-blur-in b {
+  font-size: var(--type-display);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.ui-blur-in span {
+  font-size: var(--type-label);
+  color: var(--color-ink-3);
+}
+[data-run] .ui-blur-in > * {
+  animation: ui-blur-in-clear calc(var(--motion-slow) * 2.5) ease-out both;
+}
+[data-run] .ui-blur-in > span {
+  animation-delay: var(--motion-slow);
+}
+@keyframes ui-blur-in-clear {
+  from {
+    opacity: 0;
+    filter: blur(0.375rem);
+  }
+}
+
+/* ===== rolling-number · 롤링 넘버 =====
+   Each digit is a reel of 0 to 9 in a window one figure high; the reel turns to its figure. */
+.ui-rolling-number__n {
+  display: flex;
+  font-size: var(--type-display);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.ui-rolling-number__digit {
+  display: block;
+  height: 1.2em;
+  overflow: hidden;
+}
+.ui-rolling-number__reel {
+  display: flex;
+  flex-direction: column;
+  transform: translateY(calc(var(--_d) * -1.2em));
+  transition: transform calc(var(--motion-slow) * 2.5) var(--motion-ease);
+}
+.ui-rolling-number__reel i {
+  font-style: normal;
+  height: 1.2em;
+}
+
+/* frames for the samples of this topic */
+.demo-tm {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: 100%;
+  height: 5.75rem;
+  padding: 0 var(--space-3);
+  overflow: hidden;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  transition: border-color var(--motion-fast);
+}
+.demo-tm:hover {
+  border-color: var(--color-ink-3);
+}
+.demo-tm__again {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  color: var(--color-ink-4);
+  transition: color var(--motion-fast);
+}
+.demo-tm__again .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.demo-tm:hover .demo-tm__again {
+  color: var(--color-ink-2);
+}
+.demo-tm__note {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}

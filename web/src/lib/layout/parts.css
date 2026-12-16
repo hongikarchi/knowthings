@@ -1,0 +1,293 @@
+/* parts.css: the parts more than one template is made of. Roles only; sources as in layout.css ([A] the A3 documents,
+   [B] the 16:9 deck). Parts one document alone has are in parts.a3.css and parts.deck.css; the schedule is schedule.css. */
+
+/* ---------- a picture, or the place of one. Without a file it is a grey box (the user's rule for samples) ---------- */
+.layout-picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--layout-radius-picture);
+  background: var(--layout-color-placeholder);
+}
+.layout-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.layout-picture[data-fit='contain'] {
+  background: var(--color-ground);
+  border: var(--line-hair) solid var(--color-line-2);
+}
+.layout-picture[data-fit='contain'] img {
+  object-fit: contain;
+}
+.layout-page[data-mode='dark'] .layout-picture:not(:has(img)) {
+  background: var(--color-ground-2);
+}
+/* a picture with its caption: label size, 6 pt under the picture, from the picture's left edge (DESIGN.md:125) */
+.layout-figure {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+.layout-figure > .layout-picture {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+}
+.layout-caption {
+  flex: none;
+  margin-top: var(--layout-caption-gap);
+  font-size: var(--layout-type-label);
+  line-height: var(--layout-leading-label);
+  color: var(--color-ink-3);
+}
+.layout-page[data-mode='dark'] .layout-caption {
+  color: var(--color-ink-2);
+}
+
+/* ---------- a row of pictures [A] build.py:398-407, the printed proposal's picture rows ---------- */
+.layout-pictures {
+  display: grid;
+  grid-template-columns: repeat(var(--_n, 4), minmax(0, 1fr));
+  column-gap: var(--layout-gutter);
+  row-gap: var(--layout-gutter);
+}
+.layout-pictures > .layout-figure,
+.layout-pictures > .layout-picture {
+  height: var(--_h, auto);
+}
+
+/* ---------- the summary table (개요): a head, rules, keys on the left, values right-aligned, rows 22 pt apart (DESIGN.md:23, 57) ---------- */
+.layout-facts {
+  font-size: var(--layout-type-label);
+  line-height: var(--layout-leading-label);
+}
+.layout-facts__head {
+  padding-bottom: 6px;
+  font-weight: var(--layout-weight-strong);
+}
+.layout-facts__row {
+  display: grid;
+  grid-template-columns: var(--_key, auto) minmax(0, 1fr);
+  column-gap: 24px;
+  align-items: center;
+  min-height: var(--layout-facts-row);
+  border-top: var(--line-hair) solid var(--color-line);
+}
+.layout-facts__row:last-child {
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.layout-facts__key {
+  color: var(--color-ink-3);
+}
+.layout-facts__value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* keys and values side by side, read as lines: under a picture of a row, in a note */
+.layout-facts[data-align='start'] .layout-facts__value {
+  text-align: left;
+}
+.layout-facts[data-rules='none'] .layout-facts__row {
+  min-height: 0;
+  border: 0;
+  padding: 2px 0;
+}
+.layout-page[data-mode='dark'] .layout-facts__key {
+  color: var(--color-ink-2);
+}
+
+/* ---------- the head of a block: label size, bold, over a rule (the tables of the printed proposal) ---------- */
+.layout-block-head {
+  padding-bottom: 6px;
+  border-bottom: var(--line-hair) solid var(--color-ink);
+  font-size: var(--layout-type-label);
+  line-height: var(--layout-leading-label);
+  font-weight: var(--layout-weight-strong);
+}
+
+/* ---------- the place of a drawing. The drawing system (draw-) brings the marks (Layout.h.drawing, h.draw, h.mark) ---------- */
+.layout-drawing {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--color-ground);
+  border: var(--line-hair) solid var(--color-line-2);
+}
+.layout-page[data-mode='dark'] .layout-drawing {
+  background: transparent;
+  border-color: var(--color-line);
+}
+.layout-drawing::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 0.5px),
+    var(--color-line-2) calc(50% - 0.5px),
+    var(--color-line-2) calc(50% + 0.5px),
+    transparent calc(50% + 0.5px)
+  );
+}
+/* a mark of the drawing system, named by data-draw: an inline svg in paper mm (layout.ts, drawSvg), its box in mm
+   in --_vw and --_vh. --_mm is px per paper mm: an A3 page is 420 mm on 1920 px. The 16:9 page takes the same: the deck's
+   sizes are in pt, and the layout writes a pt as 1920 / 1191 px in both frames (the deck's 1600 stage x 1.2 gives
+   1.6 px per CSS pt, within 1 %). Marks keep the drawing system's look; only their size on the page is set here. --_k is the sheet's pen
+   factor (draw.css); the page's own --_k (its zoom, Layout.fit) must not reach it. */
+.layout-draw,
+.layout-mark {
+  --_mm: 4.5714;
+  --_k: 1;
+  display: block;
+  flex: none;
+  overflow: visible;
+  width: calc(var(--_vw) * var(--_mm) * 1px);
+  height: calc(var(--_vh) * var(--_mm) * 1px);
+  font-family: var(--draw-font);
+}
+/* a drawing set on a page at its paper size: its thinnest pens (0.07 mm) are a third of a px there, and fade when the page
+   is shown smaller; none is drawn under half a px of the page (0.11 mm) */
+.layout-drawing .draw-sheet {
+  --draw-weight-floor: 0.11;
+}
+/* north arrow and scale bar as one pair at the drawing's lower left, draw/size-inset (10 pt) in (DESIGN.md:82-84) */
+.layout-drawing > .layout-draw[data-draw='north-scale-pair'],
+.layout-drawing > .layout-draw[data-draw='north-arrow'] {
+  position: absolute;
+  left: calc(var(--draw-size-inset) * var(--_mm) * 1px);
+  bottom: calc(var(--draw-size-inset) * var(--_mm) * 1px);
+}
+
+/* a numbered mark that ties a picture, a row or a list line to a place: the drawing system's place mark (filled) or
+   sequence mark (outlined, kind "sequence"), a circle of draw/size-mark (10 pt, DESIGN.md:111) */
+.layout-mark {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* ---------- a legend of a chart or a table: rows 16 pt apart, a swatch 20 x 10 pt, 8 pt, the name (DESIGN.md:124) ---------- */
+.layout-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 34px;
+  font-size: var(--layout-type-label);
+  line-height: var(--layout-leading-label);
+  color: var(--color-ink-3);
+}
+.layout-legend[data-dir='column'] {
+  flex-direction: column;
+  gap: 5.5px;
+}
+.layout-legend__item {
+  display: flex;
+  align-items: center;
+  gap: 12.9px;
+}
+.layout-legend__swatch {
+  flex: none;
+  width: 32.2px;
+  height: 16.1px;
+  background: var(--_c, var(--color-ink));
+}
+.layout-legend__swatch[data-kind='line'] {
+  height: 0;
+  border-top: var(--_w, 1px) var(--_s, solid) var(--_c, var(--color-ink));
+  background: none;
+}
+.layout-legend__swatch[data-kind='dot'] {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+/* ---------- a list whose lines are parted by hairlines, each a name and a line under it [B] .dfc; [A] the collaboration page ---------- */
+.layout-lines__item {
+  padding: 11px 0;
+  border-bottom: var(--line-hair) solid var(--color-line-2);
+}
+.layout-lines__name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--layout-type-lead);
+  line-height: var(--layout-leading-lead);
+  font-weight: var(--layout-weight-strong);
+}
+.layout-lines__text {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--layout-type-label);
+  line-height: 1.55;
+  color: var(--color-ink-3);
+}
+
+/* ---------- a card [B] .scard: white, one hairline, round corners, no shadow; a number line, a name, a line ---------- */
+.layout-card {
+  display: block;
+  min-width: 0;
+  padding: 14px 16px;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line-2);
+  border-radius: var(--layout-radius-card);
+  text-align: left;
+}
+button.layout-card {
+  cursor: pointer;
+}
+button.layout-card:hover,
+.layout-card[data-state='on'] {
+  border-color: var(--color-ink);
+}
+.layout-card__no {
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: var(--layout-weight-strong);
+  letter-spacing: 0.06em;
+  color: var(--color-ink-4);
+}
+.layout-card__name {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--layout-type-card);
+  line-height: 1.3;
+  font-weight: var(--layout-weight-strong);
+  letter-spacing: -0.02em;
+}
+.layout-card__text {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--layout-type-fine);
+  line-height: var(--layout-leading-fine);
+  color: var(--color-ink-3);
+}
+
+/* ---------- a number shown for itself, with its note [B] #counts; in the A3 documents it takes the head step (DESIGN.md:44) ---------- */
+.layout-number__figure {
+  display: block;
+  font-size: var(--layout-type-number);
+  line-height: var(--layout-leading-number);
+  letter-spacing: var(--layout-tracking-number);
+  font-weight: var(--layout-weight-number);
+  font-variant-numeric: tabular-nums;
+}
+.layout-number__note {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--layout-type-fine);
+  line-height: 1.7;
+  color: var(--color-ink-3);
+}
+
+/* ---------- a small path line over a title [B] .scK, .pkick (the deck later hid it: the step bar says where one is) ---------- */
+.layout-kicker {
+  font-size: var(--layout-type-fine);
+  line-height: var(--layout-leading-fine);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--color-ink-4);
+}

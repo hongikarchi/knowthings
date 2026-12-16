@@ -1,0 +1,33 @@
+/* opener: a name in the middle of the picture, the history row on the content's foot.
+   The page has no title of its own, so the content runs from the top margin down (1080 high). */
+/* the shade over the picture [A] build.py:447, its dark read from the page's ground role (:443) */
+.template-opener__shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--color-ground) 72%, transparent) 0%,
+    color-mix(in srgb, var(--color-ground) 20%, transparent) 26%,
+    color-mix(in srgb, var(--color-ground) 25%, transparent) 60%,
+    var(--color-ground) 100%
+  );
+}
+/* name and line as one centred block whose middle is 768 down the page (587 under the content's top): by eye from page 05 */
+.template-opener__centre {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 587px;
+  transform: translateY(-50%);
+  text-align: center;
+}
+.template-opener__line {
+  max-width: none;
+  margin-top: 30px;
+  color: var(--color-ink);
+} /* 30 under the name, as the cover's lines, build.py:349 */
+.template-opener__history {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+} /* :450 */

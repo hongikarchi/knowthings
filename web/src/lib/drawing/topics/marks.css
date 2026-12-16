@@ -1,0 +1,97 @@
+/* Topic: 번호와 표시. Lengths are draw/* roles in paper mm, used as calc(n * 1px) inside the sheet.
+   Geometry that a role sets (radius, triangle size) is a CSS geometry property, so editing the
+   role in the right panel redraws the mark. No white ground behind any mark. */
+
+/* a figure centred on its circle: the baseline moves down by half the cap height (0.72 em) */
+.draw-place-mark__fig,
+.draw-sequence-mark__fig {
+  font-size: calc(var(--draw-text-mark) * 1px);
+  transform: translateY(calc(var(--draw-text-mark) * 0.36px));
+}
+
+/* place mark: filled ink circle (deck 10 pt), figure in the on-ink colour (deck 6.2 pt) */
+.draw-place-mark__dot {
+  r: calc(var(--draw-size-mark) * 0.5px);
+  fill: var(--draw-mark-ink);
+}
+.draw-place-mark__fig {
+  fill: var(--draw-mark-on-ink);
+}
+
+/* sequence mark: paper inside, ink edge 0.8 pt, ink figure; outer size is the mark role */
+.draw-sequence-mark__dot {
+  r: calc((var(--draw-size-mark) - var(--draw-size-mark-edge)) * 0.5px);
+  fill: var(--draw-paper);
+  stroke: var(--draw-mark-ink);
+  stroke-width: calc(var(--draw-size-mark-edge) * 1px);
+}
+.draw-sequence-mark__fig {
+  fill: var(--draw-mark-ink);
+}
+
+/* stage point: the source gives no size. Inferred here: "now" is a hollow circle as large as the
+   number marks (draw/size-mark) with their edge (draw/size-mark-edge); "past" and "next" are half
+   that size, past with an ink edge, next with the secondary line colour. The line is ink up to the
+   current point (as thick as the scale bar line) and secondary after it. */
+.draw-stage-point__track {
+  fill: none;
+  stroke: var(--draw-line-secondary);
+  stroke-width: calc(var(--draw-size-mark-edge) * 1px);
+}
+.draw-stage-point__track[data-done='true'] {
+  stroke: var(--draw-mark-ink);
+  stroke-width: calc(var(--draw-size-bar-line) * 1px);
+}
+.draw-stage-point__dot {
+  r: calc((var(--draw-size-mark) - var(--draw-size-mark-edge)) * 0.5px);
+  fill: var(--draw-paper);
+  stroke: var(--draw-mark-ink);
+  stroke-width: calc(var(--draw-size-mark-edge) * 1px);
+}
+[data-state='past'] > .draw-stage-point__dot,
+[data-state='next'] > .draw-stage-point__dot {
+  r: calc(var(--draw-size-mark) * 0.25px);
+}
+[data-state='next'] > .draw-stage-point__dot {
+  stroke: var(--draw-line-secondary);
+}
+
+/* entry mark: firm triangle, base x height (mm), tip at the origin pointing up, base below.
+   A rect of that size clipped to the triangle, so the roles redraw it. Main: filled. Secondary:
+   hollow, an evenodd clip leaves an edge of draw/size-entry-edge measured square to each side
+   (inner apex down by e*s/(b/2), inner base up by e, s = side length). Deck: its own
+   two roles. */
+.draw-entry-mark__tri {
+  --_b: var(--draw-size-entry-base);
+  --_h: var(--draw-size-entry-height);
+  --_e: var(--draw-size-entry-edge);
+  --_s: sqrt(var(--_b) * var(--_b) * 0.25 + var(--_h) * var(--_h));
+  x: calc(var(--_b) * -0.5px);
+  y: 0;
+  width: calc(var(--_b) * 1px);
+  height: calc(var(--_h) * 1px);
+  fill: var(--draw-mark-ink);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.draw-entry-mark[data-kind='secondary'] .draw-entry-mark__tri {
+  --_ay: calc(2 * var(--_e) * var(--_s) / var(--_b));
+  --_by: calc(var(--_h) - var(--_e));
+  --_hw: calc(
+    var(--_b) * 0.5 * (var(--_h) - var(--_e)) / var(--_h) - var(--_e) * var(--_s) / var(--_h)
+  );
+  clip-path: polygon(
+    evenodd,
+    50% 0,
+    100% 100%,
+    0 100%,
+    50% 0,
+    50% calc(var(--_ay) * 1px),
+    calc(50% - var(--_hw) * 1px) calc(var(--_by) * 1px),
+    calc(50% + var(--_hw) * 1px) calc(var(--_by) * 1px),
+    50% calc(var(--_ay) * 1px)
+  );
+}
+.draw-entry-mark[data-medium='deck'] .draw-entry-mark__tri {
+  --_b: var(--draw-size-entry-base-deck);
+  --_h: var(--draw-size-entry-height-deck);
+}

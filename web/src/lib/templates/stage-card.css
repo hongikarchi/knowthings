@@ -1,0 +1,81 @@
+/* stage-card: the page has no header of the frame, so places are px from the content's corner (96, 118). */
+/* the stage [B] .k3: the whole page, a ground that darkens a little downwards (its two greys have no role; ground and ground-2 are the nearest) */
+.template-stage-card__stage {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--color-ground), var(--color-ground-2));
+}
+.template-stage-card__stage > .layout-picture {
+  border-radius: 0;
+}
+/* the part of the stage the view keeps free of text: left of the panel, under the title block. By eye from the printed deck's pages */
+.template-stage-card__view {
+  position: absolute;
+  left: 96px;
+  right: 688px;
+  top: 290px;
+  bottom: 96px;
+}
+.template-stage-card__view .layout-drawing {
+  background: none;
+}
+/* [B] .k3txt: left 96, top 118, no wider than 560; the lines 10 under the title (by eye from screen 43), 6 apart */
+.template-stage-card__head {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: 560px;
+}
+.template-stage-card__lines {
+  margin-top: 4px;
+}
+/* [B] #plPanel: right 96, top 118, bottom 84 (12 under the content area), 568 wide; what does not fit is cut at its foot */
+.template-stage-card__panel {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: calc(84px - var(--layout-margin-bottom));
+  width: 568px;
+  display: flex;
+  flex-direction: column;
+}
+.template-stage-card__tabs {
+  flex: none;
+  padding: 16px 18px 0;
+} /* #plAlts */
+.template-stage-card__cards {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 14px 18px 0;
+} /* #plBody */
+.template-stage-card__card[hidden] {
+  display: none;
+}
+.template-stage-card__text {
+  margin-bottom: 10px;
+  padding: 16px 18px 18px;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line-2);
+  border-radius: var(--layout-radius-card);
+} /* .plText */
+.template-stage-card__name {
+  margin-bottom: 4px;
+  font-size: 24px;
+  line-height: var(--layout-leading-label);
+  font-weight: var(--layout-weight-strong);
+  letter-spacing: -0.02em;
+} /* #plBody h2 */
+.template-stage-card__line {
+  margin-bottom: 6px;
+  font-size: 15px;
+  line-height: 1.6;
+  font-weight: 700;
+} /* #plBody p.ln */
+.template-stage-card__text .layout-points {
+  margin-top: 10px;
+}
+.template-stage-card__card .layout-tagged {
+  margin-bottom: 10px;
+  aspect-ratio: 16 / 9;
+} /* #plBody figure; the pictures of screens 43-55 are 532 x 300 */

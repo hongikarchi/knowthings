@@ -1,0 +1,82 @@
+/* The document look: the shared roles of the UI system pointed at the values of the office's documents.
+   It is the medium of a page, like a drawing sheet's paper (src/lib/drawing): it is set on every .layout-page under
+   any UI theme, so a page keeps the look of a document inside the catalogue too. A UI theme may give pages a look of
+   its own with a page block (src/tokens/ui/themes/sample.css); the dark UI theme does not, so pages stay documents.
+   :root[data-theme="document"] also sets it on a whole page of pages (the template viewer, a document).
+   It sets roles only. Dark is a mode of one page (data-mode="dark" on .layout-page), not of the whole document,
+   because a document mixes light pages and dark pages. The A3 documents and the 16:9 deck have different darks. */
+:root[data-theme='document'],
+.layout-page {
+  color-scheme: light;
+  --color-ground: var(--raw-doc-paper);
+  --color-surface: var(--raw-doc-paper);
+  --color-ground-2: var(--raw-doc-soft);
+  --color-recessed: var(--raw-doc-stage);
+  --color-scrim: var(--raw-doc-veil);
+  --color-ink: var(--raw-doc-text-1);
+  --color-ink-2: var(--raw-doc-text-2);
+  --color-ink-3: var(--raw-doc-text-3);
+  --color-ink-4: var(--raw-doc-text-4);
+  --color-line: var(--raw-doc-border);
+  --color-line-2: var(--raw-doc-border-subtle);
+  --color-cta: var(--raw-doc-text-1);
+  --color-on-cta: var(--raw-doc-paper);
+  --color-accent: var(--raw-doc-accent);
+  --color-accent-muted: var(--raw-doc-accent-soft);
+  --font-sans: var(--raw-font-sans);
+  --font-mono: var(--raw-font-mono);
+  --type-tracking: var(--raw-doc-tracking);
+  --radius-pill: 999px;
+  --line-hair: var(--raw-doc-rule);
+  --line-strong: var(--raw-doc-rule-strong);
+  --layout-color-bar: var(--raw-doc-bar);
+  /* chart scales: a page keeps its own light or dark steps under any UI theme (src/tokens/ui/tokens.semantic.css) */
+  --color-sequential-1: var(--raw-cat-11);
+  --color-sequential-2: var(--raw-blue-69);
+  --color-sequential-3: var(--raw-cat-1);
+  --color-sequential-4: var(--raw-blue-45);
+  --color-sequential-5: var(--raw-blue-35);
+  --color-diverging-low-2: var(--raw-blue-49);
+  --color-diverging-low-1: var(--raw-cat-11);
+  --color-diverging-mid: var(--raw-chart-mid-light);
+  --color-diverging-high-1: var(--raw-orange-82);
+  --color-diverging-high-2: var(--raw-orange-46);
+}
+.layout-page[data-mode='dark'] {
+  color-scheme: dark;
+  --color-ground: var(--raw-doc-dark-paper);
+  --color-surface: transparent;
+  --color-ground-2: var(--raw-doc-dark-soft);
+  --color-ink: var(--raw-doc-dark-text-1);
+  --color-ink-2: var(--raw-doc-dark-text-2);
+  --color-ink-3: var(--raw-doc-dark-text-3);
+  --color-ink-4: var(--raw-doc-dark-text-4);
+  --color-line: var(--raw-doc-dark-border);
+  --color-line-2: var(--raw-doc-dark-border-subtle);
+  --color-cta: var(--raw-doc-dark-text-1);
+  --color-on-cta: var(--raw-doc-text-1);
+  --layout-color-bar: var(--raw-doc-dark-bar);
+  --color-sequential-1: var(--raw-blue-41);
+  --color-sequential-2: var(--raw-cat-1);
+  --color-sequential-3: var(--raw-blue-69);
+  --color-sequential-4: var(--raw-cat-11);
+  --color-sequential-5: var(--raw-blue-92);
+  --color-diverging-low-2: var(--raw-blue-62);
+  --color-diverging-low-1: var(--raw-blue-49);
+  --color-diverging-mid: var(--raw-chart-mid-dark);
+  --color-diverging-high-1: var(--raw-orange-49);
+  --color-diverging-high-2: var(--raw-orange-62);
+}
+.layout-page[data-mode='dark'][data-frame='wide'] {
+  --color-ground: var(--raw-deck-dark-paper);
+  --color-ground-2: var(--raw-deck-dark-soft);
+  --color-ink: var(--raw-deck-dark-text-1);
+  --color-ink-2: var(--raw-deck-dark-text-2);
+  --color-ink-3: var(--raw-deck-dark-text-3);
+  --color-ink-4: var(--raw-deck-dark-text-4);
+  --color-line: var(--raw-deck-dark-border);
+  --color-line-2: var(--raw-deck-dark-border-subtle);
+  --color-cta: var(--raw-deck-dark-text-1);
+  --color-on-cta: var(--raw-deck-dark-paper);
+  --layout-color-bar: var(--raw-deck-dark-bar);
+}

@@ -1,0 +1,1690 @@
+/* Topic: 기본 부품 (Basics). One marked block per component; the class is "ui-" + the item id.
+   Semantic roles only. */
+
+/* ===== button · 버튼 =====
+   Figma: Basics / Button   Variant=Primary|Secondary|Ghost|Danger|Danger filled  Size=M|S  Icon=None|Start|Only  State=...
+   A control-high box at the small radius, its words at weight 500, less padding beside an
+   icon. Secondary is the outlined button on the surface; primary is the one near-black action of a screen; ghost has
+   no box until the pointer is on it. Danger is the quiet delete button: the secondary's box (a plain hairline, the
+   surface, the same hover and press grounds) with its words and icon in the danger colour. Danger filled is filled
+   with the danger colour: only the one button that carries out the deletion in a final confirmation, and that
+   button while it writes (a button-loading of the danger variant). An open button takes the hover and
+   press grounds; a filled one steps its fill towards the text colour's opposite, so its words keep their contrast.
+   aria-disabled="true" is drawn as disabled: a button that stays focusable so what says why is read with it. */
+.ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--size-control);
+  padding: 0 var(--space-4);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--type-body);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background var(--motion-fast),
+    border-color var(--motion-fast);
+}
+.ui-button:has(> .ui-icon) {
+  padding: 0 var(--space-3);
+}
+.ui-button > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+/* a filled button has no edge of its own: its fill runs under the transparent border */
+.ui-button[data-variant='primary'] {
+  border-color: transparent;
+  background: var(--color-cta);
+  color: var(--color-on-cta);
+}
+.ui-button[data-variant='ghost'] {
+  border-color: transparent;
+  background: transparent;
+}
+.ui-button[data-variant='danger'] {
+  color: var(--color-danger);
+}
+/* on the press ground the danger colour alone falls under 4.5:1, so the words step towards the ink there */
+.ui-button[data-variant='danger']:active,
+.ui-button[data-variant='danger'][data-state='pressed'] {
+  color: color-mix(in srgb, var(--color-danger) 70%, var(--color-ink));
+}
+/* the filled danger button; a waiting button of the danger variant (loading.css) is that same button */
+.ui-button:is([data-variant='danger-filled'], .ui-button-loading[data-variant='danger']) {
+  border-color: transparent;
+  background: var(--color-danger);
+  color: var(--color-on-cta);
+}
+.ui-button[data-size='s'] {
+  min-height: var(--size-control-s);
+  padding: 0 var(--space-3);
+  gap: 0.375rem;
+}
+.ui-button[data-size='s']:has(> .ui-icon) {
+  padding: 0 0.625rem;
+}
+.ui-button[data-icon='only'] {
+  width: var(--size-control);
+  padding: 0;
+}
+.ui-button[data-size='s'][data-icon='only'] {
+  width: var(--size-control-s);
+  padding: 0;
+}
+.ui-button:hover,
+.ui-button[data-state='hover'] {
+  background: var(--color-hover);
+}
+.ui-button:active,
+.ui-button[data-state='pressed'] {
+  background: var(--color-press);
+}
+.ui-button[data-variant='primary']:hover,
+.ui-button[data-variant='primary'][data-state='hover'] {
+  background: var(--color-cta-hover);
+}
+.ui-button[data-variant='primary']:active,
+.ui-button[data-variant='primary'][data-state='pressed'] {
+  background: color-mix(in srgb, var(--color-cta) 80%, var(--color-surface));
+}
+.ui-button:is([data-variant='danger-filled'], .ui-button-loading[data-variant='danger']):hover,
+.ui-button:is(
+    [data-variant='danger-filled'],
+    .ui-button-loading[data-variant='danger']
+  )[data-state='hover'] {
+  background: color-mix(in srgb, var(--color-danger) 88%, var(--color-ink));
+}
+.ui-button:is([data-variant='danger-filled'], .ui-button-loading[data-variant='danger']):active,
+.ui-button:is(
+    [data-variant='danger-filled'],
+    .ui-button-loading[data-variant='danger']
+  )[data-state='pressed'] {
+  background: color-mix(in srgb, var(--color-danger) 76%, var(--color-ink));
+  color: var(--color-on-cta);
+}
+/* the ring of both danger buttons is the danger colour's, strong enough to keep 3:1 on the ground around it */
+.ui-button:is([data-variant='danger'], [data-variant='danger-filled']):focus-visible,
+.ui-button:is([data-variant='danger'], [data-variant='danger-filled'])[data-state='focus'] {
+  outline-color: color-mix(in srgb, var(--color-danger) 70%, transparent);
+}
+.ui-button:disabled,
+.ui-button[aria-disabled='true'],
+.ui-button[data-state='disabled'] {
+  opacity: 0.5;
+  cursor: default;
+}
+.ui-button:disabled:hover,
+.ui-button[aria-disabled='true']:hover,
+.ui-button[data-state='disabled']:hover {
+  background: var(--color-surface);
+}
+.ui-button[data-variant='primary']:is(:disabled, [aria-disabled='true'], [data-state='disabled']) {
+  background: var(--color-cta);
+}
+.ui-button:is([data-variant='danger-filled'], .ui-button-loading[data-variant='danger']):is(
+    :disabled,
+    [aria-disabled='true'],
+    [data-state='disabled']
+  ) {
+  background: var(--color-danger);
+}
+.ui-button[data-variant='ghost']:is(:disabled, [aria-disabled='true'], [data-state='disabled']) {
+  background: transparent;
+}
+
+/* ===== link · 링크 =====
+   Figma: Basics / Link   Type=Inline|External|Standalone  State=Default|Hover|Visited|Focus
+   A link in running text is ink at weight 500 with a hairline under it, a step off the letters: the line and the
+   weight tell it from the words around it, not a colour. Under the pointer the line thickens. External is the same
+   link with its arrow. Standalone stands on its own with its arrow (the link form of a button): no line at rest,
+   one under the pointer. A visited link is the quiet ink. Focus is the shared ring. */
+.ui-link {
+  color: var(--color-ink);
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: var(--line-hair);
+  text-underline-offset: 0.25em;
+  border-radius: 0.125rem;
+}
+.ui-link[data-type='external'],
+.ui-link[data-type='standalone'] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.ui-link[data-type='standalone'] {
+  text-decoration-line: none;
+}
+.ui-link .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.ui-link:hover,
+.ui-link[data-state='hover'] {
+  text-decoration-thickness: var(--line-strong);
+}
+.ui-link[data-type='standalone']:hover,
+.ui-link[data-type='standalone'][data-state='hover'] {
+  text-decoration-line: underline;
+  text-decoration-thickness: var(--line-hair);
+}
+.ui-link:visited,
+.ui-link[data-state='visited'] {
+  color: var(--color-ink-3);
+}
+
+/* ===== card · 카드 =====
+   Figma: Basics / Card   Layout=Horizontal|Vertical  State=Default|Hover|Selected
+   No shadow (a card does not float): a hairline box at the large radius, the title at
+   weight 600 over a quiet line. The whole card is its title's link, so it takes the hover and press grounds.
+   Selected is an ink edge two hairlines thick; the title keeps its weight. */
+.ui-card {
+  position: relative;
+  isolation: isolate; /* its lifted controls stay in its own layer, under a sticky header the card scrolls under */
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-l);
+  transition:
+    background var(--motion-fast),
+    border-color var(--motion-fast);
+}
+.ui-card[data-layout='vertical'] {
+  flex-direction: column;
+  width: 9rem;
+}
+.ui-card__pic {
+  flex: none;
+  width: 4.5rem;
+  min-height: 4.5rem;
+  overflow: hidden;
+  border-right: var(--line-hair) solid var(--color-line);
+}
+.ui-card[data-layout='vertical'] .ui-card__pic {
+  width: 100%;
+  min-height: 0;
+  height: 3.75rem;
+  border-right: 0;
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-card__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+}
+.ui-card[data-layout='vertical'] .ui-card__body {
+  padding: var(--space-2) var(--space-3);
+}
+.ui-card__title {
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-card__title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+} /* the whole card is the link */
+/* any other control in the card (a row of buttons in the meta, a link in a line of it) lies above that link, so it
+   presses on its own; a press anywhere else still opens the title. Inside :where(), so a part's own position and
+   layer win */
+:where(
+  .ui-card
+    :is(
+      a[href],
+      button,
+      input,
+      select,
+      textarea,
+      summary,
+      label,
+      [role='button'],
+      [role='tab'],
+      [role='radio'],
+      [role='option'],
+      [role='switch'],
+      [role='checkbox'],
+      [tabindex]:not([tabindex='-1'])
+    ):not(.ui-card__title, .ui-markdown-view label)
+) {
+  position: relative;
+  z-index: 1;
+}
+.ui-card__meta {
+  font-size: var(--type-label);
+  line-height: 1.45;
+  color: var(--color-ink-3);
+}
+.ui-card__action {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  z-index: 1;
+  display: flex;
+}
+/* the action corner holds a button part; an icon button there keeps the card's quiet look */
+.ui-card__action > .ui-button {
+  color: var(--color-ink-3);
+}
+.ui-card__action > .ui-button:hover {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-card__action > .ui-button[aria-pressed='true'] {
+  color: var(--color-ink);
+}
+.ui-card__action > .ui-button[aria-pressed='true'] .ui-icon {
+  fill: currentColor;
+}
+.ui-card:hover,
+.ui-card[data-state='hover'] {
+  background: var(--color-hover);
+}
+.ui-card:has(.ui-card__title:active) {
+  background: var(--color-press);
+}
+/* on the press ground the third grey falls under 4.5:1 in the dark theme; the second keeps the line readable */
+.ui-card:has(.ui-card__title:active) .ui-card__meta {
+  color: var(--color-ink-2);
+}
+.ui-card[data-state='selected'] {
+  border-color: var(--color-ink);
+  box-shadow: inset 0 0 0 var(--line-hair) var(--color-ink);
+}
+.ui-card:has(.ui-card__title:focus-visible) {
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: 0;
+}
+.ui-card__title:focus-visible {
+  outline: 0;
+}
+
+/* ===== box · 상자 =====
+   Figma: Basics / Box   Content=Rows|Text  Ground=Surface|Quiet
+   A hairline box at the card's radius that holds things and is not pressed itself: rows a person presses one by one (a
+   list, the settings of a thing), or a short text (a conclusion over a screen). It fills the width it stands in and
+   clips nothing, so a row's menu may hang out of it. A head (a title at weight 600 and one action at its end) and a
+   foot are drawn only when given, parted from the content by a hairline. Rows keep a small even margin to the edge
+   and have a hairline between them; a text has the card's margin. Quiet: on the quiet ground, for what stands back
+   from the page. */
+.ui-box {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-l);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+.ui-box[data-ground='quiet'] {
+  background: var(--color-ground-2);
+}
+.ui-box__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 3rem;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-box__title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.ui-box__action {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+.ui-box__content {
+  min-width: 0;
+}
+.ui-box[data-content='text'] > .ui-box__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+.ui-box[data-content='rows'] > .ui-box__content {
+  padding: var(--space-1);
+}
+.ui-box[data-content='rows'] > .ui-box__content > .ui-list {
+  gap: 0;
+}
+.ui-box[data-content='rows'] > .ui-box__content > .ui-list > li + li {
+  border-top: var(--line-hair) solid var(--color-line);
+}
+.ui-box__foot {
+  padding: var(--space-2) var(--space-4);
+  border-top: var(--line-hair) solid var(--color-line);
+  font-size: var(--type-label);
+  color: var(--color-ink-3);
+}
+
+/* ===== stat-tile · 큰 숫자 칸 =====
+   Figma: Basics / Stat tile   Delta=Up|Down|Flat|None  Tone=Neutral|Ok|Danger  Size=M|S  State=Default|Empty  Frame=Box|None
+   The card's hairline box with no picture: the name in the quiet ink, one figure at the figure size in the text face
+   with tabular digits (a figure is compared, it is not a code), the change with its sign, and when it was counted.
+   The change is ink unless the caller says its direction is good (ok) or bad (danger); tone colours the change only,
+   so it shows nothing without one. The arrow or dash is always there, so colour never speaks alone; a long period
+   word is cut, never the figure. Empty is a dash.
+   When it was counted stands at the foot, so tiles of one row keep it on one line with or without a change.
+   Frame=None: no box of its own (no edge, ground or corners), for a tile inside a box that is already drawn: the
+   strip of a stat row. */
+.ui-stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.875rem var(--space-4);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-l);
+}
+.ui-stat-tile[data-size='s'] {
+  gap: 0.125rem;
+  padding: var(--space-2) var(--space-3);
+}
+.ui-stat-tile__label {
+  font-size: var(--type-body);
+  line-height: 1.4;
+  color: var(--color-ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-stat-tile[data-size='s'] .ui-stat-tile__label {
+  font-size: var(--type-label);
+}
+.ui-stat-tile__value {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  line-height: 1.2;
+}
+.ui-stat-tile__figure {
+  font-size: var(--type-figure);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ui-stat-tile[data-size='s'] .ui-stat-tile__figure {
+  font-size: var(--type-display);
+}
+.ui-stat-tile__unit {
+  font-size: var(--type-body);
+  color: var(--color-ink-3);
+}
+.ui-stat-tile[data-state='empty'] .ui-stat-tile__figure {
+  color: var(--color-ink-3);
+}
+.ui-stat-tile__delta {
+  --_c: var(--color-ink);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  margin-top: var(--space-1);
+  font-size: var(--type-small);
+  line-height: 1.35;
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+.ui-stat-tile[data-size='s'] .ui-stat-tile__delta {
+  margin-top: 0;
+}
+.ui-stat-tile__delta .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--_c);
+}
+.ui-stat-tile__since {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-stat-tile__delta b {
+  font-weight: 500;
+  color: var(--_c);
+}
+.ui-stat-tile[data-tone='ok'] .ui-stat-tile__delta {
+  --_c: var(--color-ok);
+}
+.ui-stat-tile[data-tone='danger'] .ui-stat-tile__delta {
+  --_c: var(--color-danger);
+}
+.ui-stat-tile__time {
+  margin-top: auto;
+  padding-top: var(--space-1);
+  font-size: var(--type-small);
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+.ui-stat-tile[data-size='s'] .ui-stat-tile__time {
+  padding-top: 0;
+}
+.ui-stat-tile[data-frame='none'] {
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+/* ===== stat-row · 숫자 줄 =====
+   Figma: Basics / Stat row   Type=Tiles|Strip  Columns=Auto|2|3|4
+   Stat tiles on one grid, all one width and one height. Columns=Auto: side by side while each keeps the least width
+   of a tile (--_min), otherwise two a row; three stay three, and an odd one left at the end takes its whole row, so
+   no tile stands alone beside a hole. The row measures its own width, not the window's, so it holds in a narrow
+   column of a wide screen as on a phone: each tile's basis is its share of the row, switched by a length that turns
+   from negative to huge where the row gets narrower than the tiles need. A number (2, 3, 4) fixes the tiles per row.
+   Type=Strip: one hairline box parted by hairlines, for the figures of one opened thing; the tiles in it have no
+   frame of their own (written Frame=None; the strip removes a frame left on). The box cuts off what reaches over
+   its edge, so a column that runs long could squeeze it: it keeps its own height there. */
+.ui-stat-row {
+  --_n: 4;
+  --_gap: var(--space-3);
+  --_min: 8.5rem;
+  /* a tile's share of a row of n, and of a row of two; a hair less, so rounding never pushes the last one down */
+  --_share: calc((100% - (var(--_n) - 1) * var(--_gap)) / var(--_n) - 0.0625rem);
+  --_half: calc((100% - var(--_gap)) / 2 - 0.0625rem);
+  --_narrow: var(--_half);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--_gap);
+  width: 100%;
+  min-width: 0;
+}
+.ui-stat-row > * {
+  flex: 1 1
+    clamp(
+      var(--_share),
+      (var(--_n) * var(--_min) + (var(--_n) - 1) * var(--_gap) - 100%) * 999,
+      var(--_narrow)
+    );
+}
+/* how many tiles the row holds */
+.ui-stat-row:has(> :nth-child(1):last-child) {
+  --_n: 1;
+  --_narrow: var(--_share);
+}
+.ui-stat-row:has(> :nth-child(2):last-child) {
+  --_n: 2;
+  --_narrow: var(--_share);
+}
+.ui-stat-row:has(> :nth-child(3):last-child) {
+  --_n: 3;
+  --_narrow: var(--_share);
+}
+.ui-stat-row:has(> :nth-child(5):last-child) {
+  --_n: 5;
+}
+.ui-stat-row:has(> :nth-child(6)) {
+  --_n: 6;
+}
+.ui-stat-row[data-columns='2'] {
+  --_n: 2;
+  --_narrow: var(--_share);
+}
+.ui-stat-row[data-columns='3'] {
+  --_n: 3;
+  --_narrow: var(--_share);
+}
+.ui-stat-row[data-columns='4'] {
+  --_n: 4;
+  --_narrow: var(--_share);
+}
+/* the strip: the box is the row's; the tiles stand a hairline apart and each draws a hairline around itself, which
+   fills the gaps, and the box cuts off those at its own edge */
+.ui-stat-row[data-type='strip'] {
+  --_gap: var(--line-hair);
+  --_min: 6rem;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+}
+.ui-stat-row[data-type='strip'] > * {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  outline: var(--line-hair) solid var(--color-line);
+}
+
+/* ===== list · 리스트 =====
+   Figma: Basics / List   Leading=None|Icon|Avatar  Density=Regular|Compact  State=Default|Hover|Selected|Disabled (of the second row)  Row=Button|Plain  Lines=One|Two
+   Rounded rows a row high without rules between them, the leading mark, the title, a quiet
+   meta, and what ends the row. The current row is the selected ground at the text weight: no side bar, no heavier
+   title. A title that stands over a second line (Lines=Two, or a reason) is weight 500, as an item's title is.
+   A row that cannot be chosen is drawn like a menu's unavailable option (.ui-opt): marks in ink-4, no ground,
+   a lock where the chevron was; its reason is one small line under the title in ink-3, so it stays readable.
+   Such a row: aria-disabled="true" on .ui-list__row, the title and .ui-list__reason inside .ui-list__text, the
+   lock as the trailing icon.
+   Row=Plain: the row is not a button (a div); what is pressed is the button in .ui-list__action at its end, so no
+   button sits inside another. It has no hover ground of its own, as it is not pressed. When it cannot be chosen, the
+   action carries aria-disabled="true" (described by the reason) and the row is drawn unavailable from it.
+   Lines=Two: the meta goes under the title, inside .ui-list__text, running to two lines and cut there with an
+   ellipsis, so a long meta never narrows the title.
+   The meta is in the text face with tabular digits; a code in it carries .ui-mono in the markup. */
+.ui-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.0625rem;
+  width: 100%;
+}
+.ui-list__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-height: var(--size-row);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-s);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--motion-fast);
+}
+.ui-list[data-density='compact'] .ui-list__row {
+  gap: var(--space-2);
+  min-height: var(--size-control-s);
+  padding: 0 var(--space-2);
+}
+.ui-list__row > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink-3);
+}
+.ui-list__title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* a field in a plain row's title's place fills it */
+.ui-list__field {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-1) 0;
+}
+.ui-list__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.625rem 0;
+  line-height: 1.4;
+}
+.ui-list__text > .ui-list__title {
+  flex: none;
+  font-weight: 500;
+}
+.ui-list[data-density='compact'] .ui-list__text {
+  gap: 0;
+  padding: 0.25rem 0;
+}
+.ui-list__reason {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-list[data-row='plain'] .ui-list__row {
+  cursor: default;
+}
+.ui-list[data-row='plain']
+  .ui-list__row:is(:hover, :active, [data-state='hover']):not(
+    [aria-current],
+    [data-state='selected']
+  ) {
+  background: none;
+}
+.ui-list__action {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.ui-list[data-lines='two'] .ui-list__meta {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.ui-list__meta {
+  font-size: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+.ui-list__row:hover,
+.ui-list__row[data-state='hover'] {
+  background: var(--color-hover);
+}
+.ui-list__row:active {
+  background: var(--color-press);
+}
+/* on the press ground the third grey falls under 4.5:1 in the dark theme; the second keeps the meta readable */
+.ui-list__row:active :is(.ui-list__meta, .ui-list__reason) {
+  color: var(--color-ink-2);
+}
+.ui-list__row:focus-visible {
+  outline-offset: -0.1875rem;
+}
+.ui-list__row[aria-current],
+.ui-list__row[data-state='selected'] {
+  background: var(--color-selected);
+}
+.ui-list__row:is([aria-current], [data-state='selected']) > .ui-icon:first-child {
+  color: var(--color-ink);
+}
+.ui-list__row[aria-disabled='true'],
+.ui-list__row:has(> .ui-list__action [aria-disabled='true']),
+.ui-list__row[data-state='disabled'] {
+  color: var(--color-ink-4);
+  background: none;
+  cursor: default;
+}
+.ui-list__row[aria-disabled='true'] > .ui-icon,
+.ui-list__row:has(> .ui-list__action [aria-disabled='true']) > .ui-icon,
+.ui-list__row[data-state='disabled'] > .ui-icon,
+.ui-list__row[aria-disabled='true'] .ui-list__meta,
+.ui-list__row:has(> .ui-list__action [aria-disabled='true']) .ui-list__meta,
+.ui-list__row[data-state='disabled'] .ui-list__meta {
+  color: var(--color-ink-4);
+}
+
+/* ===== table · 테이블 =====
+   Figma: Basics / Table   Density=Regular|Compact  State=Default|Hover|Selected (of the second row)  Total=False|True
+   Rows a row high parted by hairlines, no filled band behind the head. The head is weight 500
+   in the quiet ink; the column the table is sorted by is in ink and shows its chevron, the others show one only under
+   the pointer or the keys. A row under the pointer takes half the hover ground, the selected row the selected
+   ground, both at the text weight; a row's name (th scope="row") is weight 500. Where a row opens its thing, the
+   name is what is pressed: a link or a button inside the row header, drawn as the name itself (underlined under the
+   pointer), so the row is reached and opened from the keyboard.
+   Numbers are right-aligned in tabular figures of the text face (a code in a cell carries .ui-mono). The table
+   scrolls inside its own frame. The total row is the table's tfoot, its name a row header (th scope="row"), so it is
+   read as the total: weight 500 on a quiet ground under a hairline.
+   On a frame too narrow for it (a phone) the table scrolls sideways. Pinned (Pin=First), its first column, the rows'
+   names, stays while the rest scroll under it, held to 7.5rem (a longer name ends in an ellipsis), on the surface so
+   nothing shows through, and a line parts it from what is under it. The frame says where it has more to scroll to
+   (data-scrolls="start end", set by its script as it scrolls and changes size), and each such edge shows a strip with a
+   chevron over the table's end (Part: more cue); a pinned table (its frame says so too) shows no start strip, its line
+   is the cue there. The strips stand in the frame's one grid cell with the table, held at the edge with sticky. The
+   frame is a surface, so the strips and the pinned cells match the rows on any ground. */
+.ui-table-wrap,
+.ui-table {
+  --_row: var(--size-row);
+  --_hover: color-mix(in srgb, var(--color-hover) 50%, transparent);
+}
+.ui-table-wrap:has(> .ui-table[data-density='compact']),
+.ui-table[data-density='compact'] {
+  --_row: var(--size-control-s);
+}
+.ui-table-wrap {
+  /* what is placed inside (a head only a screen reader gets, .ui-vh) is held by the frame: it scrolls with the
+     table and is cut with it, and does not widen the page */
+  position: relative;
+  isolation: isolate; /* its pinned cells and strips stand above each other, not above the page */
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr);
+  width: 100%;
+  overflow: auto;
+  scroll-padding-inline: 1rem; /* a control brought into view by focus clears the strips */
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+}
+.ui-table-wrap > * {
+  grid-area: 1 / 1;
+}
+.ui-table-wrap[data-scrolls~='start']::before,
+.ui-table-wrap[data-scrolls~='end']::after {
+  grid-area: 1 / 1;
+  position: sticky;
+  z-index: 3;
+  width: 1rem;
+  background: var(--color-surface);
+  font-size: var(--type-label);
+  line-height: var(--_row);
+  text-align: center;
+  color: var(--color-ink-3);
+  pointer-events: none;
+}
+.ui-table-wrap[data-scrolls~='start']::before {
+  content: '‹';
+  content: '‹' / '';
+  justify-self: start;
+  left: 0;
+  border-right: var(--line-hair) solid var(--color-line);
+}
+.ui-table-wrap[data-scrolls~='end']::after {
+  content: '›';
+  content: '›' / '';
+  justify-self: end;
+  right: 0;
+  border-left: var(--line-hair) solid var(--color-line);
+}
+.ui-table-wrap[data-pin='first'] {
+  scroll-padding-inline-start: 7.5rem;
+}
+.ui-table-wrap[data-pin='first']::before {
+  content: none;
+}
+.ui-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--type-body);
+  font-variant-numeric: tabular-nums;
+}
+.ui-table th {
+  padding: 0;
+  border-bottom: var(--line-hair) solid var(--color-line);
+  font-size: var(--type-label);
+  font-weight: 500;
+  color: var(--color-ink-3);
+  text-align: left;
+  white-space: nowrap;
+}
+.ui-table th[aria-sort] {
+  color: var(--color-ink);
+}
+.ui-table th button {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: 100%;
+  min-height: var(--_row);
+  padding: 0 var(--space-3);
+  font-weight: inherit;
+  transition:
+    background var(--motion-fast),
+    color var(--motion-fast);
+}
+/* a head the table is not sorted by: words in the same place, with nothing to press */
+.ui-table__label {
+  display: block;
+  padding: 0 var(--space-3);
+  line-height: var(--_row);
+}
+.ui-table th[data-type='num'] > .ui-table__label {
+  text-align: right;
+}
+.ui-table th button:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-table th button:active {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-table th button:focus-visible {
+  outline-offset: -0.1875rem;
+}
+/* the sort mark: a chevron that keeps its room in every head, so a column does not change width when the order
+   moves to it; drawn only in the sorted column, and under the pointer or the keys in the others */
+.ui-table th button::after {
+  content: '';
+  flex: none;
+  width: 0.375rem;
+  height: 0.375rem;
+  border-top: 1.5px solid transparent;
+  border-left: 1.5px solid transparent;
+  transform: translateY(25%) rotate(45deg);
+} /* look: ok, chevron drawn by two borders */
+.ui-table th button:is(:hover, :focus-visible)::after {
+  border-color: var(--color-ink-3) transparent transparent var(--color-ink-3);
+}
+.ui-table th[aria-sort='ascending'] button::after {
+  border-color: var(--color-ink) transparent transparent var(--color-ink);
+}
+.ui-table th[aria-sort='descending'] button::after {
+  border-color: var(--color-ink) transparent transparent var(--color-ink);
+  transform: translateY(-25%) rotate(225deg);
+}
+.ui-table td {
+  height: var(--_row);
+  padding: 0 var(--space-3);
+  border-bottom: var(--line-hair) solid var(--color-line);
+  white-space: nowrap;
+}
+.ui-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.ui-table [data-type='num'] {
+  text-align: right;
+}
+.ui-table th[data-type='num'] button {
+  justify-content: flex-end;
+}
+.ui-table tbody tr {
+  transition: background var(--motion-fast);
+}
+.ui-table tbody tr:hover,
+.ui-table tr[data-state='hover'] {
+  background: var(--_hover);
+}
+.ui-table tr[data-state='selected'] {
+  background: var(--color-selected);
+}
+.ui-table tbody th[scope='row'] {
+  height: var(--_row);
+  padding: 0 var(--space-3);
+  font-size: inherit;
+  color: var(--color-ink);
+}
+.ui-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+/* the row's name as what opens the row: not the head's sort button, which every other button in a th is */
+.ui-table tbody th[scope='row'] > :is(a, button) {
+  display: inline;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  border-radius: var(--radius-s);
+  color: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+}
+.ui-table tbody th[scope='row'] > :is(a, button):is(:hover, :active) {
+  background: none;
+  text-decoration: underline;
+}
+.ui-table tbody th[scope='row'] > :is(a, button)::after {
+  content: none;
+}
+.ui-table tbody th[scope='row'] > :is(a, button):focus-visible {
+  outline-offset: 0.125rem;
+}
+.ui-table tfoot :is(th, td) {
+  height: var(--_row);
+  padding: 0 var(--space-3);
+  background: var(--_hover);
+  border-top: var(--line-hair) solid var(--color-line);
+  border-bottom: 0;
+  font-size: inherit;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+/* a button in a dense row (the table's rules in basics.ts; the user, 2026-12-14, issue #285). A dense row is as high as
+   a small button, so the boxes of two rows would touch: with a fine pointer the button keeps its border and is 26 high,
+   with 3px of air above and below; words and icons stand on one line in the middle of the row. Under a finger it is
+   words and an icon with no border, a finger high, and the row grows with it. */
+.ui-table[data-density='compact'] tbody td .ui-button {
+  min-height: 1.625rem;
+  vertical-align: middle;
+  font-size: var(--type-label);
+}
+.ui-table[data-density='compact'] tbody td .ui-button:not([data-icon='only']) {
+  padding: 0 0.625rem;
+}
+.ui-table[data-density='compact'] tbody td .ui-button[data-icon='only'] {
+  width: 1.625rem;
+}
+@media (pointer: coarse) {
+  .ui-table[data-density='compact'] tbody td .ui-button {
+    min-width: var(--size-hit-touch);
+    min-height: var(--size-hit-touch);
+    border-color: transparent;
+    font-size: var(--type-body);
+  }
+  .ui-table[data-density='compact']
+    tbody
+    td
+    .ui-button:not(:hover, :active, [data-variant='primary'], [data-variant='danger-filled']) {
+    background: transparent;
+  }
+}
+
+.ui-table[data-pin='first'] :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  max-width: 7.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--color-surface);
+}
+.ui-table[data-pin='first'] thead th:first-child {
+  z-index: 2;
+}
+/* a long head wraps inside the held width, keeping its sort mark */
+.ui-table[data-pin='first'] thead th:first-child button {
+  white-space: normal;
+  text-align: left;
+}
+/* the row's see-through tint over the surface, drawn as a fill inside the cell */
+.ui-table[data-pin='first'] tbody tr:is(:hover, [data-state='hover']) > :first-child,
+.ui-table[data-pin='first'] tfoot tr > :first-child {
+  box-shadow: inset 0 0 0 100vmax var(--_hover);
+}
+.ui-table[data-pin='first'] tfoot tr > :first-child {
+  background: var(--color-surface);
+}
+.ui-table[data-pin='first'] tr[data-state='selected'] > :first-child {
+  box-shadow: inset 0 0 0 100vmax var(--color-selected);
+}
+.ui-table-wrap[data-scrolls~='start'] .ui-table[data-pin='first'] :is(th, td):first-child::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: var(--line-hair);
+  background: var(--color-line);
+}
+
+/* ===== key-value-list · 이름-값 목록 =====
+   Figma: Basics / Key-value list   Align=Start|End  Rules=Hair|None  Density=Regular|Compact  Columns=1|2
+   The document's facts list in the UI's roles: a <dl> whose keys share one column, so every value starts
+   (or, aligned to the end, ends) on one line; keys in the quiet ink, values in ink with tabular figures,
+   hairlines between the rows. Keys take at most 40% and wrap; a key sits on its value's first line.
+   An empty value is a dash in the quiet ink, written in the markup (ink-4 is for disabled marks only).
+   Columns=2: the pairs stand in two columns where the list itself is at least --_two wide (its own width, not the
+   window's), and in one column, in the same order, where it is narrower. They read down the first column, then
+   down the second, so pairs that follow each other stay together and the order holds when the columns fold; the
+   markup says which rows are the second column's (data-column="2", the later half). Each column's keys share a
+   track and the rows of the two columns stand on one line; a column is as wide as its values ask, and what is
+   left over is shared. Keys take at most 30% each. */
+.ui-key-value-list {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  column-gap: var(--space-4);
+  width: 100%;
+  margin: 0;
+  font-size: var(--type-body);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.ui-key-value-list__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  min-height: var(--size-control-s);
+  padding: 0.375rem 0;
+}
+.ui-key-value-list[data-rules='hair'] .ui-key-value-list__row {
+  border-top: var(--line-hair) solid var(--color-line);
+}
+.ui-key-value-list[data-rules='hair'] .ui-key-value-list__row:last-child {
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-key-value-list[data-density='compact'] .ui-key-value-list__row {
+  min-height: 1.5rem;
+  padding: 0.125rem 0;
+}
+.ui-key-value-list__key {
+  color: var(--color-ink-3);
+  overflow-wrap: anywhere;
+}
+.ui-key-value-list__value {
+  min-width: 0;
+  margin: 0;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+.ui-key-value-list[data-align='end'] .ui-key-value-list__value {
+  text-align: right;
+}
+.ui-key-value-list__value[data-empty] {
+  color: var(--color-ink-3);
+}
+/* two columns: four tracks (key, value, key, value). Folded, a row takes all four and its value runs to the end */
+.ui-key-value-list[data-columns='2'] {
+  --_two: 24rem;
+  container-type: inline-size;
+  grid-template-columns: fit-content(30%) auto fit-content(30%) auto;
+  grid-auto-flow: row dense;
+}
+.ui-key-value-list[data-columns='2'] .ui-key-value-list__value {
+  grid-column: 2 / -1;
+}
+/* a container query cannot read a private value: 24rem is --_two, and KeyValueList.test.tsx holds the two together */
+@container (min-width: 24rem) {
+  .ui-key-value-list[data-columns='2'] > .ui-key-value-list__row {
+    grid-column: 1 / span 2;
+  }
+  .ui-key-value-list[data-columns='2'] > .ui-key-value-list__row[data-column='2'] {
+    grid-column: 3 / span 2;
+  }
+  /* the first column ends with a line as the second does */
+  .ui-key-value-list[data-columns='2'][data-rules='hair']
+    > .ui-key-value-list__row:has(+ [data-column='2']):not([data-column='2']) {
+    border-bottom: var(--line-hair) solid var(--color-line);
+  }
+}
+
+/* ===== accordion · 아코디언 =====
+   Figma: Basics / Accordion   Open=False|True  State=Default|Hover|Focus
+   A line per header, a row high, the header at weight 500 with the chevron at its end (down, and up once it is open);
+   the panel under it in the second ink. A hairline closes each item. The header under the pointer takes the hover
+   ground. Under a finger a header is a finger high, since headers touch. */
+.ui-accordion {
+  width: 100%;
+  font-size: var(--type-body);
+  line-height: 1.5;
+}
+.ui-accordion details {
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-accordion summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-row);
+  padding: var(
+    --space-2
+  ); /* a header of several lines keeps its air; one line is as high as a row */
+  border-radius: var(--radius-s);
+  font-weight: 500;
+  color: var(--color-ink);
+  list-style: none;
+  cursor: pointer;
+  transition: background var(--motion-fast);
+}
+.ui-accordion summary::-webkit-details-marker {
+  display: none;
+}
+.ui-accordion summary::after {
+  content: '';
+  flex: none;
+  /* the mark keeps the end; what the header holds (a title, a count) stays together at the start */
+  margin-left: auto;
+  margin-right: 0.25rem;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-right: 1.5px solid var(--color-ink-3);
+  border-bottom: 1.5px solid var(--color-ink-3);
+  transform: translateY(-25%) rotate(45deg);
+  transition: transform var(--motion-fast);
+} /* look: ok, chevron drawn by two borders */
+.ui-accordion details[open] > summary::after {
+  transform: translateY(25%) rotate(225deg);
+}
+.ui-accordion summary:hover,
+.ui-accordion summary[data-state='hover'] {
+  background: var(--color-hover);
+}
+.ui-accordion summary:active {
+  background: var(--color-press);
+}
+.ui-accordion summary:focus-visible {
+  outline-offset: -0.1875rem;
+}
+.ui-accordion__panel {
+  padding: 0 var(--space-2) var(--space-3);
+  color: var(--color-ink-2);
+}
+@media (pointer: coarse) {
+  .ui-accordion summary {
+    min-height: var(--size-hit-touch);
+  }
+}
+
+/* ===== chip · 칩, status-count · 상태별 개수 =====
+   Figma: Basics / Chip   Type=Filter|Input  Selected=False|True  State=Default|Hover|Focus|Disabled  Size=M|S
+   Figma: Basics / Status count   Status=Todo|Doing|Review|Blocked|Hold|Closed  Selected=False|True  State=Default|Hover|Focus|Disabled  Size=M|S
+   A filter chip is a small outlined pill with its word at weight 500 in the second ink; chosen, it is filled with the
+   press ground and its word is ink: a ground, not a heavier weight or an ink edge. An input chip is a small quiet box,
+   as a secondary badge. A status count is the filter chip with the status tag's sign, in that status's hue, and its
+   count in tabular figures of the text face. Size=S is for a narrow column, where several must stand on one line:
+   lower, closer and at the small size (its digits are shown, and a hidden copy with its words is what is read
+   and copied). */
+.ui-chip,
+.ui-status-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: var(--size-control-s);
+  padding: 0 var(--space-3);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-ink-2);
+  font-size: var(--type-label);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--motion-fast),
+    border-color var(--motion-fast),
+    color var(--motion-fast);
+}
+.ui-chip:hover,
+.ui-chip[data-state='hover'],
+.ui-status-count:hover,
+.ui-status-count[data-state='hover'] {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-chip:active,
+.ui-status-count:active {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-chip[aria-pressed='true'],
+.ui-chip[data-selected='true'],
+.ui-status-count[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-chip[data-type='input'] {
+  gap: var(--space-1);
+  min-height: 1.5rem;
+  padding: 0 0.1875rem 0 var(--space-2);
+  border-color: transparent;
+  border-radius: var(--radius-s);
+  background: var(--color-hover);
+  color: var(--color-ink);
+  font-size: var(--type-small);
+  font-weight: 400;
+  cursor: default;
+}
+.ui-chip[data-type='input']:hover {
+  background: var(--color-hover);
+}
+.ui-chip[data-size='s']:not([data-type='input']),
+.ui-status-count[data-size='s'] {
+  gap: var(--space-1);
+  min-height: 1.625rem;
+  padding: 0 var(--space-2);
+  font-size: var(--type-small);
+}
+.ui-status-count[data-size='s'] .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.ui-chip__remove {
+  display: grid;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+}
+.ui-chip__remove .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.ui-chip__remove:hover {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-chip:disabled,
+.ui-chip[data-state='disabled'],
+.ui-status-count:disabled,
+.ui-status-count[data-state='disabled'] {
+  opacity: 0.5;
+  cursor: default;
+}
+.ui-status-count .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--color-ink-3);
+}
+.ui-status-count[data-status='doing'] .ui-icon {
+  color: var(--color-info);
+}
+.ui-status-count[data-status='review'] .ui-icon {
+  color: var(--color-warn);
+}
+.ui-status-count[data-status='blocked'] .ui-icon {
+  color: var(--color-danger);
+}
+.ui-status-count[data-status='closed'] .ui-icon {
+  color: var(--color-ok);
+}
+.ui-status-count__count {
+  font-size: var(--type-small);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+/* on the press ground of a chosen or pressed chip the third grey falls under 4.5:1 in the dark theme; the second
+   keeps the count readable */
+.ui-status-count:is(:active, [aria-pressed='true']) .ui-status-count__count {
+  color: var(--color-ink-2);
+}
+.ui-status-count__count > [aria-hidden] {
+  user-select: none;
+}
+.ui-chip[data-type='add'] {
+  border-style: dashed;
+  color: var(--color-ink-2);
+}
+/* under a finger a chip that is pressed and a status count are a finger high (--size-hit-touch). They stand in rows
+   that wrap, where an unseen hit area would take the taps of the row above, so the pill itself grows. The same
+   where they stand in the phone form of the app frame (forced, or auto below --screen-pc-from: written twice, as
+   app-frame's, since a media query cannot share a selector list with the forced form). An input chip is not
+   pressed (its remove button is) and keeps its height. */
+@media (pointer: coarse) {
+  .ui-chip:not([data-type='input']),
+  .ui-status-count {
+    min-height: var(--size-hit-touch);
+    padding: 0 var(--space-4);
+  }
+  /* the small size is a finger high too, and keeps its closeness */
+  .ui-chip[data-size='s']:not([data-type='input']),
+  .ui-status-count[data-size='s'] {
+    min-height: var(--size-hit-touch);
+    padding: 0 0.625rem;
+  }
+}
+.ui-app-frame[data-form='phone']:not([data-static])
+  :is(.ui-chip:not([data-type='input']), .ui-status-count) {
+  min-height: var(--size-hit-touch);
+  padding: 0 var(--space-4);
+}
+.ui-app-frame[data-form='phone']:not([data-static])
+  :is(.ui-chip:not([data-type='input']), .ui-status-count)[data-size='s'] {
+  padding: 0 0.625rem;
+}
+@media (width < 64rem) {
+  .ui-app-frame[data-form='auto']:not([data-static])
+    :is(.ui-chip:not([data-type='input']), .ui-status-count) {
+    min-height: var(--size-hit-touch);
+    padding: 0 var(--space-4);
+  }
+  .ui-app-frame[data-form='auto']:not([data-static])
+    :is(.ui-chip:not([data-type='input']), .ui-status-count)[data-size='s'] {
+    padding: 0 0.625rem;
+  }
+}
+
+/* ===== tag · 태그, status-tag · 작업 상태 태그 =====
+   Figma: Basics / Tag   Tone=Neutral|Ok|Warn|Danger|Info|Accent  Sign=Auto|None|At sign|Eye|User|Alert
+   Figma: Basics / Status tag   Status=Todo|Doing|Review|Blocked|Hold|Closed
+   A low pill with a hairline, the word in ink at the small size. A state colour never stands
+   alone and never colours the word: the tag carries a sign, and only the sign takes the hue. A neutral tag has no
+   sign and no state, so it is the quiet filled pill (a secondary badge). A status tag is the same tag with its
+   status fixed to one hue: todo and hold neutral, doing info, review warn, blocked danger, closed ok: on hold is a
+   rest, not a fault, so only its pause sign tells it.
+   Accent says that a thing waits for the one who is looking: the point colour on the sign, the word in ink at weight
+   500. A screen uses it for that alone. */
+.ui-tag,
+.ui-status-tag {
+  --_c: var(--color-ink-3);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 1.375rem;
+  padding: 0 var(--space-2);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
+  font-size: var(--type-small);
+  line-height: 1;
+  white-space: nowrap;
+}
+.ui-tag .ui-icon,
+.ui-status-tag .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+  stroke-width: 2.5;
+  color: var(--_c);
+}
+.ui-tag[data-tone='neutral'] {
+  border-color: transparent;
+  background: var(--color-hover);
+}
+/* a tag that waits for its word (a live status) draws nothing until it has one */
+.ui-tag:empty,
+.ui-status-tag:empty {
+  display: none;
+}
+.ui-tag[data-tone='ok'],
+.ui-status-tag[data-status='closed'] {
+  --_c: var(--color-ok);
+}
+.ui-tag[data-tone='warn'],
+.ui-status-tag[data-status='review'] {
+  --_c: var(--color-warn);
+}
+.ui-tag[data-tone='danger'],
+.ui-status-tag[data-status='blocked'] {
+  --_c: var(--color-danger);
+}
+.ui-tag[data-tone='accent'] {
+  --_c: var(--color-accent-strong);
+  font-weight: 500;
+} /* look: ok, the accent kind of a tag (issue #293) */
+.ui-tag[data-tone='info'],
+.ui-status-tag[data-status='doing'] {
+  --_c: var(--color-info);
+}
+
+/* ===== avatar · 아바타 =====
+   Figma: Basics / Avatar   Type=Initial|Icon  Size=M|S|L  Status=None|Online
+   A round quiet ground 32 across (24 small, 40 large), the initial in ink at weight 500. It
+   keeps a hairline, so it holds on a row that carries the same ground (a hovered or selected row). */
+.ui-avatar {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-hover);
+  color: var(--color-ink);
+  font-size: var(--type-body);
+  font-weight: 500;
+  line-height: 1;
+}
+.ui-avatar .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-avatar[data-size='s'] {
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: var(--type-small);
+}
+.ui-avatar[data-size='s'] .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.ui-avatar[data-size='l'] {
+  width: 2.5rem;
+  height: 2.5rem;
+  font-size: var(--type-title);
+}
+.ui-avatar[data-size='l'] .ui-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.ui-avatar[data-tone='solid'] {
+  border-color: transparent;
+  background: var(--color-cta);
+  color: var(--color-on-cta);
+}
+.ui-avatar[data-status='online']::after {
+  content: '';
+  position: absolute;
+  right: -0.0625rem;
+  bottom: -0.0625rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-ok);
+  box-shadow: 0 0 0 0.125rem var(--color-surface);
+}
+.ui-avatar-group {
+  display: inline-flex;
+  align-items: center;
+}
+.ui-avatar-group__more {
+  margin-left: var(--space-1);
+  font-size: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-2);
+}
+/* only the edges lie over each other: the letter of every face stays whole */
+.ui-avatar-group .ui-avatar + .ui-avatar {
+  margin-left: -0.25rem;
+  box-shadow: 0 0 0 0.125rem var(--color-surface);
+}
+
+/* ===== person · 사람 =====
+   Figma: Basics / Person   Size=M|S  Role=Shown|Hidden  Layout=Inline|Stack
+   The avatar with the name in ink at weight 500 and the role in the quiet ink. Inline: one line for a cell of a
+   table or a fact, the small avatar, the role after the name and the first to be cut where room runs out. Stack:
+   the name over the role beside the regular avatar, for the foot of a side column or the head of a comment.
+   Size=S is for close rows: a 20 avatar and the label size inline, the small avatar in a stack.
+   Several people stand side by side in .ui-person-group, a plain row that wraps: each face keeps its name, and
+   faces never overlap. */
+.ui-person {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+  color: var(--color-ink);
+  font-size: var(--type-body);
+  line-height: 1.3;
+}
+.ui-person__text {
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.ui-person__name {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.ui-person__role {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-person[data-size='s'] {
+  gap: 0.375rem;
+  font-size: var(--type-label);
+}
+.ui-person[data-size='s'][data-layout='inline'] > .ui-avatar {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.ui-person[data-layout='stack'] {
+  gap: 0.625rem;
+}
+.ui-person[data-layout='stack'][data-size='s'] {
+  gap: var(--space-2);
+}
+.ui-person[data-layout='stack'] > .ui-person__text {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.0625rem;
+}
+.ui-person-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* ===== divider · 디바이더 =====
+   Figma: Basics / Divider   Orientation=Horizontal|Vertical  Type=Plain|Label */
+.ui-divider {
+  display: block;
+  align-self: stretch;
+  flex: none;
+  margin: 0;
+  border: 0;
+  border-top: var(--line-hair) solid var(--color-line);
+  color: var(--color-ink-3);
+  font-size: var(--type-small);
+}
+.ui-divider[data-orientation='horizontal'] {
+  width: 100%;
+}
+.ui-divider[data-orientation='vertical'] {
+  border-top: 0;
+  border-left: var(--line-hair) solid var(--color-line);
+  min-height: 1rem;
+}
+.ui-divider[data-type='label'] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: 0;
+}
+.ui-divider[data-type='label']::before,
+.ui-divider[data-type='label']::after {
+  content: '';
+  flex: 1;
+  border-top: var(--line-hair) solid var(--color-line);
+}
+
+/* ===== tabular · 숫자 폭 맞춤 =====
+   Figma: Basics / Tabular figures
+   A class of ui.css (.ui-tabular) that any element holding numbers carries; this topic adds only the sample's
+   frames (.demo-basics-figures, .demo-basics-counts, with the other frames below). */
+
+/* ===== icon · 아이콘 =====
+   Figma: Icons / <Name>, and Basics / Icon   Size=M|S|L
+   The shared line icons of icons.ts, drawn by ui.css (.ui-icon); this topic adds only the sample's frame. */
+
+/* frames for the samples of this topic */
+.demo-basics-narrow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 15rem;
+  max-width: 100%;
+}
+.demo-basics-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+.demo-basics-icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.0625rem;
+  width: 100%;
+  height: 6.25rem;
+  overflow: auto;
+  padding: 0.25rem;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+}
+.demo-basics-icons > li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  padding: var(--space-1) 0;
+  color: var(--color-ink);
+}
+.demo-basics-icons span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--type-small);
+  letter-spacing: 0;
+  color: var(--color-ink-3);
+}
+.demo-basics-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.demo-basics-work {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  font-size: var(--type-label);
+}
+.demo-basics-work > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+}
+.demo-basics-person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  line-height: 1.3;
+}
+.demo-basics-person > span:last-child {
+  display: flex;
+  flex-direction: column;
+}
+.demo-basics-person > span:last-child span {
+  color: var(--color-ink-3);
+  font-size: var(--type-small);
+}
+.demo-basics-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  width: 100%;
+}
+.demo-basics-figures {
+  display: flex;
+  gap: var(--space-5);
+}
+.demo-basics-figures > figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+}
+.demo-basics-figures figcaption {
+  color: var(--color-ink-3);
+  font-size: var(--type-small);
+}
+.demo-basics-counts {
+  display: flex;
+  flex-direction: column;
+  min-width: 7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.demo-basics-counts > li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.demo-basics-counts > li > span:first-child {
+  color: var(--color-ink-3);
+}

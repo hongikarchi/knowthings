@@ -1,0 +1,112 @@
+/* roles. groups: perform_pages.py:545-553; people: :610-622. */
+.template-roles__groups {
+  display: grid;
+  grid-template-columns: repeat(var(--_n), minmax(0, 1fr));
+  gap: 56px;
+  align-content: start;
+}
+.template-roles__column {
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+  min-width: 0;
+}
+.template-roles__group {
+  border-top: var(--line-hair) solid var(--color-ink);
+}
+.template-roles__group h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 16px 0 14px;
+  border-bottom: var(--line-strong) solid var(--color-ink);
+}
+.template-roles__group[data-own] h3 {
+  border-bottom-color: var(--color-accent);
+}
+.template-roles__group h3 small {
+  font-size: var(--layout-type-small);
+  line-height: var(--layout-leading-small);
+  color: var(--color-ink-3);
+}
+.template-roles__group .layout-lines__item {
+  padding: 14px 0 15px;
+  border-bottom-color: var(--color-line);
+}
+.template-roles__group .layout-lines__text {
+  margin-top: 5px;
+  font-size: var(--layout-type-body);
+  line-height: var(--layout-leading-body);
+}
+
+.template-roles__people {
+  display: grid;
+  grid-template-columns: repeat(var(--_n), minmax(0, 1fr));
+  gap: 40px 30px;
+  align-content: start;
+}
+.template-roles__person {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-top: 20px;
+  border-top: var(--line-hair) solid var(--color-ink);
+}
+.template-roles__no {
+  display: block;
+  margin-bottom: 12px;
+  font-size: var(--layout-type-small);
+  line-height: var(--layout-leading-small);
+  color: var(--color-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.template-roles__person[data-own] .template-roles__no {
+  color: var(--color-accent);
+}
+.template-roles__role {
+  display: block;
+  font-size: var(--layout-type-head);
+  line-height: 1.2;
+  letter-spacing: -0.017em;
+}
+.template-roles__sub {
+  display: block;
+  margin-top: 8px;
+  font-size: var(--layout-type-body);
+  line-height: var(--layout-leading-body);
+  color: var(--color-ink-3);
+}
+.template-roles__person ul {
+  margin-top: 24px;
+}
+.template-roles__person li {
+  padding: 12px 0;
+  border-bottom: var(--line-hair) solid var(--color-line);
+  font-size: var(--layout-type-body);
+  line-height: var(--layout-leading-body);
+}
+.template-roles__table {
+  margin-top: 30px;
+  padding-top: 14px;
+  border-top: var(--line-hair) solid var(--color-ink);
+}
+.template-roles__table h3 {
+  margin-bottom: 6px;
+  font-size: var(--layout-type-small);
+  line-height: var(--layout-leading-small);
+  color: var(--color-ink-3);
+}
+.template-roles__table p {
+  margin-bottom: 10px;
+  font-size: var(--layout-type-lead);
+  line-height: 30px;
+  font-variant-numeric: tabular-nums;
+}
+.template-roles__table .layout-facts {
+  font-size: var(--layout-type-body);
+  line-height: var(--layout-leading-body);
+}
+.template-roles__table .layout-facts__row {
+  min-height: 31px;
+  padding: 0;
+}

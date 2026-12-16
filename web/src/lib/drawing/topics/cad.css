@@ -1,0 +1,158 @@
+/* Topic: CAD 표시. Lengths are draw/* roles in paper mm, used as calc(n * 1px) inside the sheet.
+   Geometry that a role sets is a CSS geometry property, so editing the role redraws the mark.
+   Pens are the building drawings' own, fixed on the paper (docs/drawing.md, "Building scales"); ink, face and weight of
+   the letters come with the marks' class list in draw.css. No halo behind any text; a circle that stands on a line is
+   filled with paper, so that its letters read. */
+
+.draw-dimension,
+.draw-level-mark,
+.draw-grid-bubble,
+.draw-section-mark,
+.draw-callout {
+  --_pen: max(var(--draw-weight-floor), var(--draw-weight-build-mark));
+}
+
+/* ---------- dimension ----------
+   The tick is a 45 degree slash draw/size-dim-tick long in the pen of thin parts; line and witness lines in the
+   dimension pen; the figure draw/size-dim-gap over the line. */
+.draw-dimension__line,
+.draw-dimension__ext {
+  fill: none;
+  stroke: var(--draw-build-ink);
+  stroke-width: calc(max(var(--draw-weight-floor), var(--draw-weight-build-dim)) * 1px);
+}
+/* on a chain up the paper the tick is mirrored, so that it slants as on a level one */
+[data-up] .draw-dimension__tick {
+  transform: scaleX(-1);
+}
+.draw-dimension__tick {
+  fill: none;
+  stroke: var(--draw-build-ink);
+  stroke-width: calc(var(--draw-weight-build-part) * 1px);
+}
+.draw-dimension__text {
+  font-size: calc(var(--draw-text-dim) * 1px);
+  transform: translateY(calc(var(--draw-size-dim-gap) * -1px));
+}
+
+/* ---------- level mark ----------
+   Section: a filled triangle on the level, a line from it, the floor's name over the line and the height under it.
+   Plan: a quartered circle of 1.9 with the same line. 0.73 is the height of a figure per em. */
+.draw-level-mark__line {
+  fill: none;
+  stroke: var(--draw-build-ink);
+  stroke-width: calc(var(--_pen) * 1px);
+}
+.draw-level-mark__tri {
+  fill: var(--draw-build-ink);
+}
+.draw-level-mark__ring,
+.draw-level-mark__cross {
+  fill: none;
+  stroke: var(--draw-build-ink);
+  stroke-width: calc(var(--_pen) * 1px);
+}
+.draw-level-mark__name,
+.draw-level-mark__height {
+  font-size: calc(var(--draw-text-level) * 1px);
+  transform: translate(1.9px, -0.6px);
+}
+/* the name a size larger than the height, as the drawing set writes them (1.9 and 1.8 high) */
+.draw-level-mark__one[data-view='section'] .draw-level-mark__name {
+  font-size: calc(var(--draw-text-level-name) * 1px);
+}
+.draw-level-mark__height {
+  transform: translate(1.9px, calc((var(--draw-text-level) * 0.73 + 0.75) * 1px));
+}
+
+/* ---------- grid bubble ----------
+   The bubble's edge sits on the axis end: the circle is moved out by its radius on the axis's own side. */
+.draw-grid-bubble__one[data-end='top'] > .draw-grid-bubble__at {
+  transform: translateY(calc(var(--draw-size-grid-bubble) * -0.5px));
+}
+.draw-grid-bubble__one[data-end='bottom'] > .draw-grid-bubble__at {
+  transform: translateY(calc(var(--draw-size-grid-bubble) * 0.5px));
+}
+.draw-grid-bubble__one[data-end='left'] > .draw-grid-bubble__at {
+  transform: translateX(calc(var(--draw-size-grid-bubble) * -0.5px));
+}
+.draw-grid-bubble__one[data-end='right'] > .draw-grid-bubble__at {
+  transform: translateX(calc(var(--draw-size-grid-bubble) * 0.5px));
+}
+.draw-grid-bubble__ring {
+  r: calc(var(--draw-size-grid-bubble) * 0.5px);
+  fill: var(--draw-paper);
+  stroke: var(--draw-build-ink);
+  stroke-width: calc(var(--_pen) * 1px);
+}
+.draw-grid-bubble__label {
+  font-size: calc(var(--draw-text-grid) * 1px);
+  transform: translateY(calc(var(--draw-text-grid) * 0.36px));
+}
+
+/* ---------- split circle: section mark and callout ----------
+   The name in the upper half, the sheet's number in the lower. The corner of the section mark is drawn on a circle of
+   6 and scaled with it. */
+.draw-cad-circle__ring {
+  r: calc(var(--draw-size-section) * 0.5px);
+  fill: var(--draw-paper);
+  stroke: var(--draw-build-ink);
+  stroke-width: calc(var(--_pen) * 1px);
+}
+.draw-cad-circle__split {
+  x: calc(var(--draw-size-section) * -0.5px);
+  y: calc(var(--_pen) * -0.5px);
+  width: calc(var(--draw-size-section) * 1px);
+  height: calc(var(--_pen) * 1px);
+  fill: var(--draw-build-ink);
+}
+.draw-cad-circle__top {
+  font-size: calc(var(--draw-text-section) * 1px);
+  transform: translateY(calc(var(--draw-size-section) * -0.095px));
+}
+.draw-cad-circle__ref {
+  font-size: calc(var(--draw-text-section-sheet) * 1px);
+  transform: translateY(
+    calc(var(--draw-size-section) * 0.12px + var(--draw-text-section-sheet) * 0.73px)
+  );
+}
+.draw-cad-circle__unit {
+  transform: scale(calc(var(--draw-size-section) / 6));
+}
+.draw-section-mark__pointer {
+  fill: var(--draw-build-ink);
+  stroke: none;
+}
+.draw-section-mark__cut {
+  fill: none;
+  stroke: var(--draw-build-ink);
+  stroke-width: calc(var(--draw-weight-build-part) * 1px);
+}
+.draw-callout__area {
+  fill: none;
+  stroke: var(--draw-build-ink);
+  stroke-width: calc(var(--_pen) * 1px);
+  stroke-dasharray: 1px 0.6px;
+}
+.draw-callout__leader {
+  fill: none;
+  stroke: var(--draw-build-ink);
+  stroke-width: calc(var(--_pen) * 1px);
+}
+
+/* ---------- hatch ----------
+   Plan earth on a site drawing: line 0.05 mm, outline 0.13 mm, fixed on paper. The grey is the middle of the secondary
+   and faint line colours. */
+.draw-hatch {
+  --_hatch-ink: color-mix(in srgb, var(--draw-line-secondary), var(--draw-line-faint));
+}
+.draw-hatch__stroke {
+  fill: none;
+  stroke: var(--_hatch-ink);
+  stroke-width: calc(max(var(--draw-weight-floor), var(--draw-weight-hatch)) * 1px);
+}
+.draw-hatch__outline {
+  fill: none;
+  stroke: var(--_hatch-ink);
+  stroke-width: calc(var(--draw-weight-hatch-edge) * 1px);
+}

@@ -1,0 +1,128 @@
+/* Level 2 of the layout system: roles. A role says what a value is for; layout parts and templates read roles only.
+   Names follow src/tokens/ui/tokens.semantic.css: a path with "/" written as "-", so layout/type/title is --layout-type-title.
+   Colours, fonts, radii and rules are the shared roles of the UI system (--color-ink, --font-sans, --line-hair ...);
+   themes/document.css points them at the document values. What only a page or deck has is the group layout/* below.
+   The frame "wide" (the 16:9 deck) re-points the roles where the deck differs from the A3 documents. */
+:root {
+  /* layout/type: the document scale. A text takes its size from its role, never a size of its own (DESIGN.md:27-48) */
+  --layout-type-title: var(--raw-doc-fs-title);
+  --layout-leading-title: var(--raw-doc-lh-title);
+  --layout-tracking-title: var(--raw-doc-ls-title);
+  --layout-type-head: var(--raw-doc-fs-heading);
+  --layout-leading-head: var(--raw-doc-lh-heading); /* the name of a block */
+  --layout-type-subhead: var(--raw-doc-fs-subhead);
+  --layout-leading-subhead: var(--raw-doc-lh-subhead); /* row names of a schedule */
+  --layout-type-lead: var(--raw-doc-fs-lead);
+  --layout-leading-lead: var(--raw-doc-lh-lead); /* the one line under the title */
+  --layout-type-small: var(--raw-doc-fs-small);
+  --layout-leading-small: var(--raw-doc-lh-small); /* table cells, card text */
+  --layout-type-body: var(--raw-doc-fs-body);
+  --layout-leading-body: var(--raw-doc-lh-body); /* running text */
+  --layout-type-label: var(--raw-doc-fs-caption);
+  --layout-leading-label: var(--raw-doc-lh-caption); /* captions, keys, legends, table heads */
+  --layout-type-remark: var(--raw-doc-fs-note);
+  --layout-leading-remark: var(--raw-doc-lh-note); /* sources and credits */
+  --layout-type-note: var(--raw-doc-fs-stepbar);
+  --layout-leading-note: var(--raw-doc-lh-stepbar); /* notes, units, the step bar */
+  --layout-type-fine: var(--raw-doc-fs-note);
+  --layout-leading-fine: var(--raw-doc-lh-note); /* the small line of a card or under a number */
+  --layout-type-mark: var(--raw-doc-fs-mark);
+  --layout-leading-mark: var(--raw-doc-lh-mark); /* the figure in a numbered mark */
+  /* cover and closing only (DESIGN.md:47) */
+  --layout-type-figure: var(--raw-doc-fs-figure);
+  --layout-leading-figure: var(--raw-doc-lh-figure);
+  --layout-tracking-figure: var(--raw-doc-ls-figure);
+  --layout-type-display: var(--raw-doc-fs-display-l);
+  --layout-leading-display: var(--raw-doc-lh-display-l);
+  --layout-tracking-display: var(--raw-doc-ls-display-l);
+  --layout-type-display-s: var(--raw-doc-fs-display-s);
+  --layout-leading-display-s: var(--raw-doc-lh-display-s);
+  --layout-type-display-m: var(--raw-doc-fs-display-m);
+  --layout-leading-display-m: var(--raw-doc-lh-display-m);
+  /* a number shown for itself. A3: the head step, beside its caption (DESIGN.md:44, "no large number") */
+  --layout-type-number: var(--raw-doc-fs-heading);
+  --layout-leading-number: 1.3;
+  --layout-tracking-number: 0;
+  --layout-type-nav: var(--raw-doc-fs-body);
+  --layout-type-card: var(--raw-doc-fs-heading);
+  --layout-weight-title: var(--raw-doc-weight-title);
+  --layout-weight-text: var(--raw-doc-weight-text);
+  --layout-weight-note: var(--raw-doc-weight-note);
+  --layout-weight-strong: var(--raw-doc-weight-strong);
+  --layout-weight-number: var(--raw-doc-weight-title);
+
+  /* layout/page: the frame */
+  --layout-page-w: var(--raw-doc-page-w);
+  --layout-page-h: var(--raw-doc-page-h);
+  --layout-margin-x: var(--raw-doc-margin-x);
+  --layout-margin-top: var(--raw-doc-margin-top);
+  --layout-margin-bottom: var(--raw-doc-margin-bottom);
+  --layout-head-h: var(--raw-doc-head-h);
+  --layout-title-h: var(--raw-doc-title-h);
+  --layout-lead-w: var(--raw-doc-lead-w);
+  --layout-lead-gap: 0px;
+  /* layout/grid */
+  --layout-columns: var(--raw-doc-columns);
+  --layout-rows: var(--raw-doc-rows);
+  --layout-gutter: var(--raw-doc-gutter);
+  /* layout/furniture */
+  --layout-brand-x: var(--raw-doc-margin-x);
+  --layout-brand-top: var(--raw-doc-brand-top);
+  --layout-brand-size: var(--raw-deck-brand-size);
+  --layout-steps-top: var(--raw-doc-steps-top);
+  --layout-steps-right: var(--raw-doc-steps-right);
+  --layout-number-bottom: var(--raw-doc-number-bottom);
+  --layout-nav-bottom: var(--raw-doc-nav-bottom);
+  --layout-nav-x: var(--raw-doc-nav-x);
+  /* layout/part */
+  --layout-caption-gap: var(--raw-doc-caption-gap);
+  --layout-facts-row: var(--raw-doc-facts-row);
+  --layout-mark: var(--raw-doc-mark);
+  --layout-radius-picture: var(--raw-doc-radius-picture);
+  --layout-radius-card: var(--raw-radius-lg);
+  /* layout/motion */
+  --layout-motion-turn: var(--raw-doc-turn);
+  --layout-motion-ease: var(--raw-doc-ease);
+}
+
+/* roles made of the shared colour roles. A var() resolves where it is declared, so these are declared on the page,
+   where the page's own colours are set (themes/document.css, a theme's page block) */
+:root,
+.layout-page {
+  --layout-color-bar: var(
+    --color-ink-4
+  ); /* names in the step bar; a theme may give it its own grey */
+  --layout-color-placeholder: var(--color-line-2); /* a picture not given */
+}
+
+/* the 16:9 deck: what differs there */
+.layout-page[data-frame='wide'][data-inset='document'] {
+  --layout-margin-x: var(--raw-deck-margin-x-document);
+}
+.layout-page[data-frame='wide'] {
+  --layout-page-h: var(--raw-deck-page-h);
+  --layout-margin-top: var(--raw-deck-margin-top);
+  --layout-margin-bottom: var(--raw-deck-margin-bottom);
+  --layout-head-h: var(--raw-deck-head-h);
+  --layout-title-h: 0px;
+  --layout-lead-gap: 10px;
+  --layout-brand-x: var(--raw-deck-brand-x);
+  --layout-brand-top: var(--raw-deck-brand-top);
+  --layout-steps-top: var(--raw-deck-steps-top);
+  --layout-steps-right: var(--raw-deck-steps-right);
+  --layout-nav-x: var(--raw-deck-nav-x);
+  --layout-radius-picture: var(--raw-radius-md);
+  --layout-radius-card: var(--raw-deck-radius-card);
+  --layout-type-lead: var(--raw-deck-fs-lead);
+  --layout-type-note: var(--raw-deck-fs-stepbar);
+  --layout-type-fine: var(--raw-deck-fs-fine);
+  --layout-leading-fine: var(--raw-deck-lh-fine);
+  --layout-type-nav: var(--raw-deck-fs-nav);
+  --layout-type-card: var(--raw-deck-fs-card);
+  --layout-type-number: var(--raw-deck-fs-number);
+  --layout-leading-number: var(--raw-deck-lh-number);
+  --layout-tracking-number: var(--raw-deck-ls-number);
+  --layout-weight-title: var(--raw-deck-weight-title);
+  --layout-weight-strong: var(--raw-deck-weight-strong);
+  --layout-weight-number: var(--raw-deck-weight-number);
+}

@@ -1,0 +1,341 @@
+/* schedule.css: a schedule table. Time runs across in equal columns (months); every row is a name and a track with
+   bars, labelled lines and brackets. Both documents have it and build it alike.
+   Source: [A] perform_pages.py:331-367 (SCHEDULE_CSS: the roomy table, a few rows) and :1324-1378 (GANTT_CSS: the dense
+   table, many rows; data-density="dense"). [B] the deck's schedule screen is the roomy table of [A], unchanged.
+   Markup comes from Layout.h.schedule (schedule.ts), which also works out where the lanes of a row stand.
+   The source draws key dates in the accent; here that is the office's accent. Roles only. */
+.layout-schedule {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  --_namew: 150px;
+  --_bar: 67px;
+  --_level: 27px;
+  --_pad: 26px;
+}
+
+/* the head: years over months, a strong rule above and a rule below */
+.layout-schedule__head {
+  flex: none;
+  display: grid;
+  grid-template-columns: var(--_namew) minmax(0, 1fr);
+  border-top: var(--line-strong) solid var(--color-ink);
+  border-bottom: var(--line-hair) solid var(--color-ink);
+}
+.layout-schedule__years,
+.layout-schedule__quarters,
+.layout-schedule__months {
+  display: grid;
+  grid-template-columns: repeat(var(--_cols), minmax(0, 1fr));
+}
+.layout-schedule__years span {
+  padding: 9px 0 7px 8px;
+  border-left: var(--line-hair) solid var(--color-ink-4);
+  font-size: var(--layout-type-body);
+  line-height: var(--layout-leading-body);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.layout-schedule__years span:first-child {
+  border-left-color: var(--color-line);
+}
+.layout-schedule__months span,
+.layout-schedule__quarters span {
+  padding: 7px 0 7px 7px;
+  border-left: var(--line-hair) solid var(--color-line);
+  border-top: var(--line-hair) solid var(--color-line);
+  font-size: var(--layout-type-label);
+  line-height: var(--layout-leading-label);
+  color: var(--color-ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.layout-schedule__months span[data-first] {
+  border-left-color: var(--color-ink-4);
+}
+
+/* a name over a group of rows (dense table) */
+.layout-schedule__section {
+  flex: none;
+  padding: 6px 0 2px;
+  border-bottom: var(--line-hair) solid var(--color-ink);
+  font-size: var(--layout-type-label);
+  line-height: var(--layout-leading-label);
+  color: var(--color-ink-3);
+}
+
+/* a row: its name, and the track with the month lines behind */
+.layout-schedule__row {
+  flex: none;
+  display: grid;
+  grid-template-columns: var(--_namew) minmax(0, 1fr);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.layout-schedule__name {
+  display: flex;
+  align-items: center;
+  padding: 0 10px 0 2px;
+  font-size: var(--layout-type-subhead);
+  line-height: var(--layout-leading-subhead);
+}
+.layout-schedule__row[data-state='outside'] .layout-schedule__name {
+  color: var(--color-ink-4);
+} /* work that is not the office's own */
+.layout-schedule__track {
+  position: relative;
+  padding: var(--_pad) 0;
+  background: linear-gradient(90deg, var(--color-line) 1px, transparent 1px) 0 0 /
+    calc(100% / var(--_cols)) 100%;
+}
+.layout-schedule__yearline {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(100% * var(--_x) / var(--_cols));
+  border-left: var(--line-hair) solid var(--color-ink-4);
+  pointer-events: none;
+}
+.layout-schedule__lanes {
+  position: relative;
+}
+
+/* a bar: its name and one line under it. Tones run from light to ink; one bar may take the accent */
+.layout-schedule__bar {
+  position: absolute;
+  z-index: 2;
+  left: calc(100% * var(--_a) / var(--_cols) + 1px);
+  width: calc(100% * var(--_n) / var(--_cols) - 3px);
+  height: var(--_bar);
+  padding: 9px 11px;
+  border-radius: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  background: var(--color-line);
+  color: var(--color-ink);
+}
+.layout-schedule__bar b {
+  display: block;
+  font-size: var(--layout-type-body);
+  line-height: var(--layout-leading-body);
+}
+.layout-schedule__bar small {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--layout-type-label);
+  line-height: var(--layout-leading-label);
+  opacity: 0.82;
+}
+.layout-schedule__bar[data-tone='1'] {
+  background: var(--layout-color-bar);
+  color: var(--color-ground);
+}
+.layout-schedule__bar[data-tone='2'] {
+  background: var(--color-ink-3);
+  color: var(--color-ground);
+}
+.layout-schedule__bar[data-tone='3'] {
+  background: var(--color-ink);
+  color: var(--color-ground);
+}
+.layout-schedule__bar[data-tone='accent'] {
+  background: var(--color-accent);
+  color: var(--color-ground);
+}
+
+/* a labelled line at one date: a report (quiet), a decision (ink), a key date (accent) */
+.layout-schedule__line {
+  position: absolute;
+  width: 0;
+  left: calc(100% * var(--_x) / var(--_cols));
+  border-left: var(--line-hair) solid var(--color-ink-4);
+}
+.layout-schedule__line > :is(em, button) {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  top: -1px;
+  padding: 0 7px 0 6px;
+  background: var(--color-ground);
+  font-style: normal;
+  font-size: var(--layout-type-small);
+  line-height: var(--layout-leading-small);
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+.layout-schedule__line[data-side='left'] > :is(em, button) {
+  left: auto;
+  right: 0;
+  padding: 0 6px 0 7px;
+}
+.layout-schedule__line[data-kind='decision'] {
+  border-left-color: var(--color-ink-3);
+}
+.layout-schedule__line[data-kind='decision'] > :is(em, button) {
+  color: var(--color-ink);
+}
+.layout-schedule__line[data-kind='key'] {
+  border-left: 1.5px solid var(--color-accent);
+}
+.layout-schedule__line[data-kind='key'] > :is(em, button) {
+  color: var(--color-accent);
+}
+/* a label or a bar that leads to a page (go) is a button */
+.layout-schedule__line > button,
+button.layout-schedule__bar {
+  border: 0;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.layout-schedule__line > button:hover {
+  color: var(--color-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* a bracket over a run of bars, with its name in the gap */
+.layout-schedule__bracket {
+  position: absolute;
+  z-index: 2;
+  height: 12px;
+  left: calc(100% * var(--_a) / var(--_cols) + 5px);
+  width: calc(100% * var(--_n) / var(--_cols) - 11px);
+  border: var(--line-hair) solid var(--color-ink-3);
+  border-bottom: 0;
+  text-align: center;
+}
+.layout-schedule__bracket em {
+  position: relative;
+  z-index: 4;
+  top: -11px;
+  display: inline-block;
+  padding: 0 9px;
+  background: var(--color-ground);
+  font-style: normal;
+  font-size: var(--layout-type-small);
+  line-height: var(--layout-leading-small);
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+
+/* the legend of the lines and bars, and the notes under the table */
+.layout-schedule__legend {
+  flex: none;
+  display: flex;
+  gap: 34px;
+  margin-top: 22px;
+  font-size: var(--layout-type-small);
+  line-height: var(--layout-leading-small);
+  color: var(--color-ink-3);
+}
+.layout-schedule__legend span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.layout-schedule__legend i {
+  display: inline-block;
+  width: 0;
+  height: 18px;
+  border-left: var(--line-hair) solid var(--color-ink-4);
+}
+.layout-schedule__legend [data-kind='decision'] i {
+  border-left-color: var(--color-ink-3);
+}
+.layout-schedule__legend [data-kind='key'] i {
+  border-left: 1.5px solid var(--color-accent);
+}
+.layout-schedule__legend [data-tone] i {
+  width: 34px;
+  height: 14px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--color-line);
+}
+.layout-schedule__legend [data-tone='1'] i {
+  background: var(--layout-color-bar);
+}
+.layout-schedule__legend [data-tone='2'] i {
+  background: var(--color-ink-3);
+}
+.layout-schedule__legend [data-tone='3'] i {
+  background: var(--color-ink);
+}
+.layout-schedule__notes {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 36px;
+  margin-top: 16px;
+  font-size: var(--layout-type-label);
+  line-height: var(--layout-leading-label);
+  color: var(--color-ink-3);
+}
+.layout-schedule__notes li {
+  position: relative;
+  padding-left: 10px;
+}
+.layout-schedule__notes li::before {
+  content: '·';
+  position: absolute;
+  left: 0;
+}
+
+/* ---------- the dense table [A] perform_pages.py:1324-1378: many rows, bar names at the note step, centred ---------- */
+.layout-schedule[data-density='dense'] {
+  --_namew: 330px;
+  --_bar: 15px;
+  --_level: 14px;
+  --_pad: 5px;
+}
+.layout-schedule[data-density='dense'] .layout-schedule__years span {
+  padding: 2px 0 1px 5px;
+  border-left-color: var(--color-line);
+  font-size: var(--layout-type-label);
+  line-height: var(--layout-leading-label);
+}
+.layout-schedule[data-density='dense']
+  :is(.layout-schedule__months, .layout-schedule__quarters)
+  span {
+  padding: 1px 0;
+  text-align: center;
+  font-size: var(--layout-type-note);
+  line-height: var(--layout-leading-note);
+}
+.layout-schedule[data-density='dense'] .layout-schedule__name {
+  font-size: var(--layout-type-small);
+  line-height: var(--layout-leading-small);
+}
+.layout-schedule[data-density='dense'] .layout-schedule__bar {
+  left: calc(100% * var(--_a) / var(--_cols) + 1px);
+  width: calc(100% * var(--_n) / var(--_cols) - 2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  border-radius: 1px;
+}
+.layout-schedule[data-density='dense'] .layout-schedule__bar b {
+  font-size: var(--layout-type-note);
+  line-height: 1;
+}
+.layout-schedule[data-density='dense'] .layout-schedule__bar small {
+  display: none;
+}
+.layout-schedule[data-density='dense'] .layout-schedule__line > :is(em, button) {
+  left: 4px;
+  top: 0;
+  padding: 0;
+  background: none;
+  font-size: var(--layout-type-note);
+  line-height: 1.2;
+}
+.layout-schedule[data-density='dense'] .layout-schedule__line[data-kind='key'] {
+  border-left-width: 2px;
+}
+.layout-schedule[data-density='dense'] .layout-schedule__notes {
+  margin-top: 10px;
+  font-size: var(--layout-type-note);
+  line-height: 1.3;
+}

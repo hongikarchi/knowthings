@@ -1,0 +1,50 @@
+/* Topic: 버튼 상태 (Button states). Vocabulary: the states of the real button of basics.
+   Hover, pressed, focus, disabled and the danger variant are the rules of basics.css
+   (.ui-button:hover and .ui-button[data-state="hover"] share one rule there); loading and success
+   are the button of loading.css. Only the selected state has a rule of its own here, and its forced
+   form shares the rule with the real one. Semantic roles only. */
+
+/* ===== state-selected · 선택됨 =====
+   Figma: Button states / Selected   a toggle button that stays down: pressed ground and weight 600,
+   never the point colour. The live form is aria-pressed="true", the forced form data-state="selected". */
+.ui-state-selected[aria-pressed='true'],
+.ui-state-selected[data-state='selected'] {
+  background: var(--color-press);
+  font-weight: 600;
+}
+.ui-state-selected[aria-pressed='true']:hover,
+.ui-state-selected[data-state='selected']:hover {
+  background: var(--color-press);
+}
+
+/* frames for the samples of this topic: the drawn state beside a live button that reports its state */
+.demo-bs {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: var(--space-5);
+}
+.demo-bs__col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.demo-bs__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.demo-bs__cap {
+  font-size: var(--type-small);
+  line-height: 1.2;
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+.demo-bs__gate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}

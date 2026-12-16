@@ -11,3 +11,8 @@ data/
 core/target/
 core/target-gpu/
 core/target-alt/
+
+# web: packages and build output
+node_modules/
+web/dist/
+web/coverage/
