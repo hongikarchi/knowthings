@@ -109,6 +109,8 @@ Each program serves its API and its MCP server on `127.0.0.1` only, checks the `
 | Reader | 47190 | `knowthings` |
 | Keeper's program | 47191 | `knowthings-admin` |
 
+The Streamable HTTP endpoint is `/mcp`. Tool calls use the same handlers, limits and continuation fields as the API. A failed operation returns its API error as a tool error.
+
 Reader:
 
 | Tool | Does |
