@@ -44,8 +44,8 @@ AI is called once per question to write the answer, and a second time when it as
 |---|---|---|
 | 1. Read the question | code | the sentence is split into word parts; years are recognized (also 올해, 작년, 재작년) |
 | 2. Find the project | code | project names and aliases in the question give each project a score, which lifts its documents |
-| 3. Word list | code | the best documents by word match (starting value 200) on file name, folder, first line and body; copies of one text count once |
-| 4. Meaning list | code and the meaning model | the question is turned into a vector on the PC; the nearest passages give the best documents (starting value 200) |
+| 3. Word list | code | the best documents by word match (starting value 100, ADR-007) on file name, folder, first line and body; copies of one text count once |
+| 4. Meaning list | code and the meaning model | the question is turned into a vector on the PC; the nearest passages give the best documents (starting value 300, ADR-007) |
 | 5. Fuse | code | the two lists are merged into one order |
 | 6. Reorder | code, on a PC with a graphics card only | a reordering model sorts the first documents again; a PC without one skips this step |
 | 7. Pick passages | code | the best passages of the first 3 documents of the fused order (starting value 5 each) and the best passage of each further document (ADR-007, ADR-012), with project, file name and date in front, until the reading budget is full (30,000 characters, ADR-011); the project's basic facts are added when the question names a project |

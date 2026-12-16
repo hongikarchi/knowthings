@@ -1,5 +1,5 @@
 {
-  "source": "ADR-007 (proposed, branch knowthings_search-settings); reading budget chosen by SPEC 'Settings of the search' step 2",
+  "source": "ADR-007; reading budget chosen by SPEC 'Settings of the search' step 2",
   "word_list_documents": 100,
   "meaning_list_documents": 300,
   "fusion_constant": 50,
