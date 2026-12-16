@@ -137,12 +137,14 @@ A skill for each program tells the AI program when to use which tool; the reader
 
 ## Conversations
 
-- A person can go on asking after an answer. The earlier questions and answers of the conversation are taken into account, and every follow-up question is searched again.
+- A person can go on asking after an answer. One conversation is one session of the AI program, kept open while the conversation is: the AI still has every earlier question, answer and passage of it (ADR-014). Every follow-up question is searched again, and only its new passages are added.
+- A follow-up such as "and when did it start?" holds no words to search by. Before the search the AI turns it, inside the same session, into a question that stands alone; the person sees that question.
+- A conversation opened again later, or one that moves from Claude Code to Codex because a call failed, starts a new session that is first given the conversation's questions and answers from the log.
 - Every question and its answer are kept in one record for the whole office: everyone can read what was asked, by whom and when, and the answer given. It is a log on the file server: entries are only added, never changed.
 - Every answer can be rated good or bad, once, by the person who asked. Nothing else is asked of them.
 - The keeper's program lists the answers rated bad. For each, the keeper either picks the document that answers it, from candidates an AI program finds with the reader's search, or marks it as having no answer in the archive. The keeper's choice is added to the log as a new entry.
 
-The log is a folder on the file server with one file per PC per day, so that no two PCs write the same file. Its entries are a question with its answer, a rating, and the keeper's resolution, each a line of JSON in the form of `contracts/question-log.schema.json`, which also says how the files are named and how the entries of one question are read together. It is kept as long as the archive is. A follow-up question carries the last three questions and answers of its conversation.
+The log is a folder on the file server with one file per PC per day, so that no two PCs write the same file. Its entries are a question with its answer, a rating, and the keeper's resolution, each a line of JSON in the form of `contracts/question-log.schema.json`, which also says how the files are named and how the entries of one question are read together. It is kept as long as the archive is.
 
 ## Screens
 
@@ -154,7 +156,7 @@ Three screens in a menu that is always visible, and the first start. The date up
 
 | Screen | Holds | Leads to |
 |---|---|---|
-| Ask (opens first) | the question box; the conversation with its answers; under each answer its sources and the good and bad buttons; a button that starts a new conversation | a source opens the passage panel |
+| Ask (opens first) | at the start only the question box, in the middle of an otherwise empty screen; once a question is asked, the conversation with its answers and the box below it; under each answer its sources and the good and bad buttons; the person's own earlier conversations, in a list that can be folded away, each of which opens again and goes on; a button that starts a new conversation | a source opens the passage panel |
 | Passage panel, beside the conversation | the passage the sentence rests on, marked, with the text around it; project, file name, date; buttons that open the original file and its folder | closes back to the conversation |
 | Projects | a search box for a project by any of its names; for one project its basic facts with the documents they rest on, its other names, and its files: read or not read, and why not | a document opens the passage panel; "ask about this project" opens Ask with the project named |
 | Questions | the office's question log, newest first: question, person, date, rating; filters by person, date and rating, and a text search | one entry opens its answer and sources as they were; "ask again" opens Ask with the question |
