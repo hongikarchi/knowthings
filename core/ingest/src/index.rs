@@ -46,8 +46,10 @@ pub fn open(build: &Path, preview: bool) -> Result<Connection> {
         db.execute_batch("CREATE TEMP TABLE fingerprint(file_id INTEGER PRIMARY KEY, hash BLOB)")?;
     } else {
         db.execute("ATTACH DATABASE ?1 AS local", [cache.to_string_lossy()])?;
-        db.execute_batch("CREATE TABLE IF NOT EXISTS local.fingerprint(file_id INTEGER PRIMARY KEY, hash BLOB);
-            CREATE TABLE IF NOT EXISTS local.keys(doc_id INTEGER PRIMARY KEY, copy BLOB, version TEXT);")?;
+        db.execute_batch(
+            "CREATE TABLE IF NOT EXISTS local.fingerprint(file_id INTEGER PRIMARY KEY, hash BLOB);
+            CREATE TABLE IF NOT EXISTS local.keys(doc_id INTEGER PRIMARY KEY, copy BLOB, version TEXT);",
+        )?;
     }
     let version: Option<String> =
         db.query_row("SELECT value FROM meta WHERE key='layout_version'", [], |r| r.get(0)).optional()?;

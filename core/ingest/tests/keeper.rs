@@ -215,6 +215,17 @@ fn resume_with_real_models_and_publish_only_checked_work() -> Result<()> {
     let info = client.line()?;
     assert_eq!(info["result"]["partial"], json!(["archive/2505-Garden/b"]));
     assert_eq!(info["result"]["projects"][0]["counts"]["read"], 2);
+    client.send(
+        "search",
+        "list_candidates",
+        json!({
+            "question_id":"q", "conversation_id":"q", "database_version":info["result"]["database_version"],
+            "asked_at":"2026-01-01T00:00:00Z", "person":"example", "question":"first",
+            "status":"no_match","sentences":[],"sources":[],"rating":"bad","resolution":null
+        }),
+    )?;
+    let candidates = client.line()?;
+    assert!(candidates["result"]["documents"].as_array().is_some_and(|a| !a.is_empty()), "{candidates}");
     let old = fs::read(root.join("out/current.json"))?;
     fs::rename(archive.join("b"), archive.join("moved"))?;
     fs::write(archive.join("a"), "a changed document")?;

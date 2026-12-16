@@ -46,9 +46,8 @@ pub fn compare(db: &Connection, scan: &Scan, folders: &[PathBuf], dry_run: bool,
     let mut plan = Plan { dry_run, ..Plan::default() };
     let mut added: BTreeSet<_> = scan.files.keys().map(String::as_str).collect();
     let mut missing = HashMap::<u64, HashMap<Vec<u8>, Vec<String>>>::new();
-    let mut stmt = db.prepare(
-        "SELECT path,size_bytes,modified_at,state,hash FROM file LEFT JOIN fingerprint USING(file_id)",
-    )?;
+    let mut stmt =
+        db.prepare("SELECT path,size_bytes,modified_at,state,hash FROM file LEFT JOIN fingerprint USING(file_id)")?;
     let mut rows = stmt.query([])?;
     while let Some(row) = rows.next()? {
         let path = row.get_ref(0)?.as_str()?;

@@ -96,6 +96,21 @@ impl Job<'_> {
 
     fn execute(&mut self, settings: Settings, dry: bool) -> Result<Option<Value>> {
         let folders = &settings.archive_folders;
+        if !dry {
+            // Resolve junctions and existing ancestors before creating any output.
+            for output in [self.build, settings.publish_folder.as_path()] {
+                let output = std::path::absolute(output)?;
+                let mut parent = output.as_path();
+                while !parent.try_exists()? {
+                    parent = parent.parent().ok_or_else(|| anyhow::anyhow!("missing output parent"))?;
+                }
+                let target = parent.canonicalize()?.to_string_lossy().to_lowercase();
+                for folder in folders {
+                    let source = folder.canonicalize()?.to_string_lossy().to_lowercase();
+                    ensure!(!Path::new(&target).starts_with(source), "archive is read-only");
+                }
+            }
+        }
         let mut scan = walk::scan(folders, self.gate)?;
         let mut db = index::open(self.build, dry)?;
         walk::match_existing(&db, &mut scan)?;

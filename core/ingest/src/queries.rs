@@ -5,8 +5,9 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail, ensure};
 use common::layout::stable_id;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Params, params};
-use search::reader::Reader;
 use serde_json::{Value, json};
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Child, ChildStdout, Command, Stdio};
 
 #[derive(Default)]
 pub struct Queries {
@@ -16,7 +17,7 @@ pub struct Queries {
 struct Snapshot {
     path: PathBuf,
     db: Connection,
-    reader: Option<Reader>,
+    reader: Option<Search>,
 }
 
 impl Queries {
@@ -238,60 +239,58 @@ fn document(db: &Connection, version: &str, input: &Value) -> Result<Value> {
     Ok(doc)
 }
 
+// The reader owns a process-wide ONNX environment. Keep one child per
+// active version so a candidate request can coexist with the GPU builder.
+struct Search(Child, BufReader<ChildStdout>);
+
+impl Search {
+    fn open(db: &Path, build: &Path) -> Result<Self> {
+        let program = std::env::current_exe()?.with_file_name(format!("search{}", std::env::consts::EXE_SUFFIX));
+        let mut child = Command::new(program)
+            .env("KNOWTHINGS_BUILD", build)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()?;
+        let lines = BufReader::new(child.stdout.take().unwrap());
+        let mut reader = Self(child, lines);
+        reader.call("open_database", json!({"database_file":db,"model_file":build.join("model/bge-m3-int8.onnx")}))?;
+        Ok(reader)
+    }
+
+    fn call(&mut self, op: &str, input: Value) -> Result<Value> {
+        writeln!(self.0.stdin.as_mut().unwrap(), "{}", json!({"id":op,"op":op,"input":input}))?;
+        let mut line = String::new();
+        self.1.read_line(&mut line)?;
+        let mut reply: Value = serde_json::from_str(&line)?;
+        ensure!(reply["id"] == op && reply["op"] == op && reply["result"].is_object(), "search failed");
+        Ok(reply["result"].take())
+    }
+}
+
+impl Drop for Search {
+    fn drop(&mut self) {
+        self.0.stdin.take();
+        let _ = self.0.wait();
+    }
+}
+
 impl Snapshot {
     fn candidates(&mut self, version: &str, build: &Path, question: &str) -> Result<Value> {
-        let db = &self.db;
-        let date: String = db.query_row("SELECT value FROM meta WHERE key='read_up_to'", [], |r| r.get(0))?;
-        let mut output = json!({"database_version":version, "read_up_to":date, "projects":[], "project_facts":[], "documents":[], "weak_match":true});
         if self.reader.is_none() {
-            if !db.query_row("SELECT EXISTS(SELECT 1 FROM passage)", [], |r| r.get::<_, bool>(0))? {
-                return Ok(output);
+            if !self.db.query_row("SELECT EXISTS(SELECT 1 FROM passage)", [], |r| r.get::<_, bool>(0))? {
+                let date: String =
+                    self.db.query_row("SELECT value FROM meta WHERE key='read_up_to'", [], |r| r.get(0))?;
+                return Ok(
+                    json!({"database_version":version,"read_up_to":date,"projects":[],"project_facts":[],"documents":[],"weak_match":true}),
+                );
             }
-            self.reader = Some(Reader::open(
-                &self.path,
-                &build.join("kiwi"),
-                &build.join("model/bge-m3-int8.onnx"),
-                &build.join("model/tokenizer.json"),
-                Default::default(),
-            )?);
+            self.reader = Some(Search::open(&self.path, build)?);
         }
-        let year = db.query_row("SELECT CAST(strftime('%Y', 'now', 'localtime') AS INTEGER)", [], |r| r.get(0))?;
-        let found = self.reader.as_mut().unwrap().search(question, year)?;
-        output["weak_match"] = json!(found.word_list.is_empty() && found.meaning_list.is_empty());
-        if let Some((id, _)) = found.top_project.filter(|_| found.project_facts.is_some()) {
-            output["projects"] = Value::Array(rows(
-                db,
-                "SELECT json_object('project_id', project_id, 'name', name) FROM project WHERE project_id=?1",
-                [id],
-            )?);
-            output["project_facts"] = Value::Array(rows(
-                db,
-                "
-                SELECT json_object('field',field,'text',text,'doc_ids',
-                    (SELECT json_group_array(doc_id) FROM card_source s WHERE s.card_id=c.card_id))
-                FROM card c WHERE project_id=?1 ORDER BY card_id",
-                [id],
-            )?);
+        let result = self.reader.as_mut().unwrap().call("search_documents", json!({"question":question}));
+        if result.is_err() {
+            self.reader = None;
         }
-        let mut documents = Vec::new();
-        for (rank, group) in found.picked.chunk_by(|a, b| a.doc_id == b.doc_id).enumerate() {
-            let mut doc = reference(db, group[0].doc_id)?;
-            doc["rank"] = json!(rank + 1);
-            let mut passages = Vec::new();
-            for p in group {
-                passages.extend(rows(
-                    db,
-                    "
-                    SELECT json_object('start_byte',start_byte,'byte_length',byte_length,'text',text)
-                    FROM passage JOIN passage_text USING(passage_id) WHERE passage_id=?1",
-                    [p.passage_id],
-                )?);
-            }
-            doc["passages"] = Value::Array(passages);
-            documents.push(doc);
-        }
-        output["documents"] = Value::Array(documents);
-        Ok(output)
+        result
     }
 }
 
