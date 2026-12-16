@@ -7,6 +7,7 @@ import {
   countsOf,
   documentOf,
   fail,
+  filePage,
   filesOf,
   getDocument,
   projects,
@@ -18,6 +19,7 @@ import {
 
 const changes: UpdateDatabaseOutput = {
   dry_run: true,
+  minutes: 4,
   added: [
     '2409 사아자 도서관\\03 회의록\\2차 자문 회의록.hwp',
     '2409 사아자 도서관\\03 회의록\\3차 자문 회의록.hwp',
@@ -40,7 +42,7 @@ const TO_READ = changes.added.length + changes.changed.length;
 const RUN_MS = 15000;
 
 let startedAt = 0;
-let stopped = false;
+let stopped: UpdateRun | null = null;
 let bad: QuestionEntry[] = log.filter((e) => e.rating === 'bad').reverse();
 let settings: KeeperSettings = {
   archive_folders: ['\\\\견본서버\\프로젝트'],
@@ -49,15 +51,16 @@ let settings: KeeperSettings = {
 };
 
 function run(): UpdateRun {
+  if (stopped) return stopped;
   const part = startedAt ? Math.min(1, (Date.now() - startedAt) / RUN_MS) : 0;
   const done = part === 1;
   const files_done = Math.round(TO_READ * Math.min(1, Math.max(0, (part - 0.1) / 0.6)));
   return {
-    state: !startedAt ? 'none' : stopped ? 'stopped' : done ? 'done' : 'running',
+    state: !startedAt ? 'none' : done ? 'done' : 'running',
     step: part < 0.1 ? 'list' : part < 0.7 ? 'read' : part < 0.9 ? 'index' : 'publish',
     files_done,
-    files_to_do: TO_READ,
-    seconds_left: Math.ceil((1 - part) * (RUN_MS / 1000)),
+    files_to_do: startedAt ? TO_READ : 0,
+    seconds_left: startedAt ? Math.ceil((1 - part) * (RUN_MS / 1000)) : 0,
     read: done ? TO_READ - failed.length : 0,
     failed: done ? failed : [],
   };
@@ -95,7 +98,7 @@ export const sampleKeeper: KeeperApi = {
       return changes;
     }
     startedAt = Date.now();
-    stopped = false;
+    stopped = null;
     return { ...changes, dry_run: false };
   },
 
@@ -113,16 +116,12 @@ export const sampleKeeper: KeeperApi = {
     return { ...e, resolution: { resolved_at: new Date().toISOString(), doc_id } };
   },
 
-  async list_project_files({ folder_name }) {
+  async list_project_files({ folder_name, ...page }) {
     await wait(200);
     const p =
       projects.find((x) => x.folder_name === folder_name) ??
       fail('not_found', '프로젝트를 찾을 수 없습니다.');
-    return { files: filesOf(p.project_id) };
-  },
-
-  async estimate_update() {
-    return { minutes: 4 };
+    return filePage(p.project_id, page);
   },
 
   async get_update() {
@@ -130,7 +129,10 @@ export const sampleKeeper: KeeperApi = {
   },
 
   async stop_update() {
-    if (run().state === 'running') stopped = true;
+    const now = run();
+    if (now.state !== 'running') fail('not_found', '진행 중인 업데이트가 없습니다.');
+    stopped = { ...now, state: 'stopped', seconds_left: 0 };
+    return {};
   },
 
   async get_settings() {
@@ -142,7 +144,10 @@ export const sampleKeeper: KeeperApi = {
     return (settings = input);
   },
 
-  async search_documents({ question }) {
+  async list_candidates({ question_id }) {
+    const { question } =
+      bad.find((x) => x.question_id === question_id) ??
+      fail('not_found', '질문을 찾을 수 없습니다.');
     await wait(1200);
     return searchResult(answerTo(question, false).found);
   },
@@ -151,5 +156,6 @@ export const sampleKeeper: KeeperApi = {
 
   async open_file({ doc_id }) {
     documentOf(doc_id);
+    return {};
   },
 };

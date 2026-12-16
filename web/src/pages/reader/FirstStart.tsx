@@ -25,7 +25,7 @@ export function FirstStart({ onDone }: { onDone: () => void }) {
     setCopied({ documents: 0, search: 0 });
     try {
       await readerApi.update_settings(value);
-      await readerApi.copy_database((what, percent) =>
+      await readerApi.copy_database(({ what, percent }) =>
         setCopied((c) => ({ documents: 0, search: 0, ...c, [what]: percent })),
       );
     } catch (e) {

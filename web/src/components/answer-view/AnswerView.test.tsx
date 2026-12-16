@@ -6,7 +6,13 @@ test('only a sentence whose quote was not found is marked as not checked', () =>
   const html = (checked: boolean) =>
     renderToStaticMarkup(
       <AnswerView
-        sentences={[{ text: '문장', checked, citations: [{ source: 2, quote: null }] }]}
+        sentences={[
+          {
+            text: '문장',
+            checked,
+            citations: [{ source: 2, quote: null, passage: { start_byte: 0, byte_length: 6 } }],
+          },
+        ]}
         onCite={() => {}}
       />,
     );

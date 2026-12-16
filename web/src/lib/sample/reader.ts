@@ -1,12 +1,20 @@
 // The reader's server as a sample: the contract's operations over the made-up archive, at the pace of the real run.
+import { pastConversations } from '../conversation';
 import { dayOf } from '../words';
-import type { Answer, QuestionEntry, ReaderApi, ReaderSettings } from '../reader-types';
+import type {
+  Answer,
+  CopyProgress,
+  QuestionEntry,
+  ReaderApi,
+  ReaderSettings,
+} from '../reader-types';
 import { answerTo, log as firstLog, ME } from './answers';
 import {
   BUILT_AT,
   countsOf,
   documentOf,
   fail,
+  filePage,
   filesOf,
   getDocument,
   projects,
@@ -20,6 +28,9 @@ import { scenario, type Scenario } from './scenario';
 const log: QuestionEntry[] = [...firstLog];
 let settings: ReaderSettings = { database_folder: '\\\\견본서버\\알것', person: ME };
 let asked = 0;
+let copying: CopyProgress | null = null;
+const pending = new Map<string, AbortController>();
+const mine = () => log.filter((e) => e.person === settings.person);
 
 /** The wait for an answer that never comes, shorter than the real 30 seconds so that the state is soon seen. */
 const LATE_MS = 6000;
@@ -72,11 +83,28 @@ export const sampleReader: ReaderApi = {
     return { ...p, files: countsOf(filesOf(project_id)) };
   },
 
-  async list_questions({ from, to, person, rating }) {
+  async list_conversations() {
+    return { conversations: pastConversations(mine()) };
+  },
+
+  async get_conversation({ conversation_id }) {
+    const entries = mine()
+      .filter((e) => e.conversation_id === conversation_id)
+      .reverse();
+    if (!entries.length) fail('not_found', '대화를 찾을 수 없습니다.');
+    return { entries };
+  },
+
+  async list_questions({ from, to, person, rating, text, question_id }) {
     await wait(200);
     return {
       entries: log.filter(
         (e) =>
+          (!question_id || question_id === e.question_id) &&
+          (!text ||
+            [e.question, ...e.sentences.map((s) => s.text)].some((t) =>
+              t.toLowerCase().includes(text.toLowerCase()),
+            )) &&
           (!from || dayOf(e.asked_at) >= from) &&
           (!to || dayOf(e.asked_at) <= to) &&
           (!person || e.person === person) &&
@@ -87,90 +115,123 @@ export const sampleReader: ReaderApi = {
   },
 
   async get_database() {
-    if (scenario.get() === 'no_data')
-      return { database_version: null, built_at: null, read_up_to: null, copying: null };
+    const first = scenario.get() === 'no_data';
+    const later = scenario.get() === 'copying';
     return {
-      database_version: VERSION,
-      built_at: BUILT_AT,
-      read_up_to: READ_UP_TO,
-      copying: scenario.get() === 'copying' ? 'sample-2026-12-16' : null,
+      database_version: first ? null : VERSION,
+      built_at: first ? null : BUILT_AT,
+      read_up_to: first ? null : READ_UP_TO,
+      copying: copying ? VERSION : later ? 'sample-2026-12-16' : null,
+      progress: copying ?? (later ? { what: 'documents', percent: 50 } : null),
     };
   },
 
   async create_answer(input, onProgress) {
     needData();
     const state = scenario.get();
-    const followUp = input.conversation_id !== undefined && !input.widen;
-    const a = answerTo(input.question, followUp);
-    if (followUp) {
-      onProgress?.({ step: 'understand' });
-      await wait(900);
-    }
-    onProgress?.({ step: 'search', ...(a.rewritten ? { standalone: a.rewritten } : {}) });
-    await wait(1000);
-    const found = state === 'nothing' ? [] : searchResult(a.found).documents;
-    const status = found.length ? (outcome[state] ?? 'answered') : 'no_match';
-    if (found.length) {
-      onProgress?.({ step: 'write', documents: found });
-      await wait(status === 'ai_failed' ? 400 : status === 'ai_late' ? LATE_MS : 3500);
-    }
-    if (status === 'answered') {
-      onProgress?.({ step: 'check' });
-      await wait(500);
-    }
-    const sentences = status === 'answered' ? [...a.sentences] : [];
-    const last = sentences.at(-1);
-    if (state === 'unchecked' && last)
-      sentences[sentences.length - 1] = {
-        ...last,
-        checked: false,
-        citations: last.citations.map((c) => ({ ...c, quote: null })),
+    if (pending.has(input.request_id)) fail('request_running', '이미 답을 쓰고 있습니다.');
+    if (input.conversation_id && !mine().some((e) => e.conversation_id === input.conversation_id))
+      fail('not_found', '대화를 찾을 수 없습니다.');
+    const controller = new AbortController();
+    const { signal } = controller;
+    pending.set(input.request_id, controller);
+    const pause = (ms: number) =>
+      new Promise<void>((resolve, reject) => {
+        signal.throwIfAborted();
+        const timer = setTimeout(resolve, ms);
+        signal.addEventListener(
+          'abort',
+          () => {
+            clearTimeout(timer);
+            reject(signal.reason);
+          },
+          { once: true },
+        );
+      });
+    try {
+      const followUp = input.conversation_id !== undefined && !input.widen;
+      const a = answerTo(input.question, followUp);
+      if (followUp) {
+        onProgress?.({ step: 'understand' });
+        await pause(900);
+      }
+      onProgress?.({ step: 'search', ...(a.rewritten ? { standalone: a.rewritten } : {}) });
+      await pause(1000);
+      const found = state === 'nothing' ? [] : searchResult(a.found).documents;
+      const status = found.length ? (outcome[state] ?? 'answered') : 'no_match';
+      if (found.length) {
+        onProgress?.({ step: 'write', documents: found });
+        await pause(status === 'ai_failed' ? 400 : status === 'ai_late' ? LATE_MS : 3500);
+      }
+      if (status === 'answered') {
+        onProgress?.({ step: 'check' });
+        await pause(500);
+      }
+      const sentences = status === 'answered' ? [...a.sentences] : [];
+      const last = sentences.at(-1);
+      if (state === 'unchecked' && last)
+        sentences[sentences.length - 1] = {
+          ...last,
+          checked: false,
+          citations: last.citations.map((c) => ({ ...c, quote: null })),
+        };
+      const sources = status === 'answered' ? a.sources : [];
+      asked += 1;
+      const question_id = `sample-new-${asked}`;
+      const conversation_id = input.conversation_id ?? question_id;
+      log.unshift({
+        question_id,
+        conversation_id,
+        asked_at: new Date().toISOString(),
+        database_version: VERSION,
+        ...(a.rewritten ? { standalone: a.rewritten } : {}),
+        person: settings.person,
+        question: input.question,
+        status,
+        sentences,
+        sources,
+        rating: null,
+        resolution: null,
+      });
+      return {
+        question_id,
+        conversation_id,
+        database_version: VERSION,
+        read_up_to: READ_UP_TO,
+        status,
+        ai_program: status === 'answered' || status === 'not_in_passages' ? 'claude' : null,
+        sentences,
+        sources,
+        found:
+          status === 'ai_late' || status === 'ai_failed' || status === 'not_in_passages'
+            ? found.map(({ rank, passages, copies, ...ref }) => ref)
+            : [],
+        can_widen: status === 'not_in_passages' && !input.widen,
       };
-    const sources = status === 'answered' ? a.sources : [];
-    asked += 1;
-    const question_id = `sample-new-${asked}`;
-    const conversation_id = input.conversation_id ?? question_id;
-    log.unshift({
-      question_id,
-      conversation_id,
-      asked_at: new Date().toISOString(),
-      person: settings.person,
-      question: input.question,
-      status,
-      sentences,
-      sources,
-      rating: null,
-      resolution: null,
-    });
-    return {
-      question_id,
-      conversation_id,
-      database_version: VERSION,
-      read_up_to: READ_UP_TO,
-      status,
-      ai_program: status === 'answered' || status === 'not_in_passages' ? 'claude' : null,
-      sentences,
-      sources,
-      found:
-        status === 'ai_late' || status === 'ai_failed'
-          ? found.map(({ rank, passages, copies, ...ref }) => ref)
-          : [],
-      can_widen: status === 'not_in_passages' && !input.widen,
-    };
+    } finally {
+      pending.delete(input.request_id);
+    }
+  },
+
+  async stop_answer({ request_id }) {
+    const controller = pending.get(request_id) ?? fail('not_found', '진행 중인 답이 없습니다.');
+    controller.abort({ code: 'stopped', message: '답 쓰기를 멈췄습니다.' });
+    return {};
   },
 
   async update_answer({ question_id, rating }) {
     await wait(150);
     const i = log.findIndex((e) => e.question_id === question_id);
     const e = log[i] ?? fail('not_found', '질문을 찾을 수 없습니다.');
+    if (e.person !== settings.person) fail('not_the_asker', '질문한 사람만 평가할 수 있습니다.');
     if (e.rating) fail('already_rated', '이미 평가한 답입니다.');
     return (log[i] = { ...e, rating });
   },
 
-  async list_project_files({ project_id }) {
+  async list_project_files({ project_id, ...page }) {
     needData();
     await wait(200);
-    return { files: filesOf(project_id) };
+    return filePage(project_id, page);
   },
 
   async get_settings() {
@@ -194,14 +255,18 @@ export const sampleReader: ReaderApi = {
     needServer();
     for (const what of ['documents', 'search'] as const)
       for (let percent = 0; percent <= 100; percent += 10) {
-        onProgress(what, percent);
+        copying = { what, percent };
+        onProgress(copying);
         await wait(180);
       }
+    copying = null;
     if (scenario.get() === 'no_data') scenario.set('answered');
+    return sampleReader.get_database();
   },
 
   async open_file({ doc_id }) {
     needServer();
     documentOf(doc_id);
+    return {};
   },
 };

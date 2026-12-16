@@ -1,10 +1,14 @@
 // The made-up questions with their answers, and the office's made-up question log.
 import type { Citation, QuestionEntry, Sentence, Source } from '../reader-types';
-import { place, projects, referenceOf } from './archive';
+import { bestPassage, place, projects, referenceOf, VERSION } from './archive';
 
-const cite = (source: number, doc_id: number, text?: string): Citation => {
-  const p = text ? place(doc_id, text) : null;
-  return { source, quote: p && { text: p.text, start_byte: p.start_byte } };
+const cite = (source: number, doc_id: number, text?: string, quoted = true): Citation => {
+  const { start_byte, byte_length } = place(doc_id, text ?? bestPassage[doc_id]!);
+  return {
+    source,
+    passage: { start_byte, byte_length },
+    quote: text && quoted ? { text, start_byte } : null,
+  };
 };
 const says = (text: string, ...citations: Citation[]): Sentence => ({
   text,
@@ -36,7 +40,7 @@ const fee: SampleAnswer = {
     ),
     says(
       '처음 계약은 4,800만 원이었고, 지하 주차장이 더해지면서 600만 원이 늘었습니다.',
-      cite(1, 103),
+      cite(1, 103, '지하 주차장이 추가됨에 따라', false),
       cite(2, 101),
     ),
   ],
@@ -52,7 +56,10 @@ const end: SampleAnswer = {
       '가나다 주택은 2024년 9월 12일에 사용승인을 받아 끝났습니다.',
       cite(1, 104, '가나다 주택은 2024년 9월 12일에 사용승인을 받았다.'),
     ),
-    says('공사는 2023년 11월에 시작했습니다.', cite(1, 104)),
+    says(
+      '공사는 2023년 11월에 시작했습니다.',
+      cite(1, 104, '공사는 2023년 11월에 시작하여 열 달 남짓 걸렸다.', false),
+    ),
   ],
   sources: sourcesOf(104),
 };
@@ -66,7 +73,10 @@ const pay: SampleAnswer = {
       '네 번에 나눠 받았습니다. 계약 때 20%, 기본설계 뒤 30%, 허가 뒤 30%, 실시설계 뒤 20%입니다.',
       cite(1, 101, '갑은 설계비를 네 번에 나누어 지급한다.'),
     ),
-    says('늘어난 600만 원은 마지막 대금과 함께 받았습니다.', cite(2, 103)),
+    says(
+      '늘어난 600만 원은 마지막 대금과 함께 받았습니다.',
+      cite(2, 103, '늘어난 금액은 실시설계 도서를 받았을 때 함께 지급한다.', false),
+    ),
   ],
   sources: sourcesOf(101, 103),
 };
@@ -80,7 +90,10 @@ const facade: SampleAnswer = {
       '라마바 사옥의 정면은 테라코타, 나머지 세 면은 알루미늄 패널로 정했습니다.',
       cite(1, 202, '발주처는 정면은 테라코타로, 나머지 세 면은 알루미늄 패널로 하기로 정하였다.'),
     ),
-    says('테라코타는 값이 가장 높지만 20년 유지 비용이 가장 낮았기 때문입니다.', cite(1, 202)),
+    says(
+      '테라코타는 값이 가장 높지만 20년 유지 비용이 가장 낮았기 때문입니다.',
+      cite(1, 202, '테라코타는 값이 가장 높지만 20년 동안의 유지 비용이 가장 낮았다.', false),
+    ),
   ],
   sources: sourcesOf(202),
 };
@@ -137,6 +150,7 @@ const entry = (
   question_id: `sample-${n}`,
   conversation_id: `sample-${conversation}`,
   asked_at,
+  database_version: VERSION,
   person,
   question: a.standalone,
   status: 'answered',

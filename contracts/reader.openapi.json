@@ -3,7 +3,7 @@
   "info": {
     "title": "knowthings reader API",
     "version": "1",
-    "description": "The reader's API (docs/SPEC.md, \"API and MCP tools\"). Its own window and the MCP server `knowthings` both call it. Every operation is POST /api/<operationId> with a JSON body and answers JSON. An operation marked `x-mcp` is also an MCP tool of the same name, with the request body as its input schema and the 200 response as its output schema. The server binds to 127.0.0.1 only and refuses a request whose Origin header is present and is not its own; there is no sign-in. Ids of files, documents and projects are stable across database versions; byte offsets count bytes of a document's UTF-8 text in one database version (`database_version`).",
+    "description": "The reader's API (docs/SPEC.md, \"API and MCP tools\"). Its own window and the MCP server `knowthings` both call it. Every operation is POST /api/<operationId> with a JSON body. Responses are JSON except for the two window streams (UTF-8 application/x-ndjson, one JSON event per line, flushed immediately). An operation marked `x-mcp` is also an MCP tool of the same name, with the request body as its input schema and the 200 response as its output schema. The server binds to 127.0.0.1 only and refuses a request whose Origin header is present and is not its own; there is no sign-in. Ids of files, documents and projects are stable across database versions; byte offsets count bytes of a document's UTF-8 text in one database version (`database_version`).",
     "x-mcp-server": "knowthings"
   },
   "servers": [{ "url": "http://127.0.0.1:47190" }],
@@ -18,7 +18,7 @@
           "200": { "description": "The ranked documents, best first; empty when nothing matches.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchDocumentsOutput" } } } },
           "400": { "$ref": "#/components/responses/BadInput" },
           "403": { "$ref": "#/components/responses/OriginRefused" },
-          "503": { "$ref": "#/components/responses/NoDatabase" }
+          "503": { "$ref": "#/components/responses/Unavailable" }
         }
       }
     },
@@ -33,7 +33,7 @@
           "400": { "$ref": "#/components/responses/BadInput" },
           "403": { "$ref": "#/components/responses/OriginRefused" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "503": { "$ref": "#/components/responses/NoDatabase" }
+          "503": { "$ref": "#/components/responses/Unavailable" }
         }
       }
     },
@@ -47,7 +47,7 @@
           "200": { "description": "The matching projects, best match first; every project, the latest start first, when no text is given.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListProjectsOutput" } } } },
           "400": { "$ref": "#/components/responses/BadInput" },
           "403": { "$ref": "#/components/responses/OriginRefused" },
-          "503": { "$ref": "#/components/responses/NoDatabase" }
+          "503": { "$ref": "#/components/responses/Unavailable" }
         }
       }
     },
@@ -62,7 +62,7 @@
           "400": { "$ref": "#/components/responses/BadInput" },
           "403": { "$ref": "#/components/responses/OriginRefused" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "503": { "$ref": "#/components/responses/NoDatabase" }
+          "503": { "$ref": "#/components/responses/Unavailable" }
         }
       }
     },
@@ -77,7 +77,7 @@
           "400": { "$ref": "#/components/responses/BadInput" },
           "403": { "$ref": "#/components/responses/OriginRefused" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "503": { "$ref": "#/components/responses/NoDatabase" }
+          "503": { "$ref": "#/components/responses/Unavailable" }
         }
       }
     },
@@ -92,27 +92,28 @@
           "400": { "$ref": "#/components/responses/BadInput" },
           "403": { "$ref": "#/components/responses/OriginRefused" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "503": { "$ref": "#/components/responses/NoDatabase" }
+          "503": { "$ref": "#/components/responses/Unavailable" }
         }
       }
     },
     "/api/list_questions": {
       "post": {
         "operationId": "list_questions",
-        "summary": "Entries of the office's question log, newest first, by date, person or rating.",
+        "summary": "Entries of the office's question log, newest first, filtered by question id, question or answer text, date, person or rating.",
         "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListQuestionsInput" } } } },
         "responses": {
           "200": { "description": "One page of entries.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListQuestionsOutput" } } } },
           "400": { "$ref": "#/components/responses/BadInput" },
-          "403": { "$ref": "#/components/responses/OriginRefused" }
+          "403": { "$ref": "#/components/responses/OriginRefused" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
         }
       }
     },
     "/api/get_database": {
       "post": {
         "operationId": "get_database",
-        "summary": "The database version the reader answers from: the date up to which the archive was read, when it was built, and whether a newer version is being copied.",
+        "summary": "The database version the reader answers from: the date up to which the archive was read, when it was built, and progress of the first or a later copy.",
         "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Empty" } } } },
         "responses": {
@@ -127,11 +128,12 @@
         "summary": "Asks a question in the reader's window: runs steps 1 to 9 of \"Answering a question\", writes the answer through the AI program signed in on the PC, and adds the question and answer to the log. Window only: no MCP tool.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateAnswerInput" } } } },
         "responses": {
-          "200": { "description": "The answer, or the sources found when the AI did not answer in time.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Answer" } } } },
+          "200": { "description": "One AnswerEvent per line. Optional understand, then search with the rewrite if any, write with documents before waiting for AI, then check for an answer. No match skips write and check. Exactly one terminal answer or error, including stopped. HTTP errors apply before streaming.", "content": { "application/x-ndjson": { "schema": { "$ref": "#/components/schemas/AnswerEvent" } } } },
           "400": { "$ref": "#/components/responses/BadInput" },
           "403": { "$ref": "#/components/responses/OriginRefused" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "503": { "$ref": "#/components/responses/NoDatabase" }
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
         }
       }
     },
@@ -145,7 +147,124 @@
           "400": { "$ref": "#/components/responses/BadInput" },
           "403": { "$ref": "#/components/responses/OriginRefused" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "409": { "$ref": "#/components/responses/Conflict" }
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/api/list_project_files": {
+      "post": {
+        "operationId": "list_project_files",
+        "summary": "Call list_projects first. Lists a page of files of one project, including unread files and their reasons.",
+        "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListProjectFilesInput" } } } },
+        "responses": {
+          "200": { "description": "Files in a stable order within one database version.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListProjectFilesOutput" } } } },
+          "400": { "$ref": "#/components/responses/BadInput" },
+          "403": { "$ref": "#/components/responses/OriginRefused" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/api/open_file": {
+      "post": {
+        "operationId": "open_file",
+        "summary": "Window only. Opens the indexed original or its containing folder by document id. Never accepts a path from the caller.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OpenFileInput" } } } },
+        "responses": {
+          "200": { "description": "Opened.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Empty" } } } },
+          "400": { "$ref": "#/components/responses/BadInput" },
+          "403": { "$ref": "#/components/responses/OriginRefused" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/api/get_settings": {
+      "post": {
+        "operationId": "get_settings",
+        "summary": "Window only. Reads the local settings including installer defaults.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Empty" } } } },
+        "responses": {
+          "200": { "description": "Current settings.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReaderSettings" } } } },
+          "403": { "$ref": "#/components/responses/OriginRefused" }
+        }
+      }
+    },
+    "/api/update_settings": {
+      "post": {
+        "operationId": "update_settings",
+        "summary": "Window only. Replaces the local settings.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReaderSettings" } } } },
+        "responses": {
+          "200": { "description": "Saved settings.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReaderSettings" } } } },
+          "400": { "$ref": "#/components/responses/BadInput" },
+          "403": { "$ref": "#/components/responses/OriginRefused" }
+        }
+      }
+    },
+    "/api/get_connection": {
+      "post": {
+        "operationId": "get_connection",
+        "summary": "Checks AI sign-in and reachability of the configured file server without returning credentials.",
+        "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Empty" } } } },
+        "responses": {
+          "200": { "description": "Current status, including offline or signed out.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Connection" } } } },
+          "403": { "$ref": "#/components/responses/OriginRefused" }
+        }
+      }
+    },
+    "/api/copy_database": {
+      "post": {
+        "operationId": "copy_database",
+        "summary": "Window only. Starts the initial copy of the database and model.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Empty" } } } },
+        "responses": {
+          "200": { "description": "One CopyEvent per line. Progress for documents then search, ending with the active database after verification or an error. A failed copy never replaces the active version.", "content": { "application/x-ndjson": { "schema": { "$ref": "#/components/schemas/CopyEvent" } } } },
+          "403": { "$ref": "#/components/responses/OriginRefused" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/api/stop_answer": {
+      "post": {
+        "operationId": "stop_answer",
+        "summary": "Window only. Cancels the active create_answer with this request_id, without adding a question to the log.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StopAnswerInput" } } } },
+        "responses": {
+          "200": { "description": "Cancelled. The original stream ends with error code stopped.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Empty" } } } },
+          "400": { "$ref": "#/components/responses/BadInput" },
+          "403": { "$ref": "#/components/responses/OriginRefused" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/api/list_conversations": {
+      "post": {
+        "operationId": "list_conversations",
+        "summary": "Window only. Lists the configured person's conversations from the log, most recent first.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Empty" } } } },
+        "responses": {
+          "200": { "description": "One summary per conversation.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListConversationsOutput" } } } },
+          "403": { "$ref": "#/components/responses/OriginRefused" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/api/get_conversation": {
+      "post": {
+        "operationId": "get_conversation",
+        "summary": "Window only. Reopens a conversation belonging to the configured person. Continue with create_answer and the same conversation_id.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/GetConversationInput" } } } },
+        "responses": {
+          "200": { "description": "All questions with their answers, oldest first.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/GetConversationOutput" } } } },
+          "400": { "$ref": "#/components/responses/BadInput" },
+          "403": { "$ref": "#/components/responses/OriginRefused" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
         }
       }
     }
@@ -154,9 +273,9 @@
     "responses": {
       "BadInput": { "description": "The input does not match the schema, or a byte offset is not on a character boundary. Code `bad_input`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
       "OriginRefused": { "description": "The Origin header is not the program's own. Code `origin_refused`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-      "NotFound": { "description": "No such document, project, file or question. Code `not_found`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-      "Conflict": { "description": "The change is not allowed in the current state: `already_rated`, `not_the_asker`, `update_running`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-      "NoDatabase": { "description": "No database version has been copied to this PC yet. Code `no_database`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+      "NotFound": { "description": "No such document, project, file, question, conversation or active request. Code `not_found`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "Conflict": { "description": "The change is not allowed in the current state: `already_rated`, `not_the_asker`, `update_running`, `request_running`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "Unavailable": { "description": "The database, office file server or core is unavailable (no_database, no_server or core_failed).", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
     },
     "schemas": {
       "Error": {
@@ -164,7 +283,7 @@
         "required": ["code", "message"],
         "additionalProperties": false,
         "properties": {
-          "code": { "enum": ["bad_input", "origin_refused", "not_found", "no_database", "already_rated", "not_the_asker", "update_running"] },
+          "code": { "enum": ["bad_input", "origin_refused", "not_found", "no_database", "already_rated", "not_the_asker", "update_running", "request_running", "stopped", "no_server", "core_failed"] },
           "message": { "type": "string", "description": "In the user's language; safe to show." }
         }
       },
@@ -283,6 +402,7 @@
         "additionalProperties": false,
         "properties": {
           "doc_id": { "$ref": "#/components/schemas/Id" },
+          "database_version": { "type": "string", "minLength": 1, "description": "Version from the citation's answer. If absent use the active version. If requested but unavailable return not_found. Resolve only known versions, never a supplied path." },
           "start_byte": { "$ref": "#/components/schemas/ByteOffset" },
           "end_byte": { "$ref": "#/components/schemas/ByteOffset" }
         }
@@ -372,7 +492,11 @@
           "state": { "enum": ["read", "not_read"] },
           "reason": { "oneOf": [{ "$ref": "#/components/schemas/Reason" }, { "type": "null" }] },
           "doc_ids": { "type": "array", "items": { "$ref": "#/components/schemas/Id" }, "description": "The documents read from it: the whole file, or its sheets or attachments." }
-        }
+        },
+        "oneOf": [
+          { "properties": { "state": { "const": "read" }, "reason": { "type": "null" } } },
+          { "properties": { "state": { "const": "not_read" }, "reason": { "$ref": "#/components/schemas/Reason" } } }
+        ]
       },
       "CheckQuoteInput": {
         "type": "object",
@@ -392,15 +516,7 @@
           "found": { "type": "boolean" },
           "matches": {
             "type": "array",
-            "items": {
-              "type": "object",
-              "required": ["start_byte", "byte_length"],
-              "additionalProperties": false,
-              "properties": {
-                "start_byte": { "$ref": "#/components/schemas/ByteOffset" },
-                "byte_length": { "type": "integer", "minimum": 1 }
-              }
-            }
+            "items": { "$ref": "#/components/schemas/ByteRange" }
           }
         }
       },
@@ -408,6 +524,8 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "question_id": { "type": "string", "minLength": 1 },
+          "text": { "type": "string", "minLength": 1, "description": "Case-insensitive substring in the question or an answer sentence." },
           "from": { "$ref": "#/components/schemas/Date" },
           "to": { "$ref": "#/components/schemas/Date" },
           "person": { "type": "string", "minLength": 1 },
@@ -432,10 +550,11 @@
       },
       "Citation": {
         "type": "object",
-        "required": ["source", "quote"],
+        "required": ["source", "quote", "passage"],
         "additionalProperties": false,
         "properties": {
-          "source": { "type": "integer", "minimum": 1, "description": "The `number` of a source." },
+          "passage": { "$ref": "#/components/schemas/ByteRange", "description": "Supporting passage in the source document at the answer's database_version, even if a quote is absent or removed." },
+          "source": { "type": "integer", "minimum": 1, "maximum": 10, "description": "The `number` of a source." },
           "quote": {
             "oneOf": [
               { "type": "null" },
@@ -479,15 +598,16 @@
           "ai_program": { "enum": ["claude", "codex", null], "description": "Which AI program wrote the answer; null when none did." },
           "sentences": { "type": "array", "items": { "$ref": "#/components/schemas/Sentence" }, "description": "The answer, short first." },
           "sources": { "type": "array", "maxItems": 10, "items": { "$ref": "#/components/schemas/Source" } },
-          "found": { "type": "array", "items": { "$ref": "#/components/schemas/DocumentRef" }, "description": "The documents the search found, shown when the status is ai_late or ai_failed; empty otherwise." },
+          "found": { "type": "array", "items": { "$ref": "#/components/schemas/DocumentRef" }, "description": "The documents the search found, shown when the status is not_in_passages, ai_late or ai_failed; empty otherwise." },
           "can_widen": { "type": "boolean", "description": "The reader offers to try again with wider words (status not_in_passages, not already widened)." }
         }
       },
       "CreateAnswerInput": {
         "type": "object",
-        "required": ["question"],
+        "required": ["request_id", "question"],
         "additionalProperties": false,
         "properties": {
+          "request_id": { "type": "string", "minLength": 1, "description": "Unique id chosen by the window for this attempt. Reuse while running is a conflict." },
           "question": { "type": "string", "minLength": 1 },
           "conversation_id": { "type": "string", "description": "Goes on a conversation; all of it so far is taken into account. A new conversation when absent." },
           "widen": { "type": "string", "description": "The question_id of an answer with can_widen: asks it again with wider words." }
@@ -514,12 +634,14 @@
       },
       "QuestionEntry": {
         "type": "object",
-        "required": ["question_id", "conversation_id", "asked_at", "person", "question", "status", "sentences", "sources", "rating", "resolution"],
+        "required": ["question_id", "conversation_id", "asked_at", "person", "question", "database_version", "status", "sentences", "sources", "rating", "resolution"],
         "additionalProperties": false,
         "description": "A question of the office's log with its answer, rating and the keeper's resolution.",
         "properties": {
           "question_id": { "type": "string" },
           "conversation_id": { "type": "string" },
+          "database_version": { "$ref": "#/components/schemas/Answer/properties/database_version" },
+          "standalone": { "$ref": "#/components/schemas/Standalone" },
           "asked_at": { "$ref": "#/components/schemas/DateTime" },
           "person": { "type": "string" },
           "question": { "type": "string" },
@@ -532,14 +654,183 @@
       },
       "DatabaseState": {
         "type": "object",
-        "required": ["database_version", "built_at", "read_up_to", "copying"],
+        "required": ["database_version", "built_at", "read_up_to", "copying", "progress"],
         "additionalProperties": false,
         "properties": {
           "database_version": { "type": ["string", "null"], "description": "Null when no version has been copied yet." },
           "built_at": { "oneOf": [{ "$ref": "#/components/schemas/DateTime" }, { "type": "null" }] },
           "read_up_to": { "oneOf": [{ "$ref": "#/components/schemas/Date" }, { "type": "null" }] },
-          "copying": { "type": ["string", "null"], "description": "The newer version being copied to this PC; null when none." }
+          "progress": {
+            "oneOf": [{ "$ref": "#/components/schemas/CopyProgress" }, { "type": "null" }],
+            "description": "Null between copies. The version and dates above always describe the active copy."
+          },
+          "copying": { "type": ["string", "null"], "description": "Target version during any copy. Null when idle, as is progress." }
+        },
+        "oneOf": [
+          { "properties": { "copying": { "type": "null" }, "progress": { "type": "null" } } },
+          {
+            "properties": { "copying": { "type": "string", "minLength": 1 }, "progress": { "$ref": "#/components/schemas/CopyProgress" } }
+          }
+        ]
+      },
+      "ByteRange": {
+        "type": "object",
+        "required": ["start_byte", "byte_length"],
+        "additionalProperties": false,
+        "properties": { "start_byte": { "$ref": "#/components/schemas/ByteOffset" }, "byte_length": { "type": "integer", "minimum": 1 } },
+        "description": "Zero-based UTF-8 byte offset and positive length. Both ends are character boundaries."
+      },
+      "ListProjectFilesInput": {
+        "type": "object",
+        "required": ["project_id"],
+        "additionalProperties": false,
+        "properties": {
+          "project_id": { "$ref": "#/components/schemas/Id" },
+          "cursor": { "type": "string", "minLength": 1, "description": "Opaque next_cursor from the preceding page of this project and version. Invalid or stale cursors give bad_input." },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 200, "default": 100 }
         }
+      },
+      "ListProjectFilesOutput": {
+        "type": "object",
+        "required": ["files", "next_cursor"],
+        "additionalProperties": false,
+        "properties": { "files": { "type": "array", "items": { "$ref": "#/components/schemas/File" } }, "next_cursor": { "$ref": "#/components/schemas/ListQuestionsOutput/properties/next_cursor" } }
+      },
+      "OpenFileInput": {
+        "type": "object",
+        "required": ["doc_id", "what"],
+        "additionalProperties": false,
+        "properties": { "doc_id": { "$ref": "#/components/schemas/Id" }, "what": { "enum": ["file", "folder"] } }
+      },
+      "ReaderSettings": {
+        "type": "object",
+        "required": ["database_folder", "person"],
+        "additionalProperties": false,
+        "properties": {
+          "database_folder": { "type": "string", "description": "Initially supplied at packaging time." },
+          "person": { "type": "string", "description": "Display name for the log. Empty before setup only." }
+        }
+      },
+      "Connection": {
+        "type": "object",
+        "required": ["ai_program", "file_server"],
+        "additionalProperties": false,
+        "properties": { "ai_program": { "enum": ["claude", "codex", null], "description": "First signed-in program in preference order, null if neither." }, "file_server": { "type": "boolean" } }
+      },
+      "CopyProgress": {
+        "type": "object",
+        "required": ["what", "percent"],
+        "additionalProperties": false,
+        "properties": {
+          "what": { "enum": ["documents", "search"], "description": "Database and meaning model respectively." },
+          "percent": { "type": "integer", "minimum": 0, "maximum": 100 }
+        }
+      },
+      "CopyEvent": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["progress"],
+            "additionalProperties": false,
+            "properties": { "progress": { "$ref": "#/components/schemas/CopyProgress" } }
+          },
+          {
+            "type": "object",
+            "required": ["database"],
+            "additionalProperties": false,
+            "properties": { "database": { "$ref": "#/components/schemas/DatabaseState" } }
+          },
+          {
+            "type": "object",
+            "required": ["error"],
+            "additionalProperties": false,
+            "properties": { "error": { "$ref": "#/components/schemas/Error" } }
+          }
+        ]
+      },
+      "Standalone": { "type": "string", "minLength": 1, "description": "Follow-up rewritten for the search. Only present when rewritten." },
+      "AnswerProgress": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["step"],
+            "additionalProperties": false,
+            "properties": { "step": { "enum": ["understand", "check"] } }
+          },
+          {
+            "type": "object",
+            "required": ["step"],
+            "additionalProperties": false,
+            "properties": { "step": { "const": "search" }, "standalone": { "$ref": "#/components/schemas/Standalone" } }
+          },
+          {
+            "type": "object",
+            "required": ["step", "documents"],
+            "additionalProperties": false,
+            "properties": { "step": { "const": "write" }, "documents": { "type": "array", "items": { "$ref": "#/components/schemas/RankedDocument" } } }
+          }
+        ]
+      },
+      "AnswerEvent": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["progress"],
+            "additionalProperties": false,
+            "properties": { "progress": { "$ref": "#/components/schemas/AnswerProgress" } }
+          },
+          {
+            "type": "object",
+            "required": ["answer"],
+            "additionalProperties": false,
+            "properties": { "answer": { "$ref": "#/components/schemas/Answer" } }
+          },
+          {
+            "type": "object",
+            "required": ["error"],
+            "additionalProperties": false,
+            "properties": { "error": { "$ref": "#/components/schemas/Error" } }
+          }
+        ]
+      },
+      "StopAnswerInput": {
+        "type": "object",
+        "required": ["request_id"],
+        "additionalProperties": false,
+        "properties": { "request_id": { "$ref": "#/components/schemas/CreateAnswerInput/properties/request_id" } }
+      },
+      "ListConversationsOutput": {
+        "type": "object",
+        "required": ["conversations"],
+        "additionalProperties": false,
+        "properties": {
+          "conversations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["conversation_id", "title", "last", "count"],
+              "additionalProperties": false,
+              "properties": {
+                "conversation_id": { "type": "string", "minLength": 1 },
+                "title": { "type": "string", "minLength": 1, "description": "First question." },
+                "last": { "$ref": "#/components/schemas/DateTime", "description": "Time of latest question." },
+                "count": { "type": "integer", "minimum": 1 }
+              }
+            }
+          }
+        }
+      },
+      "GetConversationInput": {
+        "type": "object",
+        "required": ["conversation_id"],
+        "additionalProperties": false,
+        "properties": { "conversation_id": { "type": "string", "minLength": 1 } }
+      },
+      "GetConversationOutput": {
+        "type": "object",
+        "required": ["entries"],
+        "additionalProperties": false,
+        "properties": { "entries": { "type": "array", "items": { "$ref": "#/components/schemas/QuestionEntry" } } }
       }
     }
   }

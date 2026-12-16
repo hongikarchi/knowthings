@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import '../../lib/ui/topics/search.css';
 import { cutBytes } from '../../lib/bytes';
-import type { ArchiveDocument } from '../../lib/reader-types';
+import type { ReaderApi } from '../../lib/reader-types';
 import { uiIcon } from '../../lib/ui/react';
 import { errorWords, useLoaded } from '../../lib/use-loaded';
 import { dateWords } from '../../lib/words';
@@ -18,14 +18,15 @@ import './PassagePanel.css';
 
 /** What the panel shows: a document, and the bytes of it a sentence rests on when they are known. */
 export interface PassageTarget {
+  database_version?: string;
   doc_id: number;
   mark: { start: number; length: number } | null;
 }
 
 export interface PassagePanelProps {
   target: PassageTarget;
-  load: (input: { doc_id: number }) => Promise<ArchiveDocument>;
-  open: (input: { doc_id: number; what: 'file' | 'folder' }) => Promise<void>;
+  load: ReaderApi['get_document'];
+  open: ReaderApi['open_file'];
   onClose: () => void;
   closeLabel?: string;
   /** The list the document was opened from. */
@@ -47,10 +48,17 @@ export function PassagePanel({
   about,
   actions,
 }: PassagePanelProps) {
-  const { data, error } = useLoaded(() => load({ doc_id: target.doc_id }), [target.doc_id]);
+  const { doc_id, database_version } = target;
+  const { data, error } = useLoaded(
+    () => load({ doc_id, database_version }),
+    [doc_id, database_version],
+  );
   const [openError, setOpenError] = useState<string | null>(null);
   const mark = useRef<HTMLElement>(null);
-  const document = data?.doc_id === target.doc_id ? data : null;
+  const document =
+    data?.doc_id === doc_id && (!database_version || data.database_version === database_version)
+      ? data
+      : null;
 
   useEffect(() => {
     mark.current?.scrollIntoView({ block: 'center' });

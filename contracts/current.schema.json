@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "current.schema.json",
+  "description": "current.json, UTF-8 in the publication folder. Both names are immutable siblings of the pointer. The database file name is database_version. Keep both names locally and check SHA-256 before opening a copy.",
+  "type": "object",
+  "required": ["database", "model"],
+  "additionalProperties": false,
+  "properties": { "database": { "$ref": "#/$defs/File" }, "model": { "$ref": "#/$defs/File" } },
+  "$defs": {
+    "File": {
+      "type": "object",
+      "required": ["name", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*[A-Za-z0-9]$" },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      }
+    }
+  }
+}

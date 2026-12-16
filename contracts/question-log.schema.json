@@ -15,7 +15,7 @@
       "required": ["at", "person", "pc"],
       "properties": {
         "at": { "type": "string", "format": "date-time", "description": "When the entry was written, ISO 8601 with offset." },
-        "person": { "type": "string", "minLength": 1, "description": "The Windows user name of the person at the PC." },
+        "person": { "type": "string", "minLength": 1, "description": "The configured name of the person at the PC." },
         "pc": { "type": "string", "minLength": 1, "description": "The PC's name, as in the file name." }
       }
     },
@@ -33,6 +33,7 @@
         "kind": { "const": "question" },
         "question_id": { "$ref": "#/$defs/QuestionId" },
         "conversation_id": { "type": "string", "minLength": 1, "description": "The conversation it belongs to; the question_id of its first question." },
+        "standalone": { "$ref": "reader.openapi.json#/components/schemas/Standalone" },
         "widen_of": { "$ref": "#/$defs/QuestionId", "description": "Present when it is the retry with wider words of that question." },
         "question": { "type": "string", "minLength": 1 },
         "database_version": { "type": "string" },

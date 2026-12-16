@@ -1,13 +1,7 @@
 import { lazy, Suspense, useReducer, useState } from 'react';
 import { ProgramFrame } from '../../components/program-frame/ProgramFrame';
 import { SideNavGroup, SideNavItem } from '../../components/side-nav/SideNav';
-import {
-  conversation,
-  emptyConversation,
-  isRunning,
-  pastConversations,
-  type Turn,
-} from '../../lib/conversation';
+import { conversation, emptyConversation, isRunning, type Turn } from '../../lib/conversation';
 import { readerApi } from '../../lib/reader-api';
 import type { Rating } from '../../lib/reader-types';
 import { errorWords, useLoaded } from '../../lib/use-loaded';
@@ -41,8 +35,8 @@ export function ReaderApp() {
   const [database, connection] = state.data ?? [];
   const past = useLoaded(async () => {
     const { person } = await readerApi.get_settings();
-    const { entries } = await readerApi.list_questions({ person });
-    return { person, talks: pastConversations(entries) };
+    const { conversations } = await readerApi.list_conversations();
+    return { person, talks: conversations };
   }, []);
 
   const ask = (question: string, widen?: Turn) => {
@@ -51,6 +45,7 @@ export function ReaderApp() {
     readerApi
       .create_answer(
         {
+          request_id: key,
           question,
           ...(talk.id ? { conversation_id: talk.id } : {}),
           ...(widen?.answer ? { widen: widen.answer.question_id } : {}),
@@ -93,8 +88,8 @@ export function ReaderApp() {
   const talkId = talk.id ?? (talk.turns.length ? 'running' : null);
   const logged = past.data?.talks ?? [];
   const talks =
-    talkId && !logged.some((c) => c.id === talkId)
-      ? [{ id: talkId, title: talk.turns[0]!.question, last: '', entries: [] }, ...logged]
+    talkId && !logged.some((c) => c.conversation_id === talkId)
+      ? [{ conversation_id: talkId, title: talk.turns[0]!.question, last: '', count: 0 }, ...logged]
       : logged;
   const current = places.includes(place) ? place : 'ask';
   return (
@@ -126,11 +121,11 @@ export function ReaderApp() {
             <SideNavGroup label="지난 대화">
               {talks.map((c) => (
                 <SideNavItem
-                  key={c.id}
-                  current={current === 'ask' && c.id === talkId}
+                  key={c.conversation_id}
+                  current={current === 'ask' && c.conversation_id === talkId}
                   meta={
-                    c.entries.length
-                      ? `${dayOf(c.last)} · 질문 ${c.entries.length}개`
+                    c.count
+                      ? `${dayOf(c.last)} · 질문 ${c.count}개`
                       : isRunning(talk)
                         ? '답을 쓰는 중'
                         : '방금 물음'
@@ -139,7 +134,10 @@ export function ReaderApp() {
                   onClick={() => {
                     close();
                     // the open conversation goes on as it is, with the documents its questions found
-                    if (c.id !== talkId) dispatch({ type: 'opened', entries: c.entries });
+                    if (c.conversation_id !== talkId)
+                      void readerApi
+                        .get_conversation({ conversation_id: c.conversation_id })
+                        .then(({ entries }) => dispatch({ type: 'opened', entries }), past.reload);
                     go('ask');
                   }}
                 >

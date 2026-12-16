@@ -5,6 +5,7 @@ import type {
   Answer,
   AnswerProgress,
   Citation,
+  ConversationSummary,
   DocumentRef,
   QuestionEntry,
   RankedDocument,
@@ -22,7 +23,10 @@ export interface Turn {
   standalone: string | null;
   step: AnswerProgress['step'];
   found: RankedDocument[];
-  answer: Pick<Answer, 'question_id' | 'status' | 'sentences' | 'sources' | 'can_widen'> | null;
+  answer: Pick<
+    Answer,
+    'database_version' | 'question_id' | 'status' | 'sentences' | 'sources' | 'can_widen'
+  > | null;
   /** No answer because no AI program was signed in when it was asked. */
   signedOut: boolean;
   error: string | null;
@@ -73,8 +77,9 @@ export function conversation(state: Conversation, action: ConversationAction): C
     case 'progress':
       return change(action.key, (t) => ({
         step: action.progress.step,
-        standalone: action.progress.standalone ?? t.standalone,
-        found: action.progress.documents ?? t.found,
+        standalone:
+          action.progress.step === 'search' ? (action.progress.standalone ?? null) : t.standalone,
+        found: action.progress.step === 'write' ? action.progress.documents : t.found,
       }));
     case 'answered': {
       // an answer to a conversation that was left meanwhile belongs to the log, not to the one now open
@@ -103,7 +108,7 @@ export function conversation(state: Conversation, action: ConversationAction): C
           key: e.question_id,
           question: e.question,
           widened: false,
-          standalone: null,
+          standalone: e.standalone ?? null,
           step: 'check',
           found: [],
           answer: { ...e, can_widen: false },
@@ -132,48 +137,50 @@ export function shownDocuments(turn: Turn): {
     : { kind: 'found', documents: turn.found };
 }
 
-export interface PastConversation {
-  id: string;
-  title: string;
-  last: string;
-  entries: QuestionEntry[];
+/** The log is newest first, so the earliest question of each conversation supplies its title last. */
+export function pastConversations(entries: QuestionEntry[]): ConversationSummary[] {
+  const byId = new Map<string, ConversationSummary>();
+  for (const { conversation_id, question, asked_at } of entries) {
+    const current = byId.get(conversation_id);
+    if (current) {
+      current.title = question;
+      current.count++;
+    } else
+      byId.set(conversation_id, { conversation_id, title: question, last: asked_at, count: 1 });
+  }
+  return [...byId.values()];
 }
 
-/** The log's entries as conversations: the newest conversation first, the questions of each in the order asked. */
-export function pastConversations(entries: QuestionEntry[]): PastConversation[] {
-  const byId = new Map<string, QuestionEntry[]>();
-  for (const e of entries) byId.set(e.conversation_id, [...(byId.get(e.conversation_id) ?? []), e]);
-  return [...byId]
-    .map(([id, own]) => {
-      const inOrder = [...own].sort((a, b) => Date.parse(a.asked_at) - Date.parse(b.asked_at));
-      return { id, title: inOrder[0]!.question, last: inOrder.at(-1)!.asked_at, entries: inOrder };
-    })
-    .sort((a, b) => Date.parse(b.last) - Date.parse(a.last));
-}
-
-/** Where a document is opened: at the quote a sentence gives, else at the passage the search found in it, else at
-    its beginning with nothing marked (the contract gives no place for a sentence without a quote). */
+/** A citation keeps its own location even when opened again without the search results. */
 export function targetOf(
   doc_id: number,
   found: RankedDocument[],
-  quote: Citation['quote'],
+  citation: Citation | null,
+  database_version?: string,
 ): PassageTarget {
-  if (quote) return { doc_id, mark: { start: quote.start_byte, length: byteLength(quote.text) } };
-  const passage = found.find((d) => d.doc_id === doc_id)?.passages[0];
+  const quote = citation?.quote;
+  if (quote)
+    return {
+      doc_id,
+      database_version,
+      mark: { start: quote.start_byte, length: byteLength(quote.text) },
+    };
+  const passage = citation?.passage ?? found.find((d) => d.doc_id === doc_id)?.passages[0];
   return {
     doc_id,
+    database_version,
     mark: passage ? { start: passage.start_byte, length: passage.byte_length } : null,
   };
 }
 
-/** The first quote an answer takes from a document. */
-export function quoteFrom(
+/** Prefer a quote when opening a source from the document list. */
+export function citationFrom(
   doc_id: number,
   answer: { sentences: Sentence[]; sources: Source[] } | null,
-): Citation['quote'] {
+): Citation | null {
   const number = answer?.sources.find((s) => s.doc_id === doc_id)?.number;
-  return (
-    answer?.sentences.flatMap((s) => s.citations).find((c) => c.source === number && c.quote)
-      ?.quote ?? null
-  );
+  const citations = answer?.sentences
+    .flatMap((s) => s.citations)
+    .filter((c) => c.source === number);
+  return citations?.find((c) => c.quote) ?? citations?.[0] ?? null;
 }

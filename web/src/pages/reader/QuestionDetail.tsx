@@ -7,7 +7,7 @@ import { MaterialPanel, materialLabel } from '../../components/material-panel/Ma
 import { PageHeader } from '../../components/page-header/PageHeader';
 import type { PassageTarget } from '../../components/passage-panel/PassagePanel';
 import { Workspace } from '../../components/workspace/Workspace';
-import { quoteFrom, targetOf } from '../../lib/conversation';
+import { citationFrom, targetOf } from '../../lib/conversation';
 import { readerApi } from '../../lib/reader-api';
 import { useLoaded } from '../../lib/use-loaded';
 import { go } from '../../lib/use-route';
@@ -21,8 +21,7 @@ export interface QuestionDetailProps {
 
 export function QuestionDetail({ id, onAskAgain }: QuestionDetailProps) {
   const { data, error } = useLoaded(
-    async () =>
-      (await readerApi.list_questions({})).entries.find((e) => e.question_id === id) ?? 'gone',
+    async () => (await readerApi.list_questions({ question_id: id })).entries[0] ?? 'gone',
     [id],
   );
   const [target, setTarget] = useState<PassageTarget | null>(null);
@@ -45,7 +44,9 @@ export function QuestionDetail({ id, onAskAgain }: QuestionDetailProps) {
           <MaterialPanel
             material={material}
             target={target}
-            onOpen={(doc_id) => open(targetOf(doc_id, [], quoteFrom(doc_id, entry)))}
+            onOpen={(doc_id) =>
+              open(targetOf(doc_id, [], citationFrom(doc_id, entry), entry?.database_version))
+            }
             onBack={() => setTarget(null)}
             onClose={close}
             load={readerApi.get_document}
@@ -81,7 +82,7 @@ export function QuestionDetail({ id, onAskAgain }: QuestionDetailProps) {
                 sentences={entry.sentences}
                 onCite={(c) => {
                   const source = entry.sources.find((s) => s.number === c.source);
-                  if (source) open(targetOf(source.doc_id, [], c.quote));
+                  if (source) open(targetOf(source.doc_id, [], c, entry.database_version));
                 }}
               />
             ) : (

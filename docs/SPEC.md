@@ -32,7 +32,7 @@ One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The l
 
 ## Taking the database
 
-- The builder writes every version under a new file name in one folder on the file server, and then a small pointer file that names the current version. It never changes a file it has published. The meaning model file is published the same way, once.
+- The builder writes every version under a new file name in one folder on the file server, then atomically replaces the pointer `current.json` ([schema](../contracts/current.schema.json)). It never changes a file it has published. The meaning model file is published the same way, once.
 - The reader reads the pointer when it starts and every hour. When it names a new version, the reader copies it to its own disk in the background, keeps answering from the old one, and switches when the copy is complete and checked. It keeps one older version and deletes the rest.
 - The screen shows the date up to which the archive was read, and while a new version is being copied, that it is.
 
@@ -56,7 +56,7 @@ Nothing judges who may see a document: everyone sees every document (`docs/PRD.m
 
 The answer is short first: the point in a few sentences, with its sources. More detail comes when the person asks for it.
 
-A source opens the passage the sentence rests on, and from there the original file and its folder on the file server.
+Each citation locates a UTF-8 byte range in the answer's database version even without a quote. When reopening a citation, request that version. If it is unavailable, report the missing version instead of marking the same offsets in another one. A source opens the passage the sentence rests on, and from there the original file and its folder on the file server.
 
 The reader's screen shows the date up to which the archive was read.
 
@@ -102,7 +102,7 @@ The answer call uses Claude Code with none of the person's settings, memory, ski
 
 ## API and MCP tools
 
-Each program serves its API and its MCP server on `127.0.0.1` only, checks the `Origin` header, and has no sign-in (ADR-006). The MCP tools are one per API operation, named as the office rule says, except the two operations of the window below. Every tool of the reader only reads. The operations, their inputs, outputs and errors are written once in `contracts/reader.openapi.json` and `contracts/admin.openapi.json`; the server answers them and owns the files. The core answers the server with the same shapes for what it computes (search, documents, projects, files, quotes, the update); it has no contract of its own. How the server reaches the core is decided with the core's first code (milestone 5).
+Each program serves its API and its MCP server on `127.0.0.1` only, checks the `Origin` header, and has no sign-in (ADR-006). The server owns the two OpenAPI files in `contracts/`. Each operation with `x-mcp` in those files is also a Streamable HTTP MCP tool of the same name with the same input and output. The tables below list those tools. All other operations are window only. Every reader tool only reads.
 
 | Program | Port | MCP server |
 |---|---|---|
@@ -117,23 +117,37 @@ Reader:
 | `get_document` | a document's facts and text, or a range of it by byte offset |
 | `list_projects` | projects whose names or aliases match a text, or every project when no text is given, with their basic facts |
 | `get_project` | a project's facts, aliases, and counts of files by state |
+| `list_project_files` | a page of a project's files with read state and reason, continuing with the returned cursor |
 | `get_file` | whether a file of the archive was read, and why not if it was not |
 | `check_quote` | whether a text occurs word for word in a document, and where |
-| `list_questions` | entries of the office's question log, by date, person or rating |
-| `get_database` | the version the reader answers from, the date up to which the archive was read, and whether a newer version is being copied |
+| `list_questions` | entries of the office's question log, by text, date, person or rating |
+| `get_database` | the version the reader answers from, the date up to which the archive was read, and the progress of the first or a later copy |
+| `get_connection` | which AI program is signed in and whether the file server can be reached |
 
-Asking for an answer and rating it are done in the window only: an AI program that asks through the tools writes its own answer. They are the API operations `create_answer` and `update_answer`, which have no MCP tool.
+In the reader window, `create_answer` streams newline-delimited JSON. Progress gives the step, the stand-alone question when rewritten and the documents as soon as they are found. The stream ends with the checked answer or an error. `stop_answer` cancels the matching request before completion without logging a partial answer. The window rates with `update_answer`. An AI using the tools writes its own answer. The window lists the configured person's conversations with `list_conversations`, reopens one with `get_conversation` and continues it by its id. `copy_database` streams progress for the database and model through the checked switch. Later automatic copies report the same progress through `get_database`.
+
+Both windows use `get_settings` and `update_settings` for their own local settings and `open_file` for the original or its folder. Packing supplies the initial database folder. Its address stays out of the repository.
 
 Keeper's program:
 
 | Tool | Does |
 |---|---|
 | `get_archive` | the state of the archive per project: files, read, not read and why, the date of the last update |
-| `update_database` | starts an update; `dry_run` returns what would be added, changed and removed |
+| `update_database` | starts an update; `dry_run` returns what would be added, changed, moved and removed and the estimated minutes |
+| `get_update` | the running step, file counts and seconds left, or the last result including failures and reasons |
+| `list_project_files` | a page of files by archive folder, with read state and reason |
+| `get_document` | opens the indexed text as in the reader |
+| `list_candidates` | candidate documents for an unresolved bad answer, using the same search as the reader |
 | `list_bad_answers` | answers rated bad that the keeper has not resolved |
 | `update_bad_answer` | records the document that answers a question, or that the archive has no answer |
 
+The keeper window can also call `stop_update`. Closing the window leaves the update running. Only a completed publication counts as done.
+
 A skill for each program tells the AI program when to use which tool; the reader's skill also tells it to cite every sentence and to check quotes with `check_quote`.
+
+### Server and core
+
+Each TypeScript server starts its own Rust executable as a long-lived child (ADR-015). Only UTF-8 JSON lines cross the boundary, requests on stdin and progress, results or errors on stdout, matched by id as defined in the core's `contracts/core.schema.json`. The server handles settings, local file opening, the log and reader copies. The core keeps the database, model and AI session open, runs the search and answer or the keeper's build and publication, and accepts stops while work is running. A reader switch leaves in-flight answers on their original version.
 
 ## Conversations
 
@@ -142,9 +156,9 @@ A skill for each program tells the AI program when to use which tool; the reader
 - A conversation opened again later, or one that moves from Claude Code to Codex because a call failed, starts a new session that is first given the conversation's questions and answers from the log.
 - Every question and its answer are kept in one record for the whole office: everyone can read what was asked, by whom and when, and the answer given. It is a log on the file server: entries are only added, never changed.
 - Every answer can be rated good or bad, once, by the person who asked. Nothing else is asked of them.
-- The keeper's program lists the answers rated bad. For each, the keeper either picks the document that answers it, from candidates an AI program finds with the reader's search, or marks it as having no answer in the archive. The keeper's choice is added to the log as a new entry.
+- The keeper's program lists the answers rated bad. For each, the keeper either picks the document that answers it, from candidates an AI program finds with the same search in the keeper's program, or marks it as having no answer in the archive. The keeper's choice is added to the log as a new entry.
 
-The log is a folder on the file server with one file per PC per day, so that no two PCs write the same file. Its entries are a question with its answer, a rating, and the keeper's resolution, each a line of JSON in the form of `contracts/question-log.schema.json`, which also says how the files are named and how the entries of one question are read together. It is kept as long as the archive is.
+The log lives in the `questions/` subfolder of the database folder with one file per PC per day, so that no two PCs write the same file. Its entries are a question with its answer, a rating, and the keeper's resolution, each a line of JSON in the form of `contracts/question-log.schema.json`, which also says how the files are named and how the entries of one question are read together. It is kept as long as the archive is.
 
 ## Screens
 

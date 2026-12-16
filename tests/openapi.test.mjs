@@ -4,9 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { files } from './schema.mjs';
 
-const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'));
-const files = { 'reader.openapi.json': read('../contracts/reader.openapi.json'), 'admin.openapi.json': read('../contracts/admin.openapi.json') };
 const spec = readFileSync(new URL('../docs/SPEC.md', import.meta.url), 'utf8');
 const section = spec.slice(spec.indexOf('## API and MCP tools'), spec.indexOf('## Conversations'));
 
