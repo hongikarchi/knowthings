@@ -206,11 +206,11 @@ States of an answer on the Ask screen:
 
 | Screen | Holds | Leads to |
 |---|---|---|
-| Archive (opens first) | the date of the last update; totals of files, read and not read; a table of projects with the same counts, sortable; the reasons for not reading, each with its count | a project opens its files with their state and reason |
+| Archive (opens first) | under the title, the date through which the archive was read, then the last update time; totals of files, read and not read; a table of projects with the same counts, sortable; the reasons for not reading, each with its count | a project opens its files with their state and reason |
 | Update | a preview of what would be added, changed, moved and removed, with an estimate of the time; a button that starts it; while it runs, the step, the count and the time left; at the end what was read, what failed and why, and that the new version is published | Archive |
 | Bad answers | the answers rated bad that are not resolved: the list of their questions and, for the open one, its answer; in the right column the candidate documents found by an AI program; two actions: "this document answers it", on an opened document, and "the archive has no answer" | the next one |
 | Settings | the archive's folders, the folder on the file server where the database is published, and the shared spreadsheet | — |
 
-The menu holds Archive, Update, and Bad answers with their number; the row at its foot shows the date of the last update.
+The menu holds Archive, Update, and Bad answers with their number; the row at its foot shows the same read-through date as the reader.
 
 An update goes on when the window is closed, and can be stopped; a stopped or failed update publishes nothing. Reopening the window shows the current progress or last result. After a program interruption the keeper offers to continue a stopped run by previewing the remaining changes and starting again. Long estimates show days and hours. The archive and update result distinguish partially read files from failures.

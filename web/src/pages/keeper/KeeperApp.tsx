@@ -3,7 +3,7 @@ import { ProgramFrame } from '../../components/program-frame/ProgramFrame';
 import { keeperApi } from '../../lib/keeper-api';
 import { useLoaded } from '../../lib/use-loaded';
 import { go, useRoute } from '../../lib/use-route';
-import { dayOf, spokenDay } from '../../lib/words';
+import { archiveDate } from '../../lib/words';
 import { Archive } from './Archive';
 import { ArchiveProject } from './ArchiveProject';
 import { BadAnswers } from './BadAnswers';
@@ -46,8 +46,8 @@ export function KeeperApp() {
       items={items}
       place={current}
       foot={{
-        title: '마지막 업데이트',
-        note: archive.data?.built_at ? spokenDay(dayOf(archive.data.built_at)) : '아직 없음',
+        title: '알것 관리',
+        note: archive.data?.read_up_to ? archiveDate(archive.data.read_up_to) : '자료 없음',
         onSettings: show('settings'),
       }}
     >

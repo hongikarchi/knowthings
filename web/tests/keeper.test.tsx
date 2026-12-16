@@ -12,8 +12,8 @@ test('archive totals include later pages and files outside projects', () => {
   }));
   const archive = {
     database_version: 'demo',
-    built_at: null,
-    read_up_to: null,
+    built_at: '2025-05-12T10:30:00',
+    read_up_to: '2025-03-01',
     update: null,
     partial: ['folder1/sample.pdf'],
     projects: [
@@ -22,6 +22,7 @@ test('archive totals include later pages and files outside projects', () => {
     ],
   };
   const html = renderToStaticMarkup(<Archive archive={archive} error={null} state="running" />);
+  expect(html).toContain('3월 1일까지의 자료 · 마지막 업데이트 2025-05-12 10:30');
   expect(html).toContain('30,001');
   expect(html).toContain('프로젝트 더 보기');
   expect(html).toContain('업데이트 진행 상황 보기');

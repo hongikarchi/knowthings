@@ -10,7 +10,7 @@ import { Table, TableCell, TableHead, TableRow } from '../../components/table/Ta
 import { nameOf, pressed, sorted, totals, type Column, type Order } from '../../lib/archive-table';
 import type { Archive as ArchiveState, UpdateRun } from '../../lib/keeper-types';
 import { go } from '../../lib/use-route';
-import { notRead, number, reasonWords, timeWords } from '../../lib/words';
+import { archiveDate, notRead, number, reasonWords, timeWords } from '../../lib/words';
 
 const pageSize = 50;
 
@@ -47,9 +47,12 @@ export function Archive({
     <div className="kt-page">
       <PageHeader
         line={
-          archive.built_at
-            ? `마지막 업데이트: ${timeWords(archive.built_at)}`
-            : '아직 업데이트한 적이 없습니다.'
+          [
+            archive.read_up_to && archiveDate(archive.read_up_to),
+            archive.built_at && `마지막 업데이트 ${timeWords(archive.built_at)}`,
+          ]
+            .filter(Boolean)
+            .join(' · ') || '아직 업데이트한 적이 없습니다.'
         }
       >
         자료 현황

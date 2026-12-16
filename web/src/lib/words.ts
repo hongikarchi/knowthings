@@ -71,6 +71,8 @@ export function spokenDay(date: string, now = new Date()): string {
   return `${y === now.getFullYear() ? '' : `${y}년 `}${m}월 ${d}일`;
 }
 
+export const archiveDate = (readUpTo: string) => `${spokenDay(readUpTo)}까지의 자료`;
+
 /** The line that says how the archive's data on this PC stands. */
 export function archiveNote(state: {
   readUpTo: string | null;
@@ -80,5 +82,5 @@ export function archiveNote(state: {
   if (!state.readUpTo) return '받은 자료 없음';
   if (state.copying) return '새 자료를 받는 중';
   if (state.serverDown) return '회사 서버에 연결 안 됨';
-  return `${spokenDay(state.readUpTo)}까지의 자료`;
+  return archiveDate(state.readUpTo);
 }
