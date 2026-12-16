@@ -199,7 +199,8 @@ The reader keeps a daily JSON-lines file per PC locally and sends missing record
 [The diagnostic contract](../contracts/diagnostics.schema.json) records each start and time,
 app and Windows versions, CPU, RAM, GPU, free disk, both AI programs' presence and sign-in,
 first and later copies (bytes and seconds), question id, step seconds, AI used and outcome
-(answer, timeout or error), and failures with stack locations. Never include questions,
+(answer, timeout or error), and failures with stack locations. When writing fails the
+core reports the last AI program tried to diagnostics only. Never include questions,
 answers, document text, file paths or raw error messages in diagnostics.
 
 States of an answer on the Ask screen:

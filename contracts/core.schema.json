@@ -173,7 +173,12 @@
           "type": "object",
           "required": ["id", "op", "progress"],
           "additionalProperties": false,
-          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "create_answer" }, "progress": { "$ref": "reader.openapi.json#/components/schemas/AnswerProgress" } }
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "create_answer" }, "progress": {
+            "oneOf": [
+              { "$ref": "reader.openapi.json#/components/schemas/AnswerProgress" },
+              { "type": "object", "description": "Diagnostics only, after a failed or timed-out write.", "required": ["attempted"], "additionalProperties": false, "properties": { "attempted": { "enum": ["claude", "codex"] } } }
+            ]
+          } }
         },
         {
           "type": "object",

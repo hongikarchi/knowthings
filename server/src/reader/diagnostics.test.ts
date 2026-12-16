@@ -24,7 +24,9 @@ test('daily diagnostics survive restart offline, exclude content and replay once
     sentences: ['private'],
   };
   turn.finish(answer);
-  report.question('example-2').finish({ status: 'ai_late', ai_program: null });
+  const late = report.question('example-2');
+  late.attempt('claude');
+  late.finish({ status: 'ai_late', ai_program: null });
   report.question('example-3').finish({ status: 'ai_failed', ai_program: null });
   report.error(Object.assign(new Error('private\n    at C:\\private.ts:1:2'), { code: 'private' }));
   await report.sync();
@@ -44,6 +46,7 @@ test('daily diagnostics survive restart offline, exclude content and replay once
   );
   assert.deepEqual(Object.keys(events[2].seconds), ['prepare', 'search', 'write', 'check']);
   assert.equal(events[2].ai_program, 'codex');
+  assert.equal(events[3].ai_program, 'claude');
   assert.deepEqual(
     events.filter((e) => e.kind === 'question').map((e) => e.outcome),
     ['answer', 'timeout', 'error'],

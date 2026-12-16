@@ -57,11 +57,14 @@ test('store completed turns and one rating, restore the dialogue and sync offlin
   });
   await assert.rejects(ask('어디?', question_id), { code: 'not_found' });
   await set(person);
+  // Windows cannot rename the share while a diagnostic append is in flight.
+  await api.syncDiagnostics();
   await rename(folder, folder + '-offline');
   const rate = () => use('update_answer', { question_id, rating: 'good' });
   const [first, second] = await Promise.allSettled([rate(), rate()]);
   assert.equal(first.status, 'fulfilled');
   assert.equal(second.status === 'rejected' && second.reason.code, 'already_rated');
+  await api.syncDiagnostics();
   api = readerApi(home, call);
   await ask('어디?', question_id);
   assert.equal(historyCount, 1);
@@ -80,6 +83,7 @@ test('store completed turns and one rating, restore the dialogue and sync offlin
     (await use('list_questions', { person, text: '숲', rating: 'good' })).entries.length,
     1,
   );
+  await api.syncDiagnostics();
   await rename(folder + '-offline', folder);
   await ask('셋째', question_id);
   assert.equal((await use('list_conversations')).conversations[0].count, 3);
@@ -107,6 +111,7 @@ test('store completed turns and one rating, restore the dialogue and sync offlin
   }
   const byId = await use('list_questions', { question_id });
   assert.equal(byId.entries[0].resolution.doc_id, 2);
+  await api.syncDiagnostics();
 });
 
 test('reject duplicate request ids and cancel the right answer without a log entry', async (t) => {

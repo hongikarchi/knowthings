@@ -116,6 +116,7 @@ export function readerApi(home: string, call: Call) {
             op,
             { request: input, question_id, history: entries },
             (p) => {
+              if (p.attempted) return timing.attempt(p.attempted);
               timing.step(p.step);
               if (typeof p.standalone === 'string') standalone = p.standalone;
               progress(p);
@@ -149,6 +150,7 @@ export function readerApi(home: string, call: Call) {
   return {
     handle: report.monitor(handle),
     diagnostics: report.export,
+    syncDiagnostics: report.sync,
     startDiagnostics: report.start,
     refresh,
     restore: () => {

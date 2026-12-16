@@ -73,11 +73,11 @@ export function http(
       )
         throw { code: 'origin_refused', message: '알것 화면에서만 요청할 수 있습니다.' };
       const path = req.url!.split('?')[0];
-      if (path === '/mcp') return await tools(req, res);
       if (req.method === 'GET' && path === '/diagnostics.jsonl' && diagnostics) {
         res.setHeader('Content-Disposition', 'attachment; filename="diagnostics.jsonl"');
         return res.end(await diagnostics());
       }
+      if (path === '/mcp') return await tools(req, res);
       if (req.method === 'GET') return await serve(root, path === '/' ? '/index.html' : path, res);
       const route = routes.get(path);
       if (!route || req.method !== 'POST') return res.writeHead(404).end();

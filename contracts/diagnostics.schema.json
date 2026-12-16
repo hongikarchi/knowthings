@@ -60,7 +60,7 @@
               "propertyNames": { "enum": ["prepare", "understand", "search", "write", "check", "log"] },
               "additionalProperties": { "$ref": "#/$defs/Seconds" }
             },
-            "ai_program": { "enum": ["claude", "codex", null], "description": "The program that wrote the answer, null when none did." },
+            "ai_program": { "enum": ["claude", "codex", null], "description": "The program that wrote the answer or the last one tried on failure, null if unavailable." },
             "outcome": { "enum": ["answer", "timeout", "error"] }
           }
         },

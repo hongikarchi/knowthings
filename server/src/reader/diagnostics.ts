@@ -125,6 +125,7 @@ export function diagnostics(home: string, folder: () => string) {
   function question(question_id: string) {
     const seconds: Record<string, number> = {};
     let current = 'prepare';
+    let attempted: string | null = null;
     let since = performance.now();
     function step(next: unknown) {
       const now = performance.now();
@@ -141,12 +142,15 @@ export function diagnostics(home: string, folder: () => string) {
     }
     return {
       step,
+      attempt(program: unknown) {
+        if (program === 'claude' || program === 'codex') attempted = program;
+      },
       finish(answer?: { status: string; ai_program: string | null }, failure?: unknown) {
         step(null);
         const status = answer?.status;
         const outcome =
           status === 'ai_late' ? 'timeout' : !answer || status === 'ai_failed' ? 'error' : 'answer';
-        const ai_program = answer?.ai_program ?? null;
+        const ai_program = answer?.ai_program ?? attempted;
         write({ kind: 'question', question_id, seconds, ai_program, outcome });
         if (outcome !== 'answer') error(failure ?? { code: status }, question_id);
       },
