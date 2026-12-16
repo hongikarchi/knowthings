@@ -5,6 +5,8 @@
   "fusion_constant": 50,
   "reading_budget_chars": 30000,
   "passages_per_document": 1,
+  "first_documents": 3,
+  "first_documents_passages": 5,
   "more_documents": 3,
   "more_passages_per_document": 5,
   "weight_file_name": 3.0,

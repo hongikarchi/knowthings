@@ -1,6 +1,6 @@
-# ADR-012 The AI may ask once for more passages of the documents it was given
+# ADR-012 More passages of the first documents, and the AI may ask once for more
 
-Status: proposed, 2026-12-16.
+Status: accepted, 2026-12-16 (the user, issue #45): the first 3 documents get 5 passages each and the AI may ask once for more. Its share is the ask-for-more-only option's within chance (81.4% against 82.5%, 8 / 6 questions, p 0.79), it needs fewer AI calls (1.13 against 1.35 per question), and every answer came within 30 seconds.
 
 ## Context
 
@@ -91,15 +91,19 @@ How it works: the AI's instruction lets it reply, instead of saying the sources 
 
 Claude Code, the same rule, first 20 judging questions: answering document named 17 of 20 (Codex 16 of the same 20; Claude without the rule 10 of 20), answer in 8.1 s at the median, 12.9 s at worst, first text after 2.8 s, 9 of 20 asked for more, 20 of 20 within 30 s.
 
-## Decision (proposed)
+## Decision
 
-- Step 8 of SPEC: the AI may ask once for more passages of up to 3 of the documents it was given, and then answers in a second call within the same time limit. The numbers (3 documents, 5 passages each) are settings in `core/search/settings.json`.
-- Step 7 stays: the best passage of each document in the fused order until 30,000 characters. "More passages up front", the passage order and neighbours remain settings of the core, off, for later measurement.
+The rule above picks the ask-for-more option alone; the user chose the combination instead, for the reasons in the status line.
+
+- Step 7 of SPEC: the first 3 documents of the fused order get their 5 best passages, every further document its best passage, until 30,000 characters.
+- Step 8 of SPEC: the AI may ask once for more passages of up to 3 of the documents it was given, and then answers in a second call within the same time limit.
+- The numbers (3 and 5 up front; 3 documents and 5 passages each on request) are settings in `core/search/settings.json`. The passage order and neighbours remain settings of the core, off, for later measurement.
 - The retry with wider words stays as SPEC has it (offered to the person), but it does not find the answering document more often on this set.
 
 ## Consequences
 
-- About one question in three makes a second AI call: 1.35 calls per question on the made set, so the use of the person's subscription grows by about a third. The combination with more passages up front needs 1.13 calls for the same share; if use becomes the constraint, it is the measured alternative.
-- The slowest answer was 28.5 s against 16.7 s before: the second call eats into the 30 seconds, and the screen's fallback (sources without an answer) will be met more often on a slow day.
+- About one question in eight makes a second AI call (1.13 calls per question on the made set).
+- The slowest answer was 25.1 s against 16.7 s before: the second call eats into the 30 seconds, and the screen's fallback (sources without an answer) will be met more often on a slow day.
+- The Claude Code timing sample was taken with the ask-for-more option alone, not the combination.
 - The screen can say that the AI asked for more of a document; nothing in the contracts has to change, since a document's passages are already a list.
-- The made set still falls short of the PRD's 90%: of the 32 answerable questions still missed, about 19 never had the answering document read, and the rest the AI read and named other sources.
+- The made set still falls short of the PRD's 90%: of the 34 answerable questions the chosen combination still misses, 20 never had the answering document read, and the rest the AI read and named other sources.

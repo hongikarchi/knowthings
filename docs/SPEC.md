@@ -48,7 +48,7 @@ AI is called once per question to write the answer, and a second time when it as
 | 4. Meaning list | code and the meaning model | the question is turned into a vector on the PC; the nearest passages give the best documents (starting value 200) |
 | 5. Fuse | code | the two lists are merged into one order |
 | 6. Reorder | code, on a PC with a graphics card only | a reordering model sorts the first documents again; a PC without one skips this step |
-| 7. Pick passages | code | the best passage of each document, in the fused order (ADR-007), with project, file name and date in front, until the reading budget is full (30,000 characters, ADR-011); the project's basic facts are added when the question names a project |
+| 7. Pick passages | code | the best passages of the first 3 documents of the fused order (starting value 5 each) and the best passage of each further document (ADR-007, ADR-012), with project, file name and date in front, until the reading budget is full (30,000 characters, ADR-011); the project's basic facts are added when the question names a project |
 | 8. Write the answer | AI | one call reads the passages, answers, and names only the sources it used, at most 10 (`docs/PRD.md`). When the passages do not hold the answer, it says so. Instead of saying so, it may ask once for more of up to 3 documents it was given; it then gets their next best passages (starting value 5 each, in the order of step 7) and answers in a second call, inside the same time limit (ADR-012) |
 | 9. Check the quotes | code | every quoted passage is looked up word for word in its document |
 
