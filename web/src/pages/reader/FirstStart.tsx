@@ -17,7 +17,7 @@ export function FirstStart({ onDone }: { onDone: () => void }) {
   const [copied, setCopied] = useState<{ documents: number; search: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const value = edited ?? loaded.data;
-  const done = copied?.search === 100;
+  const [done, setDone] = useState(false);
 
   const copy = async () => {
     if (!value) return;
@@ -28,6 +28,7 @@ export function FirstStart({ onDone }: { onDone: () => void }) {
       await readerApi.copy_database(({ what, percent }) =>
         setCopied((c) => ({ documents: 0, search: 0, ...c, [what]: percent })),
       );
+      setDone(true);
     } catch (e) {
       setCopied(null);
       setError(errorWords(e));
@@ -51,7 +52,9 @@ export function FirstStart({ onDone }: { onDone: () => void }) {
           <ProgressBar value={copied.search}>검색에 필요한 파일 받기</ProgressBar>
         </>
       )}
-      {error && <InlineError>{error}</InlineError>}
+      {(error || loaded.error || connection.error) && (
+        <InlineError>{error ?? loaded.error ?? connection.error}</InlineError>
+      )}
       {done ? (
         <Button variant="primary" onClick={onDone}>
           시작하기

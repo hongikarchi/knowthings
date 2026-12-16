@@ -8,7 +8,7 @@ use std::time::Instant;
 use anyhow::{Context, Result, bail};
 use common::analyzer::Analyzer;
 use common::layout::{LAYOUT_VERSION, fts_or};
-use common::model::{Device, Model};
+use crate::embedding::QuestionModel;
 use common::vectors::{BITS_BYTES, bits_agreement, cosine_bytes, to_bits};
 use regex::Regex;
 use rusqlite::{Connection, OpenFlags, params};
@@ -43,7 +43,7 @@ struct Project {
 pub struct Reader {
     db: Connection,
     analyzer: Analyzer,
-    model: Model,
+    model: QuestionModel,
     bits: Vec<u8>,
     p_doc: Vec<u32>,
     docs: Vec<Doc>,
@@ -75,6 +75,8 @@ pub struct Timings {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct SearchResult {
+    /// ADR-005's warning to the answer call. Never a ranking filter.
+    pub weak_match: bool,
     /// Documents in the fused order, copies shown once.
     pub ranked: Vec<i64>,
     /// Passages handed to the AI, in reading order.
@@ -107,7 +109,7 @@ impl Reader {
         if meta.get("analyzer_version").map(String::as_str) != Some(analyzer.version()) {
             bail!("database was built with Kiwi {:?}, this reader has {}", meta.get("analyzer_version"), analyzer.version());
         }
-        let model = Model::load(model_file, tokenizer_file, 4, Device::Cpu)?;
+        let model = QuestionModel::load(model_file, tokenizer_file)?;
 
         // projects, their names for step 2, and their facts for step 7
         let mut projects = Vec::new();
@@ -337,7 +339,7 @@ impl Reader {
 
         // 4. meaning list
         let t = Instant::now();
-        let qv = self.model.embed(&[question])?.remove(0);
+        let qv = self.model.embed(question)?;
         tm.embed_ms = ms(t);
         let t = Instant::now();
         let qb = to_bits(&qv);
@@ -427,7 +429,8 @@ impl Reader {
         tm.total_ms = ms(t0);
         let ids = |v: &[usize]| v.iter().map(|&i| self.docs[i].doc_id).collect::<Vec<_>>();
         let top_project = top.map(|(i, v)| (self.projects[i].id, *v));
-        Ok(SearchResult { ranked: ids(&ranked), picked, next, chars: used, project_facts, word_list: ids(&word), meaning_list: ids(&meaning), top_project, timings: tm })
+        let weak_match = pass_lex.values().all(|&v| v < 21.5) && cos.iter().all(|&(v, _)| v < 0.54);
+        Ok(SearchResult { weak_match, ranked: ids(&ranked), picked, next, chars: used, project_facts, word_list: ids(&word), meaning_list: ids(&meaning), top_project, timings: tm })
     }
 
     /// Keeps the first document of each copy group, up to `k`.
@@ -482,7 +485,7 @@ impl Reader {
     /// A document's passages, best first, for a question (diagnostics; same order as step 7).
     pub fn passage_ranking(&mut self, question: &str, doc_id: i64) -> Result<Vec<i64>> {
         let (u, g) = self.question_terms(question)?;
-        let qv = self.model.embed(&[question])?.remove(0);
+        let qv = self.model.embed(question)?;
         let di = *self.doc_ix.get(&doc_id).context("unknown document")?;
         self.passage_order(di, &qv, &passage_query(&u, &g), &HashMap::new())
     }

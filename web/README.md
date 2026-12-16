@@ -1,6 +1,6 @@
 # web
 
-The screens of both programs, the reader's and the keeper's (ADR-006). There is no server yet: `src/lib/reader-api.ts` and `src/lib/keeper-api.ts` are the one place each program gets its data from, and they give made-up samples (`src/lib/sample/`) in the contracts' shapes. How it looks: `docs/DESIGN.md`.
+The screens of both programs, the reader's and the keeper's (ADR-006). The reader build in `dist/reader/` uses the [local server](../server/README.md) at the same origin. Development and the keeper use made-up samples (`src/lib/sample/`) in the contracts' shapes. How it looks: `docs/DESIGN.md`.
 
 Needs Node 22 or newer. Run in this folder:
 

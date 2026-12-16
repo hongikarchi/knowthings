@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ArchiveFile, FilePage } from '../../lib/reader-types';
 import { folderOf, reasonWords } from '../../lib/words';
+import { Button } from '../button/Button';
 import { NoFilterResults } from '../no-filter-results/NoFilterResults';
 import { SegmentedControl } from '../segmented-control/SegmentedControl';
 import { StatusDot } from '../status-dot/StatusDot';
@@ -19,6 +20,7 @@ export async function projectFiles(load: (cursor?: string) => Promise<FilePage>)
 }
 
 type Shown = 'all' | ArchiveFile['state'];
+const pageSize = 200;
 
 export interface FileTableProps {
   files: ArchiveFile[];
@@ -30,6 +32,7 @@ export interface FileTableProps {
 /** A project's files: whether each was read, and why not. */
 export function FileTable({ files, openId, onOpen }: FileTableProps) {
   const [shown, setShown] = useState<Shown>('all');
+  const [limit, setLimit] = useState(pageSize);
   const of = (state: Shown) => files.filter((f) => state === 'all' || f.state === state);
   const rows = of(shown);
   return (
@@ -39,7 +42,10 @@ export function FileTable({ files, openId, onOpen }: FileTableProps) {
         size="s"
         aria-label="보일 파일"
         value={shown}
-        onChange={(v) => setShown(v as Shown)}
+        onChange={(v) => {
+          setShown(v as Shown);
+          setLimit(pageSize);
+        }}
         options={[
           { value: 'all', label: `전체 ${of('all').length}` },
           { value: 'read', label: `읽음 ${of('read').length}` },
@@ -57,7 +63,7 @@ export function FileTable({ files, openId, onOpen }: FileTableProps) {
             </>
           }
         >
-          {rows.map((f) => {
+          {rows.slice(0, limit).map((f) => {
             const doc_id = f.doc_ids[0];
             return (
               <TableRow key={f.file_id} selected={doc_id !== undefined && doc_id === openId}>
@@ -85,6 +91,11 @@ export function FileTable({ files, openId, onOpen }: FileTableProps) {
         </Table>
       ) : (
         <NoFilterResults>여기에 드는 파일이 없습니다.</NoFilterResults>
+      )}
+      {limit < rows.length && (
+        <Button variant="secondary" size="s" onClick={() => setLimit(limit + pageSize)}>
+          파일 더 보기
+        </Button>
       )}
     </div>
   );
