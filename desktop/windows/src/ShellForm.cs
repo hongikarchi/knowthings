@@ -198,7 +198,7 @@ internal sealed class ShellForm : Form
         if (!await server.PrepareQuit())
         {
             asking = false;
-            const string busy = "답변 작성이나 데이터베이스 복사가 끝나면 다시 눌러 주세요.";
+            const string busy = "답을 쓰거나 자료를 받는 중입니다. 끝난 뒤 다시 눌러 주세요.";
             tray.ShowBalloonTip(5000, Text, busy, ToolTipIcon.Info);
             if (applyNow)
             {
