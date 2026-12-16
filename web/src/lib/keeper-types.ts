@@ -22,6 +22,7 @@ export interface Archive {
   built_at: string | null;
   read_up_to: string | null;
   projects: ArchiveProject[];
+  partial?: string[];
   update: { started_at: string; files_done: number; files_to_do: number } | null;
 }
 
@@ -44,6 +45,7 @@ export type UpdateRun = (
   files_to_do: number;
   seconds_left: number;
   read: number;
+  partial?: string[];
   failed: { path: string; why: string }[];
 };
 

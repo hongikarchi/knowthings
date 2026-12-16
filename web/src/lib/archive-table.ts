@@ -9,7 +9,8 @@ export interface Order {
   direction: 'ascending' | 'descending';
 }
 
-export const nameOf = (p: ArchiveProject): string => p.project?.name ?? p.folder_name;
+export const nameOf = (p: ArchiveProject): string =>
+  p.project?.name || p.folder_name || '프로젝트 밖의 파일';
 
 const valueOf = (p: ArchiveProject, by: Column): string | number =>
   by === 'name' ? nameOf(p) : by === 'not_read' ? notRead(p.counts) : p.counts[by];

@@ -22,6 +22,19 @@ export const statusWords: Record<AnswerStatus, string> = {
 
 export const number = (n: number): string => n.toLocaleString('ko-KR');
 
+export function duration(seconds: number): string {
+  if (seconds < 60) return `${seconds}초`;
+  if (seconds < 3600) return `${Math.ceil(seconds / 60)}분`;
+  const minutes = Math.ceil(seconds / 60);
+  if (minutes < 1440)
+    return [`${Math.floor(minutes / 60)}시간`, minutes % 60 && `${minutes % 60}분`]
+      .filter(Boolean)
+      .join(' ');
+  const hours = Math.ceil(seconds / 3600);
+  const days = Math.floor(hours / 24);
+  return [days && `${days}일`, hours % 24 && `${hours % 24}시간`].filter(Boolean).join(' ');
+}
+
 export function dateWords(date: string | null, precision: DatePrecision | null = 'day'): string {
   if (!date) return '날짜 모름';
   const [y, m] = date.split('-');
