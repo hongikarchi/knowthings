@@ -1,10 +1,6 @@
 import { lazy, Suspense, useReducer, useState } from 'react';
-import { Button } from '../../components/button/Button';
-import { PassagePanel, type PassageTarget } from '../../components/passage-panel/PassagePanel';
 import { ProgramFrame } from '../../components/program-frame/ProgramFrame';
-import { SideNav, SideNavGroup, SideNavItem } from '../../components/side-nav/SideNav';
-import { Spinner } from '../../components/spinner/Spinner';
-import { Tag } from '../../components/tag/Tag';
+import { SideNavGroup, SideNavItem } from '../../components/side-nav/SideNav';
 import {
   conversation,
   emptyConversation,
@@ -13,10 +9,9 @@ import {
 } from '../../lib/conversation';
 import { readerApi } from '../../lib/reader-api';
 import type { Rating } from '../../lib/reader-types';
-import { uiIcon } from '../../lib/ui/react';
 import { errorWords, useLoaded } from '../../lib/use-loaded';
 import { go, useRoute } from '../../lib/use-route';
-import { dayOf } from '../../lib/words';
+import { archiveNote, dayOf } from '../../lib/words';
 import { Ask } from './Ask';
 import { FirstStart } from './FirstStart';
 import { ProjectDetail } from './ProjectDetail';
@@ -30,20 +25,13 @@ const DevSwitch = import.meta.env.DEV
   ? lazy(() => import('../../components/dev-switch/DevSwitch'))
   : null;
 
-const places = [
-  { id: 'ask', label: '묻기' },
-  { id: 'projects', label: '프로젝트' },
-  { id: 'questions', label: '질문 기록' },
-  { id: 'settings', label: '설정' },
-];
+const places = ['ask', 'projects', 'questions', 'settings'];
 
 /** The reader: its menu, and what must outlive a change of screen: the conversation and the open document. */
 export function ReaderApp() {
   const [place = 'ask', id] = useRoute();
   const [talk, dispatch] = useReducer(conversation, emptyConversation);
   const [draft, setDraft] = useState({ text: '', turn: 0 });
-  const [pastOpen, setPastOpen] = useState(false);
-  const [target, setTarget] = useState<PassageTarget | null>(null);
 
   const state = useLoaded(
     () => Promise.all([readerApi.get_database(), readerApi.get_connection()]),
@@ -52,7 +40,8 @@ export function ReaderApp() {
   const [database, connection] = state.data ?? [];
   const past = useLoaded(async () => {
     const { person } = await readerApi.get_settings();
-    return pastConversations((await readerApi.list_questions({ person })).entries);
+    const { entries } = await readerApi.list_questions({ person });
+    return { person, talks: pastConversations(entries) };
   }, []);
 
   const ask = (question: string, widen?: Turn) => {
@@ -85,12 +74,7 @@ export function ReaderApp() {
   const startNew = (text = '') => {
     dispatch({ type: 'closed' });
     setDraft((d) => ({ text, turn: d.turn + 1 }));
-    setTarget(null);
     go('ask');
-  };
-  const show = (next: string) => {
-    setTarget(null);
-    go(next);
   };
 
   if (place === 'start')
@@ -104,101 +88,81 @@ export function ReaderApp() {
       />
     );
 
-  const current = places.some((p) => p.id === place) ? place : 'ask';
-  const common = { openId: target?.doc_id ?? null, onOpen: setTarget };
+  const current = places.includes(place) ? place : 'ask';
   return (
-    <ProgramFrame
-      name="알것"
-      places={places}
-      place={current}
-      onPlace={show}
-      status={
-        <>
-          {database?.copying && (
-            <Spinner size="s" label="true">
-              새 자료를 받는 중
-            </Spinner>
-          )}
-          {connection?.file_server === false && <Tag tone="warn">파일 서버에 연결 안 됨</Tag>}
-          {database?.read_up_to && <span>{database.read_up_to}까지의 자료</span>}
-          {DevSwitch && (
-            <Suspense>
-              <DevSwitch onChange={state.reload} />
-            </Suspense>
-          )}
-        </>
-      }
-      sideLabel="지난 대화"
-      side={
-        current === 'ask' && pastOpen ? (
-          <SideNav lines="two">
-            <SideNavGroup
-              label="지난 대화"
-              action={
-                <Button
-                  variant="ghost"
-                  size="s"
-                  icon="only"
-                  iconContent={uiIcon('panel-left')}
-                  aria-label="지난 대화 접기"
-                  title="지난 대화 접기"
-                  onClick={() => setPastOpen(false)}
-                />
-              }
-            >
-              {past.data?.map((c) => (
+    <>
+      <ProgramFrame
+        program="reader"
+        items={[
+          { id: 'new', label: '새 대화', icon: 'plus', onSelect: () => startNew() },
+          { id: 'ask', label: '묻기', icon: 'message', onSelect: () => go('ask') },
+          { id: 'projects', label: '프로젝트', icon: 'folder', onSelect: () => go('projects') },
+          {
+            id: 'questions',
+            label: '질문 기록',
+            icon: 'history',
+            onSelect: () => go('questions'),
+          },
+        ]}
+        place={current}
+        foot={{
+          person: past.data?.person,
+          note: archiveNote({
+            readUpTo: database?.read_up_to ?? null,
+            copying: !!database?.copying,
+            serverDown: connection?.file_server === false,
+          }),
+          onSettings: () => go('settings'),
+        }}
+        list={(close) =>
+          !!past.data?.talks.length && (
+            <SideNavGroup label="지난 대화">
+              {past.data.talks.map((c) => (
                 <SideNavItem
                   key={c.id}
-                  current={c.id === talk.id}
+                  current={current === 'ask' && c.id === talk.id}
                   meta={`${dayOf(c.last)} · 질문 ${c.entries.length}개`}
                   title={c.title}
                   onClick={() => {
-                    setTarget(null);
+                    close();
                     dispatch({ type: 'opened', entries: c.entries });
+                    go('ask');
                   }}
                 >
                   {c.title}
                 </SideNavItem>
               ))}
             </SideNavGroup>
-          </SideNav>
-        ) : undefined
-      }
-      panel={
-        target && (
-          <PassagePanel
-            target={target}
-            load={readerApi.get_document}
-            open={readerApi.open_file}
-            onClose={() => setTarget(null)}
+          )
+        }
+      >
+        {current === 'ask' && (
+          <Ask
+            talk={talk}
+            draft={draft}
+            database={database ?? null}
+            connection={connection ?? null}
+            onAsk={ask}
+            onRate={rate}
           />
-        )
-      }
-      onClosePanel={() => setTarget(null)}
-    >
-      {current === 'ask' && (
-        <Ask
-          {...common}
-          talk={talk}
-          draft={draft}
-          database={database ?? null}
-          connection={connection ?? null}
-          pastOpen={pastOpen}
-          onShowPast={() => setPastOpen(true)}
-          onAsk={ask}
-          onRate={rate}
-          onNew={() => startNew()}
-        />
+        )}
+        {current === 'projects' &&
+          (id ? (
+            <ProjectDetail id={Number(id)} onAsk={(name) => startNew(`${name} `)} />
+          ) : (
+            <Projects />
+          ))}
+        {current === 'questions' &&
+          (id ? <QuestionDetail id={id} onAskAgain={startNew} /> : <Questions />)}
+        {current === 'settings' && (
+          <Settings connection={connection ?? null} onSaved={past.reload} />
+        )}
+      </ProgramFrame>
+      {DevSwitch && (
+        <Suspense>
+          <DevSwitch onChange={state.reload} />
+        </Suspense>
       )}
-      {current === 'projects' &&
-        (id ? (
-          <ProjectDetail {...common} id={Number(id)} onAsk={(name) => startNew(`${name} `)} />
-        ) : (
-          <Projects />
-        ))}
-      {current === 'questions' &&
-        (id ? <QuestionDetail {...common} id={id} onAskAgain={startNew} /> : <Questions />)}
-      {current === 'settings' && <Settings connection={connection ?? null} onSaved={past.reload} />}
-    </ProgramFrame>
+    </>
   );
 }

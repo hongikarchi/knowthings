@@ -1,0 +1,13 @@
+/* development only: a small tab in the empty strip over every screen */
+.kt-dev-switch {
+  position: fixed;
+  z-index: 30;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.kt-dev-switch .ui-button {
+  min-height: 0;
+  height: var(--space-5);
+  font-size: var(--type-small);
+}

@@ -2,18 +2,18 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { ProgramFrame } from './ProgramFrame';
 
-test('the menu marks the open place and the panel is there only when something is opened', () => {
-  const places = [
-    { id: 'a', label: '묻기' },
-    { id: 'b', label: '프로젝트' },
-  ];
-  const html = (panel?: string) =>
-    renderToStaticMarkup(
-      <ProgramFrame name="알것" places={places} place="b" onPlace={() => {}} panel={panel}>
-        화면
-      </ProgramFrame>,
-    );
-  expect(html()).toMatch(/aria-selected="true"[^>]*>프로젝트/);
-  expect(html()).not.toContain('role="dialog"');
-  expect(html('내용')).toContain('role="dialog"');
+test('in a narrow window the menu starts as icons', () => {
+  // drawn without a window, every width question is answered "no": the narrow form
+  const html = renderToStaticMarkup(
+    <ProgramFrame
+      program="test"
+      items={[{ id: 'a', label: '묻기', icon: 'message', onSelect: () => {} }]}
+      foot={{ person: '홍길동', note: '12월 14일까지의 자료', onSettings: () => {} }}
+      place="a"
+    >
+      화면
+    </ProgramFrame>,
+  );
+  expect(html).toContain('메뉴 펼치기');
+  expect(html).not.toContain('메뉴 접기');
 });

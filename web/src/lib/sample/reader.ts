@@ -50,13 +50,14 @@ export const sampleReader: ReaderApi = {
     return getDocument(input);
   },
 
-  async list_projects({ text }) {
+  async list_projects({ text = '' }) {
     needData();
     await wait(200);
     const plain = (s: string) => s.replace(/\s/g, '').toLowerCase();
     return {
       projects: projects
         .filter((p) => [p.name, ...p.aliases].some((n) => plain(n).includes(plain(text))))
+        .sort((a, b) => (b.start_month ?? '').localeCompare(a.start_month ?? ''))
         .map(({ cards, ...facts }) => facts),
     };
   },

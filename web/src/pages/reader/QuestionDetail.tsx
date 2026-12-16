@@ -1,10 +1,12 @@
+import { useState } from 'react';
 import { AnswerView } from '../../components/answer-view/AnswerView';
 import { BackNavigation } from '../../components/back-navigation/BackNavigation';
 import { Button } from '../../components/button/Button';
-import { DocumentList } from '../../components/document-list/DocumentList';
 import { ErrorState } from '../../components/error-state/ErrorState';
+import { MaterialPanel, materialLabel } from '../../components/material-panel/MaterialPanel';
 import { PageHeader } from '../../components/page-header/PageHeader';
 import type { PassageTarget } from '../../components/passage-panel/PassagePanel';
+import { Workspace } from '../../components/workspace/Workspace';
 import { quoteFrom, targetOf } from '../../lib/conversation';
 import { readerApi } from '../../lib/reader-api';
 import { useLoaded } from '../../lib/use-loaded';
@@ -14,62 +16,80 @@ import { RatingTag } from './RatingTag';
 
 export interface QuestionDetailProps {
   id: string;
-  openId: number | null;
-  onOpen: (target: PassageTarget) => void;
   onAskAgain: (question: string) => void;
 }
 
-export function QuestionDetail({ id, openId, onOpen, onAskAgain }: QuestionDetailProps) {
+export function QuestionDetail({ id, onAskAgain }: QuestionDetailProps) {
   const { data, error } = useLoaded(
     async () =>
       (await readerApi.list_questions({})).entries.find((e) => e.question_id === id) ?? 'gone',
     [id],
   );
+  const [target, setTarget] = useState<PassageTarget | null>(null);
+  const [request, setRequest] = useState(0);
   const entry = data === 'gone' ? null : data;
+  const material = entry?.sources.length
+    ? { question: entry.question, kind: '출처', documents: entry.sources }
+    : null;
+  const open = (next: PassageTarget | null) => {
+    setTarget(next);
+    setRequest((n) => n + 1);
+  };
   return (
-    <div className="kt-page" data-width="text">
-      <div>
-        <BackNavigation type="arrow-label" onClick={() => go('questions')}>
-          질문 기록
-        </BackNavigation>
+    <Workspace
+      request={request}
+      label={material ? materialLabel(material) : ''}
+      material={
+        material &&
+        ((close) => (
+          <MaterialPanel
+            material={material}
+            target={target}
+            onOpen={(doc_id) => open(targetOf(doc_id, [], quoteFrom(doc_id, entry)))}
+            onBack={() => setTarget(null)}
+            onClose={close}
+            load={readerApi.get_document}
+            open={readerApi.open_file}
+          />
+        ))
+      }
+    >
+      <div className="kt-page" data-width="text">
+        <div>
+          <BackNavigation type="arrow-label" onClick={() => go('questions')}>
+            질문 기록
+          </BackNavigation>
+        </div>
+        {(error || data === 'gone') && (
+          <ErrorState cause={error}>이 질문을 찾지 못했습니다.</ErrorState>
+        )}
+        {entry && (
+          <>
+            <PageHeader
+              marks={<RatingTag rating={entry.rating} />}
+              line={`${entry.person} · ${timeWords(entry.asked_at)}`}
+              actions={
+                <Button variant="secondary" onClick={() => onAskAgain(entry.question)}>
+                  다시 묻기
+                </Button>
+              }
+            >
+              {entry.question}
+            </PageHeader>
+            {entry.sentences.length ? (
+              <AnswerView
+                sentences={entry.sentences}
+                onCite={(c) => {
+                  const source = entry.sources.find((s) => s.number === c.source);
+                  if (source) open(targetOf(source.doc_id, [], c.quote));
+                }}
+              />
+            ) : (
+              <p>답이 없는 질문입니다: {statusWords[entry.status]}</p>
+            )}
+          </>
+        )}
       </div>
-      {(error || data === 'gone') && (
-        <ErrorState cause={error}>이 질문을 찾지 못했습니다.</ErrorState>
-      )}
-      {entry && (
-        <>
-          <PageHeader
-            marks={<RatingTag rating={entry.rating} />}
-            line={`${entry.person} · ${timeWords(entry.asked_at)}`}
-            actions={
-              <Button variant="secondary" onClick={() => onAskAgain(entry.question)}>
-                다시 묻기
-              </Button>
-            }
-          >
-            {entry.question}
-          </PageHeader>
-          {entry.sentences.length ? (
-            <AnswerView
-              sentences={entry.sentences}
-              onCite={(c) => {
-                const source = entry.sources.find((s) => s.number === c.source);
-                if (source) onOpen(targetOf(source.doc_id, [], c.quote));
-              }}
-            />
-          ) : (
-            <p>답이 없는 질문입니다: {statusWords[entry.status]}</p>
-          )}
-          {entry.sources.length > 0 && (
-            <DocumentList
-              heading="출처"
-              documents={entry.sources}
-              openId={openId}
-              onOpen={(doc_id) => onOpen(targetOf(doc_id, [], quoteFrom(doc_id, entry)))}
-            />
-          )}
-        </>
-      )}
-    </div>
+    </Workspace>
   );
 }

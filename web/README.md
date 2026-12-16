@@ -11,4 +11,4 @@ Needs Node 22 or newer. Run in this folder:
 | build both, or one | `npm run build`, `npm run build:reader`, `npm run build:keeper` |
 | check types, tests and format | `npm run check` |
 
-While working, the button at the top right of the reader (견본) shows each state of an answer. It is not in a build.
+While working, the small tab at the top of the reader (견본) shows each state of an answer. It is not in a build.

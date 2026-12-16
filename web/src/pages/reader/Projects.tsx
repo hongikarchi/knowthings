@@ -15,7 +15,7 @@ export function Projects() {
   const [text, setText] = useState(lastText);
   const words = text.trim();
   const { data, error } = useLoaded(
-    async () => (words ? (await readerApi.list_projects({ text: words })).projects : null),
+    async () => (await readerApi.list_projects(words ? { text: words } : {})).projects,
     [words],
   );
   const change = (next: string) => {
@@ -32,7 +32,7 @@ export function Projects() {
         value={text}
         onChange={(e) => change(e.target.value)}
         onClear={() => change('')}
-        resultCount={words && data ? `${data.length}개` : undefined}
+        resultCount={data ? `${data.length}개` : undefined}
       />
       {error && <ErrorState cause={error}>프로젝트를 찾지 못했습니다.</ErrorState>}
       {words && data?.length === 0 && (
@@ -40,7 +40,7 @@ export function Projects() {
           에 맞는 프로젝트가 없습니다.
         </NoSearchResults>
       )}
-      {words && !!data?.length && (
+      {!!data?.length && (
         <Table
           headerRow={
             <>

@@ -10,6 +10,8 @@ export interface AskBoxProps {
   /** An answer is being written: the next question can be typed, not sent. */
   busy?: boolean;
   disabled?: boolean;
+  /** One line high until more is typed, the button beside the words. */
+  oneLine?: boolean;
   onAsk: (question: string) => void;
 }
 
@@ -18,7 +20,7 @@ export const sends = (e: { key: string; shiftKey: boolean; isComposing: boolean 
   e.key === 'Enter' && !e.shiftKey && !e.isComposing;
 
 /** The question box: the design system's prompt input (its look only: the preset has no React part for it). */
-export function AskBox({ draft = '', placeholder, busy, disabled, onAsk }: AskBoxProps) {
+export function AskBox({ draft = '', placeholder, busy, disabled, oneLine, onAsk }: AskBoxProps) {
   const [text, setText] = useState(draft);
   const field = useRef<HTMLTextAreaElement>(null);
   const ready = !!text.trim() && !busy && !disabled;
@@ -39,6 +41,7 @@ export function AskBox({ draft = '', placeholder, busy, disabled, onAsk }: AskBo
   return (
     <form
       className="ui-prompt-input kt-ask-box"
+      data-one-line={oneLine}
       onSubmit={(e) => {
         e.preventDefault();
         ask();

@@ -1,0 +1,35 @@
+/* the screen keeps the frame's own room at its top */
+.kt-workspace > [data-side='start'] > .ui-split-view__body {
+  padding-top: var(--_pad);
+}
+.kt-workspace.ui-split-view[data-column='folded'] {
+  grid-template-columns: minmax(0, 1fr) var(--screen-rail);
+}
+.kt-workspace.ui-split-view[data-column='none'] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'bar' 'start';
+}
+.kt-workspace[data-column='none'] > [data-side='start'] {
+  border: 0;
+}
+.kt-workspace__rail {
+  grid-area: end;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: var(--space-2);
+  background: var(--color-ground-2);
+}
+/* the column where the window has no room beside the screen: it floats over it */
+.kt-workspace__over {
+  position: fixed;
+  z-index: 35;
+  inset: 0 0 0 auto;
+  display: flex;
+  width: 28rem; /* the design system's detail panel */
+  max-width: 100%;
+  background: var(--color-surface);
+  border-left: var(--line-hair) solid var(--color-line);
+  box-shadow: var(--shadow-float);
+  outline: 0;
+}

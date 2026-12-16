@@ -186,7 +186,7 @@ export interface DatabaseState {
 export interface ReaderOperations {
   search_documents(input: SearchDocumentsInput): Promise<SearchDocumentsOutput>;
   get_document(input: GetDocumentInput): Promise<ArchiveDocument>;
-  list_projects(input: { text: string }): Promise<{ projects: ProjectFacts[] }>;
+  list_projects(input: { text?: string }): Promise<{ projects: ProjectFacts[] }>;
   get_project(input: { project_id: number }): Promise<Project>;
   list_questions(
     input: ListQuestionsInput,

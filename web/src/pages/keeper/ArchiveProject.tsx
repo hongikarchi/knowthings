@@ -1,41 +1,48 @@
+import { useState } from 'react';
 import { BackNavigation } from '../../components/back-navigation/BackNavigation';
 import { ErrorState } from '../../components/error-state/ErrorState';
 import { FileTable } from '../../components/file-table/FileTable';
 import { PageHeader } from '../../components/page-header/PageHeader';
-import type { PassageTarget } from '../../components/passage-panel/PassagePanel';
+import { PassagePanel } from '../../components/passage-panel/PassagePanel';
 import { Spinner } from '../../components/spinner/Spinner';
+import { Workspace } from '../../components/workspace/Workspace';
 import { keeperApi } from '../../lib/keeper-api';
 import { useLoaded } from '../../lib/use-loaded';
 import { go } from '../../lib/use-route';
 
-export interface ArchiveProjectProps {
-  folder: string;
-  openId: number | null;
-  onOpen: (target: PassageTarget) => void;
-}
-
-export function ArchiveProject({ folder, openId, onOpen }: ArchiveProjectProps) {
+export function ArchiveProject({ folder }: { folder: string }) {
   const { data, error } = useLoaded(
     () => keeperApi.list_project_files({ folder_name: folder }),
     [folder],
   );
+  const [openId, open] = useState<number | null>(null);
   return (
-    <div className="kt-page">
-      <div>
-        <BackNavigation type="arrow-label" onClick={() => go('archive')}>
-          자료 현황
-        </BackNavigation>
+    <Workspace
+      label="문서"
+      onClose={() => open(null)}
+      material={
+        openId !== null &&
+        ((close) => (
+          <PassagePanel
+            target={{ doc_id: openId, mark: null }}
+            load={keeperApi.get_document}
+            open={keeperApi.open_file}
+            onClose={close}
+          />
+        ))
+      }
+    >
+      <div className="kt-page">
+        <div>
+          <BackNavigation type="arrow-label" onClick={() => go('archive')}>
+            자료 현황
+          </BackNavigation>
+        </div>
+        <PageHeader line={`폴더: ${folder}`}>{data?.files[0]?.project?.name ?? folder}</PageHeader>
+        {error && <ErrorState cause={error}>파일 목록을 열지 못했습니다.</ErrorState>}
+        {!data && !error && <Spinner label="true">파일 목록을 여는 중</Spinner>}
+        {data && <FileTable files={data.files} openId={openId} onOpen={open} />}
       </div>
-      <PageHeader line={`폴더: ${folder}`}>{data?.files[0]?.project?.name ?? folder}</PageHeader>
-      {error && <ErrorState cause={error}>파일 목록을 열지 못했습니다.</ErrorState>}
-      {!data && !error && <Spinner label="true">파일 목록을 여는 중</Spinner>}
-      {data && (
-        <FileTable
-          files={data.files}
-          openId={openId}
-          onOpen={(doc_id) => onOpen({ doc_id, mark: null })}
-        />
-      )}
-    </div>
+    </Workspace>
   );
 }

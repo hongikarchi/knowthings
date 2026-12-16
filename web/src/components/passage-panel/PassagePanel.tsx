@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import '../../lib/ui/topics/search.css';
 import { cutBytes } from '../../lib/bytes';
 import type { ArchiveDocument } from '../../lib/reader-types';
 import { uiIcon } from '../../lib/ui/react';
 import { errorWords, useLoaded } from '../../lib/use-loaded';
 import { dateWords } from '../../lib/words';
+import { BackNavigation } from '../back-navigation/BackNavigation';
 import { Button } from '../button/Button';
 import { DetailPanel } from '../detail-panel/DetailPanel';
 import { ErrorState } from '../error-state/ErrorState';
@@ -26,10 +27,26 @@ export interface PassagePanelProps {
   load: (input: { doc_id: number }) => Promise<ArchiveDocument>;
   open: (input: { doc_id: number; what: 'file' | 'folder' }) => Promise<void>;
   onClose: () => void;
+  closeLabel?: string;
+  /** The list the document was opened from. */
+  back?: { label: string; onBack: () => void };
+  /** The question the document is shown for. */
+  about?: string;
+  /** More that can be done with the document, after opening the original. */
+  actions?: ReactNode;
 }
 
 /** A document opened beside the screen, at the passage a sentence rests on. */
-export function PassagePanel({ target, load, open, onClose }: PassagePanelProps) {
+export function PassagePanel({
+  target,
+  load,
+  open,
+  onClose,
+  closeLabel,
+  back,
+  about,
+  actions,
+}: PassagePanelProps) {
   const { data, error } = useLoaded(() => load({ doc_id: target.doc_id }), [target.doc_id]);
   const [openError, setOpenError] = useState<string | null>(null);
   const mark = useRef<HTMLElement>(null);
@@ -53,8 +70,17 @@ export function PassagePanel({ target, load, open, onClose }: PassagePanelProps)
   return (
     <DetailPanel
       aria-label={document?.file_name ?? '문서'}
-      where="문서 내용"
+      where={
+        back ? (
+          <BackNavigation type="arrow-label" onClick={back.onBack}>
+            {back.label}
+          </BackNavigation>
+        ) : (
+          '문서 내용'
+        )
+      }
       onClose={onClose}
+      closeLabel={closeLabel}
       actions={
         document && (
           <>
@@ -76,10 +102,12 @@ export function PassagePanel({ target, load, open, onClose }: PassagePanelProps)
             >
               원본 파일 열기
             </Button>
+            {actions}
           </>
         )
       }
     >
+      {about && <p className="ui-quiet">질문: {about}</p>}
       {error && <ErrorState cause={error}>문서를 열지 못했습니다.</ErrorState>}
       {!document && !error && <Spinner label="true">문서를 여는 중</Spinner>}
       {document && (

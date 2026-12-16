@@ -1,103 +1,76 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { createContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useClosing } from '../../lib/use-closing';
 import { useMedia } from '../../lib/use-media';
+import { useStored } from '../../lib/use-stored';
 import { AppFrame } from '../app-frame/AppFrame';
-import { TopTabs } from '../top-tabs/TopTabs';
+import { ProgramMenu, type MenuItem, type ProgramMenuProps } from '../program-menu/ProgramMenu';
 import './ProgramFrame.css';
 
-export interface Place {
-  id: string;
-  label: string;
-  count?: number;
-}
+/** Where a screen's Workspace tells the frame that its right column stands beside it. */
+export const RightColumn = createContext<(beside: boolean) => void>(() => {});
 
-export interface ProgramFrameProps {
-  /** The program's name, before its menu. */
-  name: string;
-  places: Place[];
-  place: string;
-  onPlace: (id: string) => void;
-  /** Small things at the end of the menu's line: the date of the archive. */
-  status?: ReactNode;
-  /** The column at the left, when it is open. */
-  side?: ReactNode;
-  sideLabel?: string;
-  /** What is opened beside the screen; over it where the window has no room for both. */
-  panel?: ReactNode;
-  onClosePanel?: () => void;
+export interface ProgramFrameProps extends Pick<ProgramMenuProps, 'items' | 'foot' | 'place'> {
+  /** The name the folded state is remembered by on this PC. */
+  program: string;
+  /** A list inside the menu, under its places. `close` folds a menu that lies over the screen. */
+  list?: (close: () => void) => ReactNode;
   children: ReactNode;
 }
 
-/** The window of both programs: the menu that is always in sight, the screen, and the panel beside it. */
-export function ProgramFrame({
-  name,
-  places,
-  place,
-  onPlace,
-  status,
-  side,
-  sideLabel,
-  panel,
-  onClosePanel,
-  children,
-}: ProgramFrameProps) {
-  const roomForPanel = useMedia('(width >= 64rem)');
-  const roomForAll = useMedia('(width >= 80rem)');
-  const beside = side ? roomForAll : roomForPanel;
-  const open = panel != null;
-  const over = useRef<HTMLDivElement>(null);
+/** The window of both programs: the side menu that folds, and the screen. The unfolded menu stands beside the screen
+    only where that leaves the screen its room: not in a narrow window, and beside a right column only in a wide one.
+    Elsewhere its icons stay and it opens over the screen. */
+export function ProgramFrame({ program, items, foot, list, children, ...menu }: ProgramFrameProps) {
+  const notNarrow = useMedia('(width >= 64rem)');
+  const wide = useMedia('(width >= 80rem)');
+  const [rightColumn, setRightColumn] = useState(false);
+  const room = rightColumn ? wide : notNarrow;
+  const [folded, setFolded] = useStored<boolean>(`${program}.menu-folded`, false);
+  const [opened, setOpened] = useState(false);
+  const over = opened && !room;
+  const box = useRef<HTMLDivElement>(null);
 
+  const close = () => setOpened(false);
+  useClosing(over, close);
   useEffect(() => {
-    if (!open) return;
-    const before = document.activeElement;
-    const close = (e: KeyboardEvent) => e.key === 'Escape' && onClosePanel?.();
-    addEventListener('keydown', close);
-    return () => {
-      removeEventListener('keydown', close);
-      if (before instanceof HTMLElement && before.isConnected) before.focus();
-    };
-    // only opening and closing move the focus, not a change of the caller's handler
-  }, [open]);
+    if (room) setOpened(false);
+  }, [room]);
   useEffect(() => {
-    if (open && !beside) over.current?.focus();
-  }, [open, beside]);
+    if (over) box.current?.focus();
+  }, [over]);
 
+  const closing = (select: () => void) => () => {
+    close();
+    select();
+  };
+  const draw = (isFolded: boolean, onFold: (folded: boolean) => void) => (
+    <ProgramMenu
+      {...menu}
+      items={items.map((item): MenuItem => ({ ...item, onSelect: closing(item.onSelect) }))}
+      foot={{ ...foot, onSettings: closing(foot.onSettings) }}
+      folded={isFolded}
+      onFold={onFold}
+    >
+      {list?.(close)}
+    </ProgramMenu>
+  );
   return (
-    <>
+    <RightColumn value={setRightColumn}>
       <AppFrame
         skipLink="true"
-        side={side}
-        sideLabel={sideLabel}
-        aside={open && beside ? 'right' : 'none'}
-        asideContent={beside ? panel : undefined}
-        asideLabel="문서 내용"
-        topBar={
-          <>
-            <b className="kt-frame__name">{name}</b>
-            <TopTabs
-              className="kt-frame__menu"
-              panel="none"
-              listLabel="메뉴"
-              tabs={places}
-              selected={place}
-              onSelectedChange={onPlace}
-            />
-            <div className="kt-frame__status">{status}</div>
-          </>
-        }
+        sideLabel="메뉴"
+        side={room ? draw(folded, setFolded) : draw(true, () => setOpened(true))}
       >
         {children}
       </AppFrame>
-      {open && !beside && (
-        <div
-          ref={over}
-          className="kt-frame__over"
-          tabIndex={-1}
-          role="dialog"
-          aria-label="문서 내용"
-        >
-          {panel}
-        </div>
+      {over && (
+        <>
+          <div className="kt-frame__scrim" onClick={close} />
+          <div ref={box} className="kt-frame__menu" tabIndex={-1} role="dialog" aria-label="메뉴">
+            {draw(false, close)}
+          </div>
+        </>
       )}
-    </>
+    </RightColumn>
   );
 }

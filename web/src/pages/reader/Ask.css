@@ -6,14 +6,6 @@
   height: 100%;
   min-height: 0;
 }
-.kt-ask__tools {
-  display: flex;
-  flex: none;
-  min-height: var(--size-control-s);
-}
-.kt-ask__new {
-  margin-left: auto;
-}
 .kt-ask__column {
   display: flex;
   flex-direction: column;
@@ -22,12 +14,21 @@
   max-width: calc(var(--screen-column) * 2);
   margin-inline: auto;
 }
-/* the box in the middle of the empty screen: as much room under it as the tools take over it */
+/* the logo and the box a little over the middle of the empty screen: two parts of the room over them, three under */
 .kt-ask__start {
   display: flex;
   flex: 1;
+  flex-direction: column;
   align-items: center;
-  padding-bottom: calc(var(--size-control-s) + var(--space-3));
+  gap: var(--space-5);
+}
+.kt-ask__start::before {
+  content: '';
+  flex: 2;
+}
+.kt-ask__start::after {
+  content: '';
+  flex: 3;
 }
 .kt-ask__talk {
   flex: 1;
@@ -35,6 +36,15 @@
   margin-inline: calc(-1 * var(--space-5));
   padding-inline: var(--space-5);
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable both-edges;
+}
+/* the box keeps the same room for a scrollbar, so that its edges stand under the conversation's */
+.kt-ask__box {
+  flex: none;
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-5));
+  padding: var(--space-1) var(--space-5);
+  overflow-y: hidden;
   scrollbar-width: thin;
   scrollbar-gutter: stable both-edges;
 }
@@ -65,8 +75,9 @@
   align-items: flex-start;
   gap: var(--space-3);
 }
-.kt-turn__rating {
+.kt-turn__foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
   min-height: var(--size-control-s);

@@ -25,17 +25,17 @@ Design system: Design System, the office preset.
 
 ## Screens
 
-What each screen holds is in `docs/SPEC.md`, "Screens". Both programs stand in `ProgramFrame` (the preset's AppFrame and TopTabs), which puts `PassagePanel` (DetailPanel, PageHeader, KeyValueList, FilePath) beside the screen, or over it where the window has no room.
+What each screen holds is in `docs/SPEC.md`, "Screens". Both programs stand in `ProgramFrame` (the preset's AppFrame), which holds `ProgramMenu` (the preset's SideNav, folded to its icons at the rail's width). A screen with documents is a `Workspace` (the preset's SplitView): the screen and the right column, which holds `MaterialPanel` (DetailPanel, the list in `DocumentList`) or one document in `PassagePanel` (DetailPanel, PageHeader, KeyValueList, FilePath).
 
 | Screen | Made of |
 |---|---|
-| Ask | AskBox, StepList, AnswerView, DocumentList, Button, Banner; the earlier conversations in SideNav |
-| Projects | SearchBar, Table, NoSearchResults; one project: PageHeader, KeyValueList, FileTable |
-| Questions | SearchBar, Select, DateRangePicker, Table, Tag; one question: AnswerView, DocumentList |
+| Ask | OfficeLogo (the preset's brand pictures, the white one in the dark theme), AskBox, StepList, AnswerView, MaterialPanel, Button, Banner |
+| Projects | SearchBar, Table, NoSearchResults; one project: PageHeader, KeyValueList, FileTable, PassagePanel |
+| Questions | SearchBar, Select, DateRangePicker, Table, Tag; one question: AnswerView, MaterialPanel |
 | First start, Settings | SingleColumnFrame (first start), TextField, StatusDot, ProgressBar, ButtonLoading |
-| Archive | StatRow, StatTile, Table; one project: FileTable |
+| Archive | StatRow, StatTile, Table; one project: FileTable, PassagePanel |
 | Update | Accordion, StepList, ProgressBar, Table, Banner, AlertDialog |
-| Bad answers | Box, List, AnswerView, DocumentList, AllDone |
+| Bad answers | Box, List, AnswerView, MaterialPanel, AllDone |
 | Settings (keeper) | TextArea, TextField, ButtonLoading |
 
-The project's own parts, beside the preset's in `web/src/components/`: `program-frame`, `passage-panel`, `ask-box`, `answer-view`, `step-list`, `document-list`, `file-table`, `dev-switch`. The preset draws a prompt input, citations and agent steps but has no React part for them; `ask-box`, `answer-view` and `step-list` give them one with the preset's own classes.
+The project's own parts, beside the preset's in `web/src/components/`: `program-frame`, `program-menu`, `workspace`, `material-panel`, `passage-panel`, `office-logo`, `ask-box`, `answer-view`, `step-list`, `document-list`, `file-table`, `dev-switch`. The preset draws a prompt input, citations and agent steps but has no React part for them; `ask-box`, `answer-view` and `step-list` give them one with the preset's own classes.

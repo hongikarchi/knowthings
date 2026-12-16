@@ -2,3 +2,14 @@
   max-height: 9rem;
   overflow-y: auto;
 }
+.kt-ask-box[data-one-line='true'] {
+  flex-direction: row;
+  align-items: flex-end;
+}
+.kt-ask-box[data-one-line='true'] textarea {
+  flex: 1;
+  min-width: 0;
+}
+.kt-ask-box[data-one-line='true'] .ui-prompt-input__say {
+  display: none;
+}

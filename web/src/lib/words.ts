@@ -51,3 +51,21 @@ export const notRead = (c: FileCounts): number => c.files - c.read;
 
 /** The last folder names of a path, for a narrow place. */
 export const folderOf = (path: string): string => path.split('\\').slice(0, -1).join(' › ');
+
+/** A day as it is said: with its year only when that is not this year. */
+export function spokenDay(date: string, now = new Date()): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return `${y === now.getFullYear() ? '' : `${y}년 `}${m}월 ${d}일`;
+}
+
+/** The line that says how the archive's data on this PC stands. */
+export function archiveNote(state: {
+  readUpTo: string | null;
+  copying: boolean;
+  serverDown: boolean;
+}): string {
+  if (!state.readUpTo) return '받은 자료 없음';
+  if (state.copying) return '새 자료를 받는 중';
+  if (state.serverDown) return '파일 서버에 연결 안 됨';
+  return `${spokenDay(state.readUpTo)}까지의 자료`;
+}

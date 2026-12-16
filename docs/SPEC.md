@@ -115,7 +115,7 @@ Reader:
 |---|---|
 | `search_documents` | runs steps 1 to 7 for a question and returns the ranked documents with their passages, project and date |
 | `get_document` | a document's facts and text, or a range of it by byte offset |
-| `list_projects` | projects whose names or aliases match a text, with their basic facts |
+| `list_projects` | projects whose names or aliases match a text, or every project when no text is given, with their basic facts |
 | `get_project` | a project's facts, aliases, and counts of files by state |
 | `get_file` | whether a file of the archive was read, and why not if it was not |
 | `check_quote` | whether a text occurs word for word in a document, and where |
@@ -150,16 +150,21 @@ The log is a folder on the file server with one file per PC per day, so that no 
 
 What each screen holds and how a person moves between them. The components a screen is made of are in `docs/DESIGN.md`.
 
+Each program has one side menu at the left and no header bar; the program's name stands in the window's title only. It folds to its icons, whose names show on hover and are read by a screen reader; the PC remembers whether it is folded. In a narrow window, and beside an open right column where the window has no room for both, it is folded and opens over the screen. Its foot is one row that opens the settings; folded, the row is the settings icon alone.
+
+A screen that shows documents has three columns: the menu, the screen itself, and at the right the material, the one place where documents show. The border between the screen and the right column can be dragged, and the right column folds; the PC remembers both. In a narrow window the right column opens over the screen.
+
 ### Reader
 
-Three screens in a menu that is always visible, and the first start. The date up to which the archive was read stands beside the menu on every screen, with a note while a new database version is being copied.
+Three screens in the menu, and the first start. The menu holds, from the top: a new conversation, Ask, Projects, Questions, the person's own earlier conversations, each of which opens again and goes on. The row at its foot shows the person's name and, under it, the date up to which the archive was read, or that a new database version is being copied or the file server cannot be reached.
 
 | Screen | Holds | Leads to |
 |---|---|---|
-| Ask (opens first) | at the start only the question box, in the middle of an otherwise empty screen; once a question is asked, the conversation with its answers and the box below it; under each answer its sources and the good and bad buttons; the person's own earlier conversations, in a list that can be folded away, each of which opens again and goes on; a button that starts a new conversation | a source opens the passage panel |
-| Passage panel, beside the conversation | the passage the sentence rests on, marked, with the text around it; project, file name, date; buttons that open the original file and its folder | closes back to the conversation |
-| Projects | a search box for a project by any of its names; for one project its basic facts with the documents they rest on, its other names, and its files: read or not read, and why not | a document opens the passage panel; "ask about this project" opens Ask with the project named |
-| Questions | the office's question log, newest first: question, person, date, rating; filters by person, date and rating, and a text search | one entry opens its answer and sources as they were; "ask again" opens Ask with the question |
+| Ask (opens first) | at the start only the office's logo with the question box under it, a little above the middle of an otherwise empty screen; once a question is asked, the conversation with its answers and the box below it; after each sentence the numbers of its sources; under each answer, also one that says the archive does not hold it, how many documents it has and the good and bad buttons | a source number opens its passage in the right column |
+| Right column of Ask, from the first question on | the question it belongs to: the one whose answer the person last pressed, else the newest; the documents found while the answer is written, then the answer's sources | a document opens its passage |
+| Passage, in the right column | the passage the sentence rests on, marked, with the text around it; the question; project, file name, date; buttons that open the original file and its folder | back to the list of documents |
+| Projects | the list of all projects, the latest first, with a box that narrows it by any of a project's names; for one project its basic facts with the documents they rest on, its other names, and its files: read or not read, and why not | a document opens in the right column, which closes again; "ask about this project" opens Ask with the project named |
+| Questions | the office's question log, newest first: question, person, date, rating; filters by person, date and rating, and a text search | one entry opens its answer, with its sources in the right column, as they were; "ask again" opens Ask with the question |
 | First start | the folder on the file server that holds the database, the person's name for the question log, a check that Claude Code or Codex is signed in, and the first copy of the database and the model with its progress | Ask |
 
 The first start's values can be changed later under settings, which the menu opens.
@@ -183,7 +188,9 @@ States of an answer on the Ask screen:
 |---|---|---|
 | Archive (opens first) | the date of the last update; totals of files, read and not read; a table of projects with the same counts, sortable; the reasons for not reading, each with its count | a project opens its files with their state and reason |
 | Update | a preview of what would be added, changed, moved and removed, with an estimate of the time; a button that starts it; while it runs, the step, the count and the time left; at the end what was read, what failed and why, and that the new version is published | Archive |
-| Bad answers | the answers rated bad that are not resolved: question, answer, sources; for the open one, candidate documents found by an AI program, and two actions: "this document answers it" and "the archive has no answer" | the next one |
+| Bad answers | the answers rated bad that are not resolved: the list of their questions and, for the open one, its answer; in the right column the candidate documents found by an AI program; two actions: "this document answers it", on an opened document, and "the archive has no answer" | the next one |
 | Settings | the archive's folders, the folder on the file server where the database is published, and the shared spreadsheet | — |
+
+The menu holds Archive, Update, and Bad answers with their number; the row at its foot shows the date of the last update.
 
 An update goes on when the window is closed, and can be stopped; a stopped or failed update publishes nothing.

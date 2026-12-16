@@ -66,6 +66,9 @@ test('the reader sample answers as the contract says', async () => {
   fits(file, 'search_documents', await sampleReader.search_documents({ question }));
   fits(file, 'get_document', await sampleReader.get_document({ doc_id: 101 }));
   fits(file, 'list_projects', await sampleReader.list_projects({ text: '주택' }));
+  const all = await sampleReader.list_projects({});
+  fits(file, 'list_projects', all);
+  expect(all.projects.length).toBeGreaterThan(1);
   fits(file, 'get_project', await sampleReader.get_project({ project_id: 1 }));
   fits(file, 'list_questions', await sampleReader.list_questions({}));
   fits(file, 'get_database', await sampleReader.get_database());
