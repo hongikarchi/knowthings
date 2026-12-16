@@ -54,10 +54,13 @@ pub fn publish(db: &Path, model: &Path, folder: &Path, gate: &Mutex<bool>) -> Re
     let version = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
     let name = format!("database-{version}.sqlite");
     let mut pointer = NamedTempFile::new_in(folder)?;
-    serde_json::to_writer(&mut pointer, &json!({
-        "database": {"name": name, "sha256": db_hash},
-        "model": {"name": model_name, "sha256": model_hash}
-    }))?;
+    serde_json::to_writer(
+        &mut pointer,
+        &json!({
+            "database": {"name": name, "sha256": db_hash},
+            "model": {"name": model_name, "sha256": model_hash}
+        }),
+    )?;
     pointer.as_file().sync_all()?;
 
     // A stop wins before this section, or finds the completed run afterwards.

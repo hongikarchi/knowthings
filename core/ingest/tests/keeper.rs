@@ -1,0 +1,168 @@
+use std::fs;
+use std::io::{BufRead, BufReader, Write};
+use std::path::Path;
+use std::process::{Child, ChildStdout, Command, Stdio};
+use std::sync::Mutex;
+
+use anyhow::Result;
+use common::layout::stable_id;
+use ingest::{delta, extract, index, walk};
+use rusqlite::{Connection, params};
+use serde_json::{Value, json};
+
+const EXTRACT: &str = r#"
+import {createInterface} from 'node:readline';
+import {readFileSync} from 'node:fs';
+for await (const line of createInterface({input:process.stdin})) {
+  const {id,path}=JSON.parse(line);
+  const text=readFileSync(path,'utf8');
+  const broken=text==='broken';
+  const documents=broken ? [] : [{name:null,kind:'txt',text,pages:null,flags:[]}];
+  console.log(JSON.stringify({id,state:broken?'not_read':'read',reason:broken?'error':null,date:null,documents}));
+}"#;
+
+fn scratch() -> Result<tempfile::TempDir> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.scratch");
+    fs::create_dir_all(&root)?;
+    Ok(tempfile::tempdir_in(root)?)
+}
+
+#[test]
+fn changed_moved_removed_and_same_size_impostor() -> Result<()> {
+    let dir = scratch()?;
+    let archive = dir.path().join("archive");
+    let script = dir.path().join("fake.mjs");
+    fs::write(&script, EXTRACT)?;
+    fs::create_dir(&archive)?;
+    for name in ["one", "two", "three", "four", "broken"] {
+        fs::write(archive.join(name), name)?;
+    }
+    let gate = Mutex::new(false);
+    let folders = std::slice::from_ref(&archive);
+    let scan = walk::scan(folders, &gate)?;
+    let db = index::open(dir.path())?;
+    let plan = delta::compare(&db, &scan, folders, false, &gate)?;
+    assert_eq!(plan.added.len(), 5);
+    extract::run(&scan.root, plan.added, &script, &gate, |path, out| {
+        let e = &scan.files[&path];
+        let id = stable_id(&path);
+        assert_eq!(out.reason.is_some(), path.ends_with("broken"));
+        db.execute(
+            "INSERT INTO file(file_id,path,name,folder,extension,size_bytes,modified_at,state,reason)
+         VALUES(?,?,'file','archive','',?,?,?,?)",
+            params![id, path, e.size, e.modified, if out.reason.is_none() { "read" } else { "not_read" }, out.reason],
+        )?;
+        db.execute("INSERT INTO local.fingerprint VALUES(?,?)", params![id, delta::digest(&scan.root.join(path))?])?;
+        Ok(())
+    })?;
+    fs::rename(archive.join("one"), archive.join("moved"))?;
+    fs::write(archive.join("two"), "longer")?;
+    fs::remove_file(archive.join("three"))?;
+    fs::write(archive.join("added"), "other")?;
+    drop(db);
+    let db = index::open(dir.path())?;
+    let scan = walk::scan(folders, &gate)?;
+    let plan = delta::compare(&db, &scan, folders, true, &gate)?;
+    assert_eq!(plan.added, ["archive/added"]);
+    assert_eq!(plan.changed, ["archive/two"]);
+    assert_eq!(plan.moved.len(), 1);
+    assert_eq!(plan.moved[0].from, "archive/one");
+    assert_eq!(plan.moved[0].to, "archive/moved");
+    assert_eq!(plan.removed.into_iter().collect::<Vec<_>>(), ["archive/three"]);
+    Ok(())
+}
+
+struct Client(Child, BufReader<ChildStdout>);
+impl Client {
+    fn start(dir: &Path) -> Result<Self> {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_ingest"))
+            .arg(dir)
+            .env("KNOWTHINGS_EXTRACT", dir.join("fake.mjs"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()?;
+        let output = BufReader::new(child.stdout.take().unwrap());
+        let mut c = Self(child, output);
+        c.send(
+            "init",
+            "configure",
+            json!({"archive_folders":[dir.join("archive")],"publish_folder":dir.join("out"),"spreadsheet":""}),
+        )?;
+        assert_eq!(c.line()?["result"], json!({}));
+        Ok(c)
+    }
+
+    fn send(&mut self, id: &str, op: &str, input: Value) -> Result<()> {
+        writeln!(self.0.stdin.as_mut().unwrap(), "{}", json!({"id":id,"op":op,"input":input}))?;
+        Ok(())
+    }
+
+    fn line(&mut self) -> Result<Value> {
+        let mut line = String::new();
+        self.1.read_line(&mut line)?;
+        Ok(serde_json::from_str(&line)?)
+    }
+
+    fn terminal(&mut self) -> Result<Value> {
+        loop {
+            let msg = self.line()?;
+            if msg.get("progress").is_none() {
+                return Ok(msg);
+            }
+        }
+    }
+}
+impl Drop for Client {
+    fn drop(&mut self) {
+        self.0.stdin.take();
+        let _ = self.0.wait();
+    }
+}
+
+#[test]
+fn stop_before_publication_then_restart() -> Result<()> {
+    let dir = scratch()?;
+    let root = dir.path();
+    let archive = root.join("archive");
+    fs::create_dir(&archive)?;
+    fs::write(archive.join("one.txt"), "first")?;
+    let mut client = Client::start(root)?;
+    client.send("bad", "search_documents", json!({}))?;
+    assert_eq!(client.line()?["error"]["code"], "bad_input");
+    client.send("a", "update_database", json!({}))?;
+    client.send("b", "stop", json!({"target_id":"a"}))?;
+    assert_eq!(client.terminal()?["result"]["state"], "stopped");
+    assert_eq!(client.line()?["id"], "b");
+    assert!(!root.join("out/current.json").exists());
+    drop(client);
+    let mut client = Client::start(root)?;
+    client.send("c", "update_database", json!({"dry_run":true}))?;
+    assert_eq!(client.line()?["result"]["added"], json!(["archive/one.txt"]));
+    Ok(())
+}
+
+#[test]
+fn seed_keeps_existing_text_and_retries_deferred_files() -> Result<()> {
+    let dir = scratch()?;
+    let root = dir.path();
+    let archive = root.join("archive");
+    fs::create_dir(&archive)?;
+    for name in ["a", "b"] {
+        fs::write(archive.join(name), "day")?;
+    }
+    let db = Connection::open(root.join("knowthings-v1.sqlite"))?;
+    db.execute_batch(common::layout::DATABASE_SQL)?;
+    db.execute_batch(
+        "INSERT INTO file(file_id,path,name,folder,extension,size_bytes,modified_at,state,reason) VALUES
+      (1,'archive/a','a','archive','',0,'2099-01-01T00:00:00Z','read',NULL),
+      (2,'archive/b','b','archive','',0,'2099-01-01T00:00:00Z','not_read','no_reader'),
+      (3,'elsewhere/c','c','elsewhere','',1,'2000-01-01T00:00:00Z','read',NULL)",
+    )?;
+    drop(db);
+    let mut client = Client::start(root)?;
+    client.send("p", "update_database", json!({"dry_run":true}))?;
+    let plan = client.line()?;
+    assert_eq!(plan["result"]["changed"], json!(["archive/b"]));
+    assert_eq!(plan["result"]["removed"], json!([]));
+    Ok(())
+}
