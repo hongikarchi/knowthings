@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from '../../components/button/Button';
 import { ButtonLoading } from '../../components/button-loading/ButtonLoading';
 import { InlineError } from '../../components/inline-error/InlineError';
 import { PageHeader } from '../../components/page-header/PageHeader';
@@ -26,18 +27,22 @@ export function SignedIn({ connection }: { connection: Connection | null }) {
 export function SettingsFields({
   value,
   onChange,
+  hideFolder,
 }: {
   value: ReaderSettings;
+  hideFolder?: boolean;
   onChange: (value: ReaderSettings) => void;
 }) {
   return (
     <>
-      <TextField
-        label="알것 자료 폴더"
-        helperText="알것이 찾아볼 자료가 들어 있는 회사 서버의 폴더입니다. 보통은 바꿀 필요가 없습니다."
-        value={value.database_folder}
-        onChange={(e) => onChange({ ...value, database_folder: e.target.value })}
-      />
+      {!hideFolder && (
+        <TextField
+          label="알것 자료 폴더"
+          helperText="알것이 찾아볼 자료가 들어 있는 회사 서버의 폴더입니다. 보통은 바꿀 필요가 없습니다."
+          value={value.database_folder}
+          onChange={(e) => onChange({ ...value, database_folder: e.target.value })}
+        />
+      )}
       <TextField
         label="이름"
         helperText="질문 기록에 이 이름이 보입니다. 질문 기록은 사무소 사람 모두가 볼 수 있습니다."
@@ -84,6 +89,17 @@ export function Settings({
       {value && (
         <>
           <SettingsFields value={value} onChange={setEdited} />
+          <div className="kt-part">
+            <b>진단 기록</b>
+            질문·답변·문서 내용은 빼고 PC 정보와 실행 시간, 오류 기록을 회사 서버에 자동으로
+            보냅니다.
+            <Button
+              variant="secondary"
+              onClick={() => window.location.assign('/diagnostics.jsonl')}
+            >
+              진단 기록 저장
+            </Button>
+          </div>
           <div className="kt-part">
             <b>답을 쓰는 AI</b>
             <SignedIn connection={connection} />

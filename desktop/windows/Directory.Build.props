@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)../../.scratch/windows/obj/</BaseIntermediateOutputPath>
+  </PropertyGroup>
+</Project>

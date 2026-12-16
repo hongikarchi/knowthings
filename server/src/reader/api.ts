@@ -6,6 +6,7 @@ import { read, save } from '../shared/settings.ts';
 import type { Call } from '../shared/core.ts';
 import type { Handler } from '../shared/http.ts';
 import { database } from './database.ts';
+import { diagnostics } from './diagnostics.ts';
 import { connected, program } from './connection.ts';
 import { conversations, history, page } from './questions.ts';
 
@@ -19,15 +20,20 @@ const running = { code: 'request_running', message: '이미 진행 중인 요청
 
 export function readerApi(home: string, call: Call) {
   const file = join(home, 'settings.json');
-  let settings = read(file, { person: '', database_folder: '' });
+  let settings = read(file, {
+    person: '',
+    database_folder: process.env.KNOWTHINGS_DATABASE_FOLDER ?? '',
+  });
   let log = questionLog(home, settings.database_folder);
-  const db = database(home, call);
+  const report = diagnostics(home, () => settings.database_folder);
+  const db = database(home, call, report);
   let live: string | undefined;
   const pending = new Map<string, () => Promise<unknown>>();
   function refresh() {
-    if (!settings.database_folder) return;
+    void report.sync();
+    if (!settings.person || !settings.database_folder) return;
     void db.update(settings.database_folder).catch(() => {});
-    void log.sync().catch(() => {});
+    void log.sync().catch(report.error);
   }
   const handle: Handler = async (op, input, progress) => {
     const { person, database_folder } = settings;
@@ -44,6 +50,7 @@ export function readerApi(home: string, call: Call) {
         live = undefined;
         settings = input;
         if (changed) {
+          void report.sync();
           log = questionLog(home, input.database_folder);
           if (db.state().database_version) refresh();
         }
@@ -54,7 +61,10 @@ export function readerApi(home: string, call: Call) {
           program(),
           connected(database_folder),
         ]);
-        if (file_server) void current.sync().catch(() => {});
+        if (file_server) {
+          void report.sync();
+          void current.sync().catch(report.error);
+        }
         return { ai_program, file_server };
       }
       case 'get_database':
@@ -82,6 +92,7 @@ export function readerApi(home: string, call: Call) {
         const { request_id, conversation_id, widen, question } = input;
         if (pending.has(request_id)) throw running;
         const question_id = questionId();
+        const timing = report.question(question_id);
         let stopped = false;
         pending.set(request_id, async () => {
           stopped = true;
@@ -105,12 +116,14 @@ export function readerApi(home: string, call: Call) {
             op,
             { request: input, question_id, history: entries },
             (p) => {
+              timing.step(p.step);
               if (typeof p.standalone === 'string') standalone = p.standalone;
               progress(p);
             },
             question_id,
           );
           const { can_widen, found, ...record } = answer;
+          timing.step('log');
           await current.append(person, {
             ...record,
             kind: 'question',
@@ -120,7 +133,11 @@ export function readerApi(home: string, call: Call) {
           });
           if (settings.person === person && current === log && answer.ai_program)
             live = answer.conversation_id;
+          timing.finish(answer);
           return answer;
+        } catch (e) {
+          timing.finish(undefined, e);
+          throw e;
         } finally {
           pending.delete(request_id);
         }
@@ -130,7 +147,9 @@ export function readerApi(home: string, call: Call) {
     }
   };
   return {
-    handle,
+    handle: report.monitor(handle),
+    diagnostics: report.export,
+    startDiagnostics: report.start,
     refresh,
     restore: () => {
       live = undefined;

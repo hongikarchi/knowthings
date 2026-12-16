@@ -36,7 +36,12 @@ async function serve(root: string, path: string, res: ServerResponse) {
 
 // Inputs are validated against the operation before crossing into program code.
 export type Handler = (op: string, input: any, progress: Progress) => Promise<unknown>;
-export function http(api: 'reader' | 'admin', root: string, handle: Handler) {
+export function http(
+  api: 'reader' | 'admin',
+  root: string,
+  handle: Handler,
+  diagnostics?: () => Promise<string>,
+) {
   const doc = api === 'reader' ? reader : admin;
   const origin = doc.servers[0].url;
   const tools = mcp(doc, handle);
@@ -69,6 +74,10 @@ export function http(api: 'reader' | 'admin', root: string, handle: Handler) {
         throw { code: 'origin_refused', message: '알것 화면에서만 요청할 수 있습니다.' };
       const path = req.url!.split('?')[0];
       if (path === '/mcp') return await tools(req, res);
+      if (req.method === 'GET' && path === '/diagnostics.jsonl' && diagnostics) {
+        res.setHeader('Content-Disposition', 'attachment; filename="diagnostics.jsonl"');
+        return res.end(await diagnostics());
+      }
       if (req.method === 'GET') return await serve(root, path === '/' ? '/index.html' : path, res);
       const route = routes.get(path);
       if (!route || req.method !== 'POST') return res.writeHead(404).end();
