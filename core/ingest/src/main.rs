@@ -28,12 +28,7 @@ impl Settings {
             return Ok(None);
         }
         let pointer: Value = serde_json::from_slice(&std::fs::read(current)?)?;
-        let name = pointer["database"]["name"].as_str().context("no_database")?;
-        ensure!(
-            name.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-')
-                && name.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c)),
-            "no_database"
-        );
+        let name = ingest::publish::published_name(&pointer["database"])?;
         Ok(Some(self.publish_folder.join(name)))
     }
 }
@@ -125,7 +120,18 @@ impl Keeper {
 }
 
 fn main() -> Result<()> {
-    let build = PathBuf::from(std::env::args_os().nth(1).context("usage: ingest <build>")?);
+    let mut args = std::env::args_os().skip(1);
+    let first = args.next().context("usage: ingest <build>")?;
+    if first == "pack-current" || first == "prune-packs" {
+        let folder = args.next().context("missing publication folder")?;
+        ensure!(args.next().is_none(), "expected one publication folder");
+        return if first == "pack-current" {
+            ingest::publish::pack_current(Path::new(&folder))
+        } else {
+            ingest::publish::prune_packs(Path::new(&folder))
+        };
+    }
+    let build = PathBuf::from(first);
     let mut keeper = Keeper::default();
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };

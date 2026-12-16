@@ -1,3 +1,8 @@
+/* Keep the column's top margin inside the full-height frame. */
+.kt-first-start {
+  display: flow-root;
+}
+
 /* What the screens of both programs share: a column of parts, as wide as a table needs or as a text reads well. */
 .kt-page {
   display: flex;

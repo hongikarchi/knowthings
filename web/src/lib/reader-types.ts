@@ -185,6 +185,7 @@ export interface ListQuestionsInput {
 export interface CopyProgress {
   what: 'documents' | 'search';
   percent: number;
+  minutes_left?: number;
 }
 
 export interface DatabaseState {

@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { Button } from '../../components/button/Button';
 import { InlineError } from '../../components/inline-error/InlineError';
-import { ProgressBar } from '../../components/progress-bar/ProgressBar';
 import { SingleColumnFrame } from '../../components/single-column-frame/SingleColumnFrame';
 import { readerApi } from '../../lib/reader-api';
-import type { ReaderSettings } from '../../lib/reader-types';
+import type { CopyProgress, ReaderSettings } from '../../lib/reader-types';
 import { errorWords, useLoaded } from '../../lib/use-loaded';
-import { complete, SettingsFields, SignedIn } from './Settings';
+import { complete, CopyBar, SettingsFields, SignedIn } from './Settings';
 import '../page.css';
 
 /** The first start: where the archive's data lies, who asks, whether an AI program is signed in, the first copy. */
@@ -14,7 +13,7 @@ export function FirstStart({ onDone }: { onDone: () => void }) {
   const loaded = useLoaded(() => readerApi.get_settings(), []);
   const connection = useLoaded(() => readerApi.get_connection(), []);
   const [edited, setEdited] = useState<ReaderSettings | null>(null);
-  const [copied, setCopied] = useState<{ documents: number; search: number } | null>(null);
+  const [copied, setCopied] = useState<CopyProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const value = edited ?? loaded.data;
   const [done, setDone] = useState(false);
@@ -22,12 +21,10 @@ export function FirstStart({ onDone }: { onDone: () => void }) {
   const copy = async () => {
     if (!value) return;
     setError(null);
-    setCopied({ documents: 0, search: 0 });
+    setCopied({ what: 'documents', percent: 0 });
     try {
       await readerApi.update_settings(value);
-      await readerApi.copy_database(({ what, percent }) =>
-        setCopied((c) => ({ documents: 0, search: 0, ...c, [what]: percent })),
-      );
+      await readerApi.copy_database(setCopied);
       setDone(true);
     } catch (e) {
       setCopied(null);
@@ -35,7 +32,7 @@ export function FirstStart({ onDone }: { onDone: () => void }) {
     }
   };
   return (
-    <SingleColumnFrame heading="알것 시작하기">
+    <SingleColumnFrame className="kt-first-start" heading="알것 시작하기">
       {value && (
         <SettingsFields
           value={value}
@@ -54,8 +51,9 @@ export function FirstStart({ onDone }: { onDone: () => void }) {
       </div>
       {copied && (
         <>
-          <ProgressBar value={copied.documents}>문서 내용 받기</ProgressBar>
-          <ProgressBar value={copied.search}>검색에 필요한 파일 받기</ProgressBar>
+          {copied.what === 'search' && <CopyBar what="documents" percent={100} />}
+          <CopyBar {...copied} />
+          {copied.what === 'documents' && <CopyBar what="search" percent={0} />}
         </>
       )}
       {(error || loaded.error || connection.error) && (

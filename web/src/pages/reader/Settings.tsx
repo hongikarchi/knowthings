@@ -3,15 +3,25 @@ import { Button } from '../../components/button/Button';
 import { ButtonLoading } from '../../components/button-loading/ButtonLoading';
 import { InlineError } from '../../components/inline-error/InlineError';
 import { PageHeader } from '../../components/page-header/PageHeader';
+import { ProgressBar } from '../../components/progress-bar/ProgressBar';
 import { StatusDot } from '../../components/status-dot/StatusDot';
 import { Switch } from '../../components/switch/Switch';
 import { TextField } from '../../components/text-field/TextField';
 import { readerApi } from '../../lib/reader-api';
 import { tell, type ShellState } from '../../lib/reader-shell';
-import type { Connection, ReaderSettings } from '../../lib/reader-types';
+import type { Connection, CopyProgress, ReaderSettings } from '../../lib/reader-types';
 import { errorWords, useLoaded } from '../../lib/use-loaded';
 
 const programs = { claude: 'Claude Code', codex: 'Codex' };
+
+export function CopyBar({ what, percent, minutes_left }: CopyProgress) {
+  return (
+    <ProgressBar value={percent}>
+      {what === 'documents' ? '문서 내용 받기' : '검색에 필요한 파일 받기'}
+      {minutes_left && ` · 약 ${minutes_left}분 남음`}
+    </ProgressBar>
+  );
+}
 
 /** Whether an AI program is signed in, and what to do when none is. */
 export function SignedIn({ connection }: { connection: Connection | null }) {
@@ -61,10 +71,12 @@ export const complete = (v: ReaderSettings): boolean =>
 export function Settings({
   shell,
   connection,
+  progress,
   onSaved,
 }: {
   shell: ShellState | null;
   connection: Connection | null;
+  progress: CopyProgress | null;
   onSaved: () => void;
 }) {
   const loaded = useLoaded(readerApi.get_settings, []);
@@ -89,6 +101,7 @@ export function Settings({
   return (
     <div className="kt-page" data-width="text">
       <PageHeader>설정</PageHeader>
+      {progress && <CopyBar {...progress} />}
       {shell && (
         <div className="kt-part">
           <div className="kt-row" aria-live="polite">

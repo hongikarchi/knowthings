@@ -198,6 +198,7 @@ export function ReaderApp() {
           <Settings
             shell={shell}
             connection={connection}
+            progress={database?.progress ?? null}
             onSaved={() => {
               refresh();
               past.reload();

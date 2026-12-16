@@ -723,7 +723,8 @@
         "additionalProperties": false,
         "properties": {
           "what": { "enum": ["documents", "search"], "description": "Database and meaning model respectively." },
-          "percent": { "type": "integer", "minimum": 0, "maximum": 100 }
+          "percent": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "minutes_left": { "type": "integer", "minimum": 1, "description": "Estimated minutes to receive the remaining bytes of this file, once a rate is available." }
         }
       },
       "CopyEvent": {

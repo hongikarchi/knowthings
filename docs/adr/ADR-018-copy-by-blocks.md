@@ -1,0 +1,28 @@
+# ADR-018 Copy by blocks
+
+Proposed for #62. See [Taking the database](../SPEC.md#taking-the-database)
+for the wire format and compatibility rules.
+
+SQLite changes are scattered ([ADR-004](ADR-004-database.md)). Independent
+64 KiB frames let a reader reuse a verified block at any offset, even after
+skipping versions. One immutable pack per publication and coalesced range
+reads avoid thousands of file opens. The publisher keeps a hash index so it
+need not download the full history of manifests on every update.
+
+On the local trial, zstd levels 1, 3 and 6 produced 2,093, 2,049 and 2,005 MB
+in 7, 15 and 42 seconds respectively (whole database, single-threaded probe).
+Choose 3 for both files. The model shrank by 19%. Vector and bit payloads alone
+accounted for 1,488 MB, still 1,117 MB compressed separately at level 3.
+Adding 300 documents as in [ADR-016](ADR-016-keeper-updates.md), replaying
+existing text, index terms and vectors for 4,937 passages, required 87.3 MB
+including the new manifest. No live extraction or inference was timed.
+
+Keep incomplete output on local disk. Recheck it after a restart instead of
+trusting a progress marker. The old pointer remains the sole authority for
+the final hash. The cost during migration is storing both representations.
+
+No time limit proves an old reader has finished. Normal publication keeps
+every manifest and pack. Only [offline maintenance](../../core/README.md#keeper-child)
+with **all** publishers and readers stopped (no suspended sessions) may
+remove a pack, and only if no retained manifest references it. A returning
+reader takes the current pointer and can reuse its old local file independently.

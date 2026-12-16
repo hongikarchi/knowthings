@@ -36,6 +36,19 @@ An optional `knowthings-v1.sqlite` seeds the first update. Keep `working.sqlite`
 `cache.sqlite` together between runs. A preview leaves them alone. Diagnostics on standard
 error include the count of new projects without cards. See [the update rules](../docs/SPEC.md#taking-the-database).
 
+After building the keeper above, add compressed blocks to an existing publication once,
+between updates. Use the folder containing `current.json` as `$folder`. This leaves the pointer
+and whole files unchanged. Subsequent updates publish both forms automatically.
+
+```powershell
+core/target-gpu/release/ingest.exe pack-current $folder
+```
+
+For offline maintenance only, with all readers and the keeper stopped (including suspended
+sessions), `core/target-gpu/release/ingest.exe prune-packs $folder` rebuilds the keeper's
+`pack-index.json` and removes packs referenced by no retained manifest. It keeps all
+versions. See [the retention rule](../docs/adr/ADR-018-copy-by-blocks.md).
+
 The GPU integration test uses made-up files. From `core`, set `KNOWTHINGS_TEST_MODELS` to the
 absolute path of the local model folder containing `kiwi` and `model` on the worktree volume, then run
 `cargo test --release --target-dir target-gpu -p ingest --features gpu --test keeper resume_with_real_models`.
