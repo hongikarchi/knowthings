@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "design-system": {
+      "type": "http",
+      "url": "http://127.0.0.1:47180/mcp"
+    }
+  }
+}
