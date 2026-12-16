@@ -211,4 +211,4 @@ States of an answer on the Ask screen:
 
 The menu holds Archive, Update, and Bad answers with their number; the row at its foot shows the date of the last update.
 
-An update goes on when the window is closed, and can be stopped; a stopped or failed update publishes nothing.
+An update goes on when the window is closed, and can be stopped; a stopped or failed update publishes nothing. Reopening the window shows the current progress or last result. After a program interruption the keeper offers to continue a stopped run by previewing the remaining changes and starting again. Long estimates show days and hours. The archive and update result distinguish partially read files from failures.
