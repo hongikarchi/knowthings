@@ -12,6 +12,26 @@ pub struct Settings {
     pub fusion_constant: f64,
     pub reading_budget_chars: usize,
     pub passages_per_document: usize,
+    /// How passages are ordered inside a document: "fused" (rank fusion of word score and cosine),
+    /// "meaning" (cosine first, word score on ties) or "words" (word score first, cosine on ties).
+    #[serde(default = "fused")]
+    pub passage_order: String,
+    /// The first this many documents of the fused order get `first_documents_passages` passages.
+    #[serde(default)]
+    pub first_documents: usize,
+    #[serde(default = "one")]
+    pub first_documents_passages: usize,
+    /// Passages before and after each chosen passage that are handed over with it.
+    #[serde(default)]
+    pub neighbours: usize,
+    /// The AI's one request for more: at most this many documents, this many next passages each.
+    #[serde(default)]
+    pub more_documents: usize,
+    #[serde(default)]
+    pub more_passages_per_document: usize,
+    /// Weight of the other words of the retry in the word list.
+    #[serde(default = "retry_weight")]
+    pub retry_word_weight: f64,
     pub weight_file_name: f64,
     pub weight_folder: f64,
     pub weight_first_line: f64,
@@ -29,6 +49,18 @@ pub struct Settings {
     pub passage_order_constant: f64,
     pub max_sources: usize,
     pub answer_timeout_seconds: f64,
+}
+
+fn fused() -> String {
+    "fused".into()
+}
+
+fn retry_weight() -> f64 {
+    0.6
+}
+
+fn one() -> usize {
+    1
 }
 
 impl Default for Settings {

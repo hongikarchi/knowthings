@@ -24,6 +24,13 @@ Reply with exactly one JSON object and nothing else, in this form:
 - sources: the ids of the sources you used, most important first, at most 10.
 - quotes: one to three quotes that support the answer. Each is copied character for character from the source it names, exact to spacing and punctuation, never shortened, never joined from two places, never translated."#;
 
+/// Added to the instruction when the AI may ask once for more passages (ADR-012).
+pub const MORE_RULE: &str = r#"
+
+- more: when a source looks like the right document but its passages stop short of the answer, you may instead reply once with {"found": false, "more": ["S3"]} naming at most three such sources, and you will get more passages of them. Use this only when you would otherwise say the sources do not hold the answer."#;
+
+const WIDEN: &str = r#"Write about 8 other Korean search words for the question below: other words the office's documents may use for the same things (synonyms, the formal or written term, a broader or narrower term). Reply with exactly one JSON object and nothing else: {"words": ["..."]}"#;
+
 const CORRECTION: &str = r#"The quotes below were not found word for word in the sources they name. For each, copy the exact words from that source that it was meant to quote, character for character, exact to spacing and punctuation, never shortened; or null when the source holds no such words.
 
 Reply with exactly one JSON object and nothing else: {"quotes": [{"source": "S1", "text": "..." or null}]}, in the same order."#;
@@ -50,6 +57,9 @@ pub struct AiAnswer {
     pub sources: Vec<String>,
     #[serde(default)]
     pub quotes: Vec<Quote>,
+    /// sources the AI asks more passages of (only when `Asker::allow_more`)
+    #[serde(default)]
+    pub more: Vec<String>,
 }
 
 /// How each quote ended.
@@ -101,6 +111,8 @@ pub struct Asker {
     pub codex: PathBuf,
     /// An empty folder the AI program runs in.
     pub workdir: PathBuf,
+    /// Whether the AI may ask once for more passages of named sources.
+    pub allow_more: bool,
 }
 
 impl Asker {
@@ -111,14 +123,15 @@ impl Asker {
             .map(|a| a.join(r"npm\node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe"))
             .filter(|p| p.is_file())
             .unwrap_or_else(|| PathBuf::from("codex"));
-        Asker { programs: vec![Program::Claude, Program::Codex], claude: PathBuf::from("claude"), codex, workdir: workdir.to_path_buf() }
+        Asker { programs: vec![Program::Claude, Program::Codex], claude: PathBuf::from("claude"), codex, workdir: workdir.to_path_buf(), allow_more: true }
     }
 
     /// Writes the answer for a search result within `limit` seconds, checks its quotes, and asks
     /// once to correct the ones not found.
     pub fn answer(&self, reader: &Reader, question: &str, found: &SearchResult, limit: f64) -> Result<Outcome> {
         let t0 = Instant::now();
-        let (input, ids) = sources_text(reader, question, found);
+        let (mut input, ids) = sources_text(reader, question, found);
+        let instruction = if self.allow_more { format!("{INSTRUCTION}{MORE_RULE}") } else { INSTRUCTION.to_string() };
         let mut calls = Vec::new();
         let mut answer: Option<AiAnswer> = None;
         let mut timed_out = false;
@@ -128,7 +141,7 @@ impl Asker {
                 timed_out = true;
                 break;
             }
-            let r = self.run(p, INSTRUCTION, &input, left);
+            let r = self.run(p, &instruction, &input, left);
             match r {
                 Ok((text, call)) => {
                     calls.push(call);
@@ -146,6 +159,38 @@ impl Asker {
                     if to {
                         timed_out = true;
                         break;
+                    }
+                }
+            }
+        }
+        // the one request for more passages: a second call over the sources and the added passages
+        if let Some(asked) = answer.as_ref().filter(|a| !a.more.is_empty()).map(|a| a.more.clone()) {
+            let mut added = String::from("More passages:\n\n");
+            for id in asked.iter().take(reader.settings.more_documents) {
+                let Some(Some(d)) = ids.get(id) else { continue };
+                let texts: Vec<String> = found.next.get(d).into_iter().flatten().map(|p| reader.passage_text(*p).map(|t| t.trim().to_string())).collect::<Result<_>>()?;
+                if !texts.is_empty() {
+                    added.push_str(&format!("{id} (more) {}{}\n\n", reader.header(*d), texts.join("\n…\n")));
+                }
+            }
+            input.push_str(&added);
+            answer = None;
+            let p = calls.last().map(|c| c.program).unwrap_or(Program::Codex);
+            let left = limit - t0.elapsed().as_secs_f64();
+            if left <= 0.0 {
+                timed_out = true;
+            } else {
+                match self.run(p, INSTRUCTION, &input, left) {
+                    Ok((text, call)) => {
+                        calls.push(call);
+                        match parse_json::<AiAnswer>(&text) {
+                            Ok(a) => answer = Some(a),
+                            Err(e) => calls.last_mut().unwrap().error = Some(format!("bad answer form: {e}")),
+                        }
+                    }
+                    Err((e, call)) => {
+                        timed_out = e.to_string().contains("timed out");
+                        calls.push(call);
                     }
                 }
             }
@@ -211,6 +256,19 @@ impl Asker {
             }
         }
         Ok(Outcome { answer: Some(a), timed_out: false, cited, quotes: checked, calls, seconds: t0.elapsed().as_secs_f64() })
+    }
+
+    /// The retry's other words for a question: one small AI call (SPEC "Settings of the search").
+    pub fn widen(&self, question: &str, limit: f64) -> (Vec<String>, Option<Call>) {
+        #[derive(Deserialize)]
+        struct Words {
+            words: Vec<String>,
+        }
+        let p = self.programs.first().copied().unwrap_or(Program::Codex);
+        match self.run(p, WIDEN, &format!("Question: {question}"), limit) {
+            Ok((text, call)) => (parse_json::<Words>(&text).map(|w| w.words).unwrap_or_default(), Some(call)),
+            Err((_, call)) => (Vec::new(), Some(call)),
+        }
     }
 
     /// Runs one AI call; returns the model's final text.
@@ -323,19 +381,26 @@ impl Asker {
 /// the project facts. Returns the id of each source's document (None for the facts).
 pub fn sources_text(reader: &Reader, question: &str, found: &SearchResult) -> (String, HashMap<String, Option<i64>>) {
     let mut order: Vec<i64> = Vec::new();
-    let mut by: HashMap<i64, Vec<&str>> = HashMap::new();
+    let mut by: HashMap<i64, String> = HashMap::new();
+    let mut last: HashMap<i64, i64> = HashMap::new();
     for p in &found.picked {
         if !by.contains_key(&p.doc_id) {
             order.push(p.doc_id);
         }
-        by.entry(p.doc_id).or_default().push(&p.text);
+        let t = by.entry(p.doc_id).or_default();
+        if !t.is_empty() {
+            // passages that follow each other in the document are joined; a gap is marked
+            t.push_str(if last.get(&p.doc_id) == Some(&(p.passage_id - 1)) { "\n" } else { "\n…\n" });
+        }
+        t.push_str(&p.text);
+        last.insert(p.doc_id, p.passage_id);
     }
     let mut s = format!("Question: {question}\n\n");
     let mut ids = HashMap::new();
     for (k, d) in order.iter().enumerate() {
         let id = format!("S{}", k + 1);
         s.push_str(&format!("{id} {}", reader.header(*d)));
-        s.push_str(&by[d].join("\n…\n"));
+        s.push_str(&by[d]);
         s.push_str("\n\n");
         ids.insert(id, Some(*d));
     }
@@ -402,6 +467,13 @@ mod tests {
     fn json_with_a_raw_line_break_in_a_string() {
         let a: AiAnswer = parse_json("{\"found\": true, \"answer\": \"첫 줄\n둘째 줄\", \"sources\": []}").unwrap();
         assert_eq!(a.answer, "첫 줄\n둘째 줄");
+    }
+
+    #[test]
+    fn a_request_for_more_passages() {
+        let a: AiAnswer = parse_json("{\"found\": false, \"more\": [\"S2\", \"S5\"]}").unwrap();
+        assert!(!a.found && a.sources.is_empty());
+        assert_eq!(a.more, ["S2", "S5"]);
     }
 
     #[test]

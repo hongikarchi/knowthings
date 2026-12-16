@@ -18,6 +18,7 @@ fn main() -> Result<()> {
         "build" => build(&args[1..]),
         "judge" => judge_cmd(&args[1..]),
         "ask" => ask(&args[1..]),
+        "passages" => passages_cmd(&args[1..]),
         "report" => report::print(&args[1..]),
         "vector-check" => vector_check(&args[1..]),
         _ => bail!("unknown command {cmd}"),
@@ -99,7 +100,7 @@ fn judge_cmd(a: &[String]) -> Result<()> {
     let workdir = PathBuf::from(&a[5]).with_extension("work");
     let asker = (a[4] != "none").then(|| judge::asker(&a[4], &workdir));
     let limit = reader.settings.answer_timeout_seconds;
-    judge::run(&mut reader, &gold, &qs, a[3].parse()?, asker.as_ref(), &PathBuf::from(&a[5]), limit)
+    judge::run(&mut reader, &gold, &qs, a[3].parse()?, asker.as_ref(), a[4].ends_with("+retry"), &PathBuf::from(&a[5]), limit)
 }
 
 /// ask <db> <build dir> <program> <question>: one question end to end, printed as JSON
@@ -141,4 +142,12 @@ fn vector_check(a: &[String]) -> Result<()> {
     let mean = cos.iter().sum::<f32>() / cos.len() as f32;
     println!("{} passages, {:.0} per second; cosine with stored vectors: mean {mean:.4}, lowest {:.4}, 1st percentile {:.4}", cos.len(), cos.len() as f64 / s, cos[0], cos[cos.len() / 100]);
     Ok(())
+}
+
+/// passages <db> <build dir> <questions dir> <gold spans tsv> <budget> <out.jsonl>
+fn passages_cmd(a: &[String]) -> Result<()> {
+    let mut reader = open_reader(&a[0], &a[1])?;
+    let gold = judge::Gold::load(&PathBuf::from(&a[0]))?;
+    let qs = judge::judging_questions(&PathBuf::from(&a[2]), "judging")?;
+    judge::passages(&mut reader, &gold, &qs, &PathBuf::from(&a[3]), a[4].parse()?, &PathBuf::from(&a[5]))
 }
