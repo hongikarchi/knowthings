@@ -29,9 +29,9 @@ pub const MORE_RULE: &str = r#"
 
 - more: when a source looks like the right document but its passages stop short of the answer, you may instead reply once with {"found": false, "more": ["S3"]} naming at most three such sources, and you will get more passages of them. Use this only when you would otherwise say the sources do not hold the answer."#;
 
-const WIDEN: &str = r#"Write about 8 other Korean search words for the question below: other words the office's documents may use for the same things (synonyms, the formal or written term, a broader or narrower term). Reply with exactly one JSON object and nothing else: {"words": ["..."]}"#;
+pub const WIDEN: &str = r#"Write about 8 other Korean search words for the question below: other words the office's documents may use for the same things (synonyms, the formal or written term, a broader or narrower term). Reply with exactly one JSON object and nothing else: {"words": ["..."]}"#;
 
-const CORRECTION: &str = r#"The quotes below were not found word for word in the sources they name. For each, copy the exact words from that source that it was meant to quote, character for character, exact to spacing and punctuation, never shortened; or null when the source holds no such words.
+pub const CORRECTION: &str = r#"The quotes below were not found word for word in the sources they name. For each, copy the exact words from that source that it was meant to quote, character for character, exact to spacing and punctuation, never shortened; or null when the source holds no such words.
 
 Reply with exactly one JSON object and nothing else: {"quotes": [{"source": "S1", "text": "..." or null}]}, in the same order."#;
 
@@ -289,7 +289,8 @@ impl Asker {
         }
     }
 
-    fn run_inner(&self, p: Program, instruction: &str, input: &str, limit: f64, t0: Instant, first: &mut Option<f64>) -> Result<String> {
+    /// Share ADR-010's isolation flags between the harness and the conversation runner.
+    pub fn command(&self, p: Program, instruction: &str, conversation: bool) -> Result<Command> {
         std::fs::create_dir_all(&self.workdir)?;
         let mut cmd = match p {
             Program::Claude => {
@@ -303,17 +304,28 @@ impl Asker {
                 let file = self.workdir.with_extension(format!("instruction-{}.txt", std::process::id()));
                 std::fs::write(&file, instruction)?;
                 let mut c = Command::new(&self.codex);
-                c.args(["exec", "--ignore-user-config", "--ignore-rules", "--ephemeral", "--skip-git-repo-check", "-s", "read-only"]);
+                c.args(["exec", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check", "-s", "read-only"]);
+                if !conversation {
+                    c.arg("--ephemeral");
+                }
                 for f in ["hooks", "plugins", "apps", "memories", "shell_tool", "multi_agent", "goals", "view_image", "image_generation", "tool_suggest", "sleep_tool"] {
                     c.args(["--disable", f]);
                 }
                 c.args(["-c", "project_doc_max_bytes=0", "-c"])
                     .arg(format!("model_instructions_file=\"{}\"", file.display().to_string().replace('\\', "\\\\")))
-                    .args(["-c", "skills.bundled.enabled=false", "-c", "skills.include_instructions=false", "-c", "web_search=\"disabled\"", "-c", "approval_policy=\"never\"", "--json", "-"]);
+                    .args(["-c", "skills.bundled.enabled=false", "-c", "skills.include_instructions=false", "-c", "web_search=\"disabled\"", "-c", "approval_policy=\"never\"", "--json"]);
+                if !conversation {
+                    c.arg("-");
+                }
                 c
             }
         };
         cmd.current_dir(&self.workdir).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        Ok(cmd)
+    }
+
+    fn run_inner(&self, p: Program, instruction: &str, input: &str, limit: f64, t0: Instant, first: &mut Option<f64>) -> Result<String> {
+        let mut cmd = self.command(p, instruction, false)?;
         let mut child = cmd.spawn().with_context(|| format!("{p:?} could not be started"))?;
         child.stdin.take().unwrap().write_all(input.as_bytes())?;
         let out = child.stdout.take().unwrap();
@@ -425,7 +437,7 @@ pub fn check_quote(text: &str, quote: &str) -> Option<QuoteState> {
 pub fn parse_json<T: for<'de> Deserialize<'de>>(reply: &str) -> Result<T> {
     let a = reply.find('{').ok_or_else(|| anyhow!("no JSON object"))?;
     let b = reply.rfind('}').ok_or_else(|| anyhow!("no JSON object"))?;
-    let s = &reply[a..=b];
+    let s = reply.get(a..=b).context("bad JSON object")?;
     serde_json::from_str(s).or_else(|_| serde_json::from_str(&escape_controls(s))).map_err(Into::into)
 }
 
