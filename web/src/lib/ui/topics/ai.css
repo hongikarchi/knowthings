@@ -1,0 +1,871 @@
+/* Topic: AI 화면 (AI). One marked block per component. Semantic roles only.
+   A well to ask in, as a field; what it is about as small quiet boxes; states as tags with their word; the thinking
+   log in the quiet ink; steps as a vertical list with a mark each. Nothing pulses. Numbers are the text face with
+   tabular figures. */
+
+/* ===== prompt-input · 질문 입력창 =====
+   Figma: AI / Prompt input   State=Empty|Filled|Running  Has target=True|False
+   The field's well with everything in it: what the question is about on top, the text, then a clip, a hint and
+   the send button. It takes the field's focus edge and ring. */
+.ui-prompt-input {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  padding: var(--space-2);
+  border: var(--line-hair) solid var(--color-line-control);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  transition: border-color var(--motion-fast);
+}
+.ui-prompt-input:has(textarea:focus-visible),
+.ui-file-attachment:has(textarea:focus-visible) {
+  border-color: var(--color-focus);
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: 0;
+}
+.ui-prompt-input__targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.ui-prompt-input__target {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 1.5rem;
+  padding: 0 0.1875rem 0 var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--color-hover);
+  font-size: var(--type-small);
+} /* look: ok, the target chip: what the question is about */
+.ui-prompt-input__target > .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.ui-prompt-input__target button {
+  display: grid;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+}
+.ui-prompt-input__target button .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.ui-prompt-input__target button:hover {
+  color: var(--color-ink);
+  background: var(--color-press);
+}
+.ui-prompt-input textarea,
+.ui-file-attachment textarea {
+  display: block;
+  width: 100%;
+  min-height: 1.5rem;
+  padding: 0.25rem;
+  border: 0;
+  background: transparent;
+  resize: none;
+  outline: 0;
+  color: var(--color-ink);
+  font-size: var(--type-body);
+  line-height: 1.5;
+}
+/* under a finger: the field's touch size (type/input-touch, as the well of form.css), so iOS Safari does not zoom into it */
+@media (pointer: coarse) {
+  .ui-prompt-input textarea,
+  .ui-file-attachment textarea {
+    font-size: var(--type-input-touch);
+  }
+}
+.ui-prompt-input textarea::placeholder,
+.ui-file-attachment textarea::placeholder {
+  color: var(--color-ink-3);
+}
+.ui-prompt-input__foot,
+.ui-file-attachment__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.ui-prompt-input__tool,
+.ui-file-attachment__add {
+  display: grid;
+  place-items: center;
+  width: var(--size-control-s);
+  height: var(--size-control-s);
+  border-radius: var(--radius-s);
+  color: var(--color-ink-2);
+}
+.ui-prompt-input__tool:hover,
+.ui-file-attachment__add:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-prompt-input__say,
+.ui-file-attachment__hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-prompt-input__send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--size-control-s);
+  height: var(--size-control-s);
+  border-radius: var(--radius-s);
+  background: var(--color-cta);
+  color: var(--color-on-cta);
+  transition:
+    background var(--motion-fast),
+    opacity var(--motion-fast);
+}
+.ui-prompt-input__send:hover {
+  background: var(--color-cta-hover);
+}
+.ui-prompt-input__send:disabled {
+  background: var(--color-cta);
+  cursor: default;
+  opacity: 0.5;
+}
+.ui-prompt-input__send .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-prompt-input[data-state='running'] .ui-prompt-input__say {
+  color: var(--color-ink-2);
+}
+.ui-prompt-input__tool .ui-icon,
+.ui-file-attachment__add .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-prompt-input__tool:active,
+.ui-file-attachment__add:active {
+  background: var(--color-press);
+}
+
+/* ===== thinking-indicator · 생각 중 표시 =====
+   Figma: AI / Thinking indicator   State=Thinking|Done
+   One quiet line: a small turning ring and real seconds while thinking; afterwards a closed line that opens to what was thought. */
+.ui-thinking-indicator {
+  font-size: var(--type-label);
+  color: var(--color-ink-3);
+}
+.ui-thinking-indicator summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.75rem;
+  list-style: none;
+  cursor: pointer;
+  border-radius: var(--radius-s);
+  font-weight: 500;
+}
+.ui-thinking-indicator summary::-webkit-details-marker {
+  display: none;
+}
+.ui-thinking-indicator summary:hover {
+  color: var(--color-ink);
+}
+.ui-thinking-indicator summary > .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+  transition: transform var(--motion-fast);
+}
+.ui-thinking-indicator[open] summary > .ui-icon {
+  transform: rotate(90deg);
+}
+.ui-thinking-indicator[data-state='thinking'] summary {
+  color: var(--color-ink-2);
+}
+.ui-thinking-indicator__spin {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 0.09375rem solid var(--color-line);
+  border-top-color: var(--color-ink-2);
+  border-radius: var(--radius-pill);
+  animation: ui-spin 0.8s linear infinite;
+} /* look: ok, a spinner may turn while the wait lasts */
+.ui-thinking-indicator p {
+  margin: 0 0 0 1.125rem;
+  line-height: 1.5;
+  color: var(--color-ink-3);
+}
+
+/* ===== streaming-response · 흘러나오는 답 =====
+   Figma: AI / Streaming response   State=Streaming|Done|Stopped
+   The answer grows a few letters at a time with a still bar at its end; a stop button while it grows. */
+.ui-streaming-response {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+}
+.ui-streaming-response__text {
+  min-height: 3rem;
+  line-height: 1.55;
+}
+.ui-streaming-response__caret {
+  display: none;
+  width: 0.4375rem;
+  height: 0.9375rem;
+  margin-left: 0.0625rem;
+  vertical-align: -0.125rem;
+  background: var(--color-ink);
+}
+.ui-streaming-response[data-state='streaming'] .ui-streaming-response__caret {
+  display: inline-block;
+}
+.ui-streaming-response__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-control-s);
+}
+.ui-streaming-response__act {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.625rem;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  font-size: var(--type-label);
+  color: var(--color-ink);
+  min-height: 1.625rem;
+  font-weight: 500;
+  background: var(--color-surface);
+  transition: background var(--motion-fast);
+}
+.ui-streaming-response__act .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.ui-streaming-response__act:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-streaming-response__act:active {
+  background: var(--color-press);
+}
+
+/* ===== suggested-prompts · 추천 질문 =====
+   Figma: AI / Suggested prompts   Layout=Chips|List
+   Questions to start from: the filter chip's pill, or rows with an arrow, as a menu's. */
+.ui-suggested-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.ui-suggested-prompts__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: var(--size-control-s);
+  padding: 0 var(--space-3);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  font-size: var(--type-label);
+  color: var(--color-ink-2);
+  transition: background var(--motion-fast);
+  font-weight: 500;
+  background: var(--color-surface);
+}
+.ui-suggested-prompts__item:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-suggested-prompts__item:active {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+@media (pointer: coarse) {
+  .ui-suggested-prompts__item {
+    min-height: var(--size-hit-touch);
+    padding: 0 var(--space-4);
+  }
+}
+.ui-suggested-prompts[data-layout='list'] {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  width: 100%;
+  gap: 0;
+}
+.ui-suggested-prompts[data-layout='list'] .ui-suggested-prompts__item {
+  justify-content: flex-start;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-s);
+  gap: var(--space-2);
+  color: var(--color-ink);
+  font-size: var(--type-body);
+  font-weight: 400;
+  text-align: left;
+} /* look: ok, a hairline between lines, drawn without moving them */
+.ui-suggested-prompts__item .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink-3);
+}
+
+/* ===== regenerate · 다시 만들기 =====
+   Figma: AI / Regenerate   Versions=Many|One
+   Under the answer: copy, make again, and the pager of earlier answers in tabular figures. */
+.ui-regenerate {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  width: 100%;
+}
+.ui-regenerate__text {
+  min-height: 2.5rem;
+  line-height: 1.55;
+}
+.ui-regenerate__foot {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  margin-left: -0.375rem;
+}
+.ui-regenerate__act {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+}
+.ui-regenerate__act .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-regenerate__act:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-regenerate__act:active,
+.ui-response-feedback__btn:active,
+.ui-edit-prompt__edit:active {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-regenerate[data-busy] [data-again] .ui-icon {
+  animation: ui-spin 0.8s linear infinite;
+} /* look: ok, turns only while the new answer is written */
+.ui-regenerate__pager {
+  display: inline-flex;
+  align-items: center;
+  margin-left: var(--space-2);
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-regenerate__pager .ui-tabular {
+  min-width: 1.75rem;
+  text-align: center;
+}
+
+/* ===== citations · 출처 표시 =====
+   Figma: AI / Citations   Style=Number|Source
+   A small numbered mark after a sentence and the list of sources below; one lights the other. */
+.ui-citations {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+}
+.ui-citations p {
+  line-height: 1.6;
+}
+.ui-citations__mark {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  margin: 0 0.125rem;
+  padding: 0 0.25rem;
+  vertical-align: 0.125rem;
+  border-radius: 0.25rem;
+  background: var(--color-hover);
+  font-size: var(--type-small);
+  line-height: 1;
+  color: var(--color-ink-2);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.ui-citations__chip {
+  display: inline-flex;
+  align-items: center;
+  height: 1.25rem;
+  margin: 0 0.125rem;
+  padding: 0 var(--space-2);
+  vertical-align: 0.0625rem;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  font-size: var(--type-small);
+  line-height: 1;
+  color: var(--color-ink-2);
+  background: var(--color-surface);
+  font-weight: 500;
+}
+.ui-citations__mark:hover,
+.ui-citations__chip:hover {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-citations__mark[aria-pressed='true'],
+.ui-citations__chip[aria-pressed='true'] {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-citations__list {
+  display: flex;
+  flex-direction: column;
+  border-top: var(--line-hair) solid var(--color-line);
+  padding-top: var(--space-1);
+}
+.ui-citations__list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.5rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-s);
+  font-size: var(--type-label);
+  color: var(--color-ink-2);
+  cursor: pointer;
+}
+.ui-citations__list li:hover {
+  background: var(--color-hover);
+}
+.ui-citations__list li > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-citations__list li > i {
+  font-style: normal;
+  color: var(--color-ink-3);
+}
+.ui-citations__list li[data-on] {
+  background: var(--color-selected);
+  color: var(--color-ink);
+}
+.ui-citations__n {
+  min-width: 0.75rem;
+  text-align: center;
+  color: var(--color-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.ui-citations__list li[data-on] > i,
+.ui-citations__list li[data-on] > .ui-citations__n {
+  color: var(--color-ink-2);
+}
+@media (pointer: coarse) {
+  .ui-citations__list li {
+    min-height: var(--size-hit-touch);
+  }
+}
+
+/* ===== response-feedback · 답 평가 =====
+   Figma: AI / Response feedback   State=Default|Up|Down
+   Thumbs up and down beside copy, quiet icon buttons; the chosen one stands on the press ground. */
+.ui-response-feedback {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+.ui-response-feedback__btn {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+  transition: background var(--motion-fast);
+}
+.ui-response-feedback__btn .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-response-feedback__btn:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-response-feedback__btn[aria-pressed='true'] {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+
+/* ===== edit-prompt · 질문 고치기 =====
+   Figma: AI / Edit prompt   State=View|Editing
+   The person's own bubble on the right with a pencil beside it; editing turns the bubble into a field. */
+.ui-edit-prompt {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 0.125rem;
+  width: 100%;
+}
+.ui-edit-prompt__bubble {
+  max-width: 80%;
+  padding: 0.375rem var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--color-hover);
+  line-height: 1.5;
+}
+.ui-edit-prompt__edit {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+}
+.ui-edit-prompt__edit .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-edit-prompt__edit:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-edit-prompt[data-state='editing'] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+.ui-edit-prompt__field {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-hair) solid var(--color-line-control);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  resize: none;
+  outline: 0;
+  line-height: 1.5;
+  color: var(--color-ink);
+}
+.ui-edit-prompt__field:focus-visible {
+  border-color: var(--color-focus);
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: 0;
+}
+/* under a finger: the field's touch size (type/input-touch, as the well of form.css), so iOS Safari does not zoom into it */
+@media (pointer: coarse) {
+  .ui-edit-prompt__field {
+    font-size: var(--type-input-touch);
+  }
+}
+.ui-edit-prompt__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+@media (pointer: coarse) {
+  .ui-regenerate__act,
+  .ui-response-feedback__btn,
+  .ui-edit-prompt__edit {
+    min-width: var(--size-hit-touch);
+    min-height: var(--size-hit-touch);
+  }
+}
+
+/* ===== file-attachment · 파일 첨부 =====
+   Figma: AI / File attachment   State=Default|Uploading|Dropping
+   The prompt's well with files above the text as small quiet boxes, each with its size; a thin bar while one goes
+   up; a dashed edge while a file is dragged over. */
+.ui-file-attachment {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  padding: var(--space-2);
+  border: var(--line-hair) solid var(--color-line-control);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+}
+.ui-file-attachment__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.ui-file-attachment__chips:empty {
+  display: none;
+}
+.ui-file-attachment__chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  height: 1.5rem;
+  padding: 0 0.1875rem 0 var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-s);
+  background: var(--color-hover);
+  font-size: var(--type-small);
+}
+.ui-file-attachment__chip > .ui-icon {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  color: var(--color-ink-3);
+}
+.ui-file-attachment__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-file-attachment__chip > i {
+  font-style: normal;
+  color: var(--color-ink-3);
+}
+.ui-file-attachment__chip button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+}
+.ui-file-attachment__chip button .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.ui-file-attachment__chip button:hover {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-file-attachment__chip[data-state='uploading'] {
+  color: var(--color-ink-3);
+}
+.ui-file-attachment__bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--_at, 0%);
+  height: 0.125rem;
+  background: var(--color-ink-2);
+  transition: width 1.2s var(--motion-ease);
+}
+.ui-file-attachment__drop {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  border: var(--line-hair) dashed var(--color-ink-3);
+  border-radius: var(--radius-m);
+  background: var(--color-hover);
+  font-size: var(--type-label);
+  color: var(--color-ink);
+  pointer-events: none;
+  font-weight: 500;
+}
+.ui-file-attachment__drop .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-file-attachment[data-state='dropping'] .ui-file-attachment__drop {
+  display: flex;
+}
+
+/* ===== agent-steps · 에이전트 단계 =====
+   Figma: AI / Agent steps   State=Running|Done|Failed
+   A title with the count and a state pill, then one line per step: a mark, the step, its time or its word. */
+.ui-agent-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  font-size: var(--type-label);
+}
+.ui-agent-steps header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.25rem;
+}
+.ui-agent-steps header b {
+  font-weight: 600;
+  font-size: var(--type-body);
+}
+.ui-agent-steps header .ui-tabular {
+  flex: 1;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-agent-steps ol {
+  display: flex;
+  flex-direction: column;
+}
+.ui-agent-steps li {
+  display: grid;
+  grid-template-columns: 1rem 1fr auto;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.375rem;
+  color: var(--color-ink-2);
+}
+.ui-agent-steps__mark {
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+}
+.ui-agent-steps__mark .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.ui-agent-steps__mark > i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+} /* look: ok, the current step dot */
+.ui-agent-steps__end {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-agent-steps li[data-step='pending'] {
+  color: var(--color-ink-3);
+}
+.ui-agent-steps li[data-step='pending'] .ui-icon {
+  color: var(--color-line-control);
+}
+.ui-agent-steps li[data-step='running'] {
+  color: var(--color-ink);
+  font-weight: 500;
+}
+.ui-agent-steps li[data-step='done'] .ui-agent-steps__mark {
+  color: var(--color-ok);
+}
+.ui-agent-steps li[data-step='failed'] {
+  color: var(--color-ink);
+}
+.ui-agent-steps li[data-step='failed'] .ui-agent-steps__mark {
+  color: var(--color-danger);
+}
+.ui-agent-steps li[data-step='failed'] .ui-agent-steps__end {
+  color: var(--color-ink-2);
+}
+.ui-agent-steps li[data-step='skipped'] {
+  color: var(--color-ink-3);
+}
+
+/* frames for the samples of this topic */
+.demo-ai-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  font-size: var(--type-label);
+}
+.demo-ai-q {
+  align-self: flex-end;
+  max-width: 80%;
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius-m);
+  background: var(--color-ground-2);
+}
+.demo-ai-a {
+  line-height: 1.5;
+  animation: ui-rise var(--motion-slow) var(--motion-ease);
+}
+.demo-ai-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.demo-ai-again {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 1.5rem;
+  padding: 0 var(--space-2);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  font-size: var(--type-small);
+  color: var(--color-ink-2);
+}
+.demo-ai-again .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.demo-ai-again:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.demo-ai-steps .demo-ai-again {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  justify-content: center;
+  border: 0;
+}
+.demo-ai-steps .ui-agent-steps header {
+  padding-right: 1.5rem;
+}
+.demo-ai-start {
+  align-items: center;
+}
+.demo-ai-hello {
+  font-weight: 600;
+}
+.demo-ai-field {
+  height: var(--size-control-s);
+  font-size: var(--type-label);
+}
+/* under a finger: the field's touch size (type/input-touch, as the well of form.css), so iOS Safari does not zoom into it */
+@media (pointer: coarse) {
+  .demo-ai-field {
+    font-size: var(--type-input-touch);
+  }
+}
+.demo-ai-why {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.demo-ai-why > span {
+  width: 100%;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.demo-ai-why .ui-chip {
+  min-height: 1.375rem;
+  padding: 0 0.5rem;
+  font-size: var(--type-small);
+}
+.demo-ai-why .ui-button {
+  margin-left: auto;
+}
+.demo-ai-thanks {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.demo-ai-thanks:empty {
+  display: none;
+}

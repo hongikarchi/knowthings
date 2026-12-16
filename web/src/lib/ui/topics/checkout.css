@@ -1,0 +1,998 @@
+/* Topic: 구매와 결제 (Checkout). One marked block per component. Semantic roles only.
+   Every amount is the text face with tabular figures, so columns of 원 line up; only an order number and a coupon code
+   are set in mono. Nothing here carries the point colour: a sale flag, a saved heart and a discount are ink, and what
+   is chosen stands on a ground in the same weight.
+   The quantity inside a row is the form topic's .ui-number-stepper with a class of this topic beside
+   it (.ui-cart-item__qty, .ui-add-to-cart__qty), drawn as one joined control. */
+
+/* ===== product-card · 상품 카드 =====
+   Figma: Checkout / Product card   Status=Default|Sale|Sold out  Saved=False|True  State=Default|Hover
+   A hairline card that lies on the page: no shadow, hover is the hover ground. */
+.ui-product-card {
+  position: relative;
+  isolation: isolate; /* its lifted controls stay in its own layer, under a sticky header the card scrolls under */
+  display: flex;
+  flex-direction: column;
+  width: 7.5rem;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+  transition: background var(--motion-fast);
+}
+.ui-product-card__pic {
+  position: relative;
+  display: block;
+  height: 3.25rem;
+  overflow: hidden;
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-product-card__flag {
+  position: absolute;
+  left: var(--space-1);
+  bottom: var(--space-1);
+  display: inline-flex;
+  align-items: center;
+  height: 1.25rem;
+  padding: 0 0.375rem;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 var(--line-hair) var(--color-line);
+  font-size: var(--type-small);
+  line-height: 1;
+  font-weight: 500;
+}
+.ui-product-card__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-2);
+  line-height: 1.35;
+}
+.ui-product-card__name {
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-product-card__name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+} /* the whole card is the link */
+/* any other control in the card lies above that link, so it presses on its own; a press anywhere else still opens
+   the name. Inside :where(), so a part's own position and layer win (as basics' card does) */
+:where(
+  .ui-product-card
+    :is(
+      a[href],
+      button,
+      input,
+      select,
+      textarea,
+      summary,
+      label,
+      [role='button'],
+      [role='tab'],
+      [role='radio'],
+      [role='option'],
+      [role='switch'],
+      [role='checkbox'],
+      [tabindex]:not([tabindex='-1'])
+    ):not(.ui-product-card__name, .ui-markdown-view label)
+) {
+  position: relative;
+  z-index: 1;
+}
+.ui-product-card__price {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ui-product-card__price b {
+  font-weight: 500;
+}
+.ui-product-card__price em {
+  font-style: normal;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-product-card__save {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  background: var(--color-surface);
+  color: var(--color-ink-3);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  transition: background var(--motion-fast);
+}
+.ui-product-card__save .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-product-card__save:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-product-card__save:active {
+  background: var(--color-press);
+}
+.ui-product-card__save[aria-pressed='true'] {
+  color: var(--color-ink);
+}
+.ui-product-card__save[aria-pressed='true'] .ui-icon {
+  fill: currentColor;
+}
+.ui-product-card:hover,
+.ui-product-card[data-state='hover'] {
+  background: var(--color-hover);
+}
+.ui-product-card:has(.ui-product-card__name:focus-visible) {
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: 0;
+}
+.ui-product-card__name:focus-visible {
+  outline: 0;
+}
+.ui-product-card[data-status='sold-out'] .ui-pic {
+  opacity: 0.4;
+}
+.ui-product-card[data-status='sold-out'] .ui-product-card__body {
+  color: var(--color-ink-3);
+}
+.ui-product-card[data-status='sold-out'] .ui-product-card__price b {
+  font-weight: 400;
+  text-decoration: line-through;
+}
+
+/* ===== option-picker · 옵션 선택 =====
+   Figma: Checkout / Option picker   Type=Size|Color  State=Default|Hover|Focus|Unavailable (of the second option)
+   A value is a small bordered box; the chosen one stands on the press ground. One that is gone is struck and
+   dashed. A colour is a round swatch inside a ring of the surface; the chosen one gets an ink ring. */
+.ui-option-picker {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.ui-option-picker [role='radio'] {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.5rem;
+  height: var(--size-control-s);
+  padding: 0 var(--space-2);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  font-size: var(--type-label);
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background var(--motion-fast),
+    border-color var(--motion-fast);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.ui-option-picker [role='radio']:hover,
+.ui-option-picker [role='radio'][data-state='hover'] {
+  background: var(--color-hover);
+}
+.ui-option-picker [role='radio']:active {
+  background: var(--color-press);
+}
+.ui-option-picker [role='radio'][aria-checked='true'] {
+  border-color: transparent;
+  background: var(--color-press);
+}
+.ui-option-picker [role='radio'][aria-disabled='true'] {
+  background: var(--color-surface);
+  border-style: dashed;
+  color: var(--color-ink-4);
+  text-decoration: line-through;
+  cursor: default;
+}
+.ui-option-picker[data-type='color'] [role='radio'] {
+  min-width: 0;
+  width: var(--size-control-s);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-pill);
+}
+.ui-option-picker[data-type='color'] [role='radio']::before {
+  content: '';
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: inherit;
+  background: var(--_c, var(--color-ink-3));
+  box-shadow:
+    0 0 0 0.125rem var(--color-surface),
+    0 0 0 calc(0.125rem + var(--line-hair)) var(--color-line);
+}
+.ui-option-picker[data-type='color'] [role='radio']:hover,
+.ui-option-picker[data-type='color'] [role='radio'][data-state='hover'] {
+  background: var(--color-hover);
+}
+.ui-option-picker[data-type='color'] [role='radio'][aria-checked='true']::before {
+  box-shadow:
+    0 0 0 0.125rem var(--color-surface),
+    0 0 0 calc(0.125rem + var(--line-strong)) var(--color-ink);
+}
+.ui-option-picker[data-type='color'] [role='radio'][aria-checked='true'] {
+  background: transparent;
+}
+.ui-option-picker[data-type='color'] [role='radio'][aria-disabled='true'] {
+  background: transparent;
+}
+.ui-option-picker[data-type='color'] [role='radio'][aria-disabled='true']::before {
+  opacity: 0.35;
+}
+.ui-option-picker[data-type='color'] [role='radio'][aria-disabled='true']::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1.375rem;
+  border-top: var(--line-hair) solid var(--color-ink-2);
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+@media (pointer: coarse) {
+  .ui-option-picker [role='radio'] {
+    min-width: var(--size-hit-touch);
+    min-height: var(--size-hit-touch);
+  }
+}
+/* the forced focus is on the second option, not on the group */
+.ui-option-picker[data-state='focus'] {
+  outline: 0;
+}
+
+/* ===== add-to-cart · 장바구니 담기 =====
+   Figma: Checkout / Add to cart   State=Default|Hover|Added|Disabled
+   The one primary action of a product view. Once pressed it becomes the quantity, in the same place. */
+.ui-add-to-cart {
+  display: inline-flex;
+}
+.ui-add-to-cart[data-state='added'] > .ui-add-to-cart__button,
+.ui-add-to-cart:not([data-state='added']) > .ui-add-to-cart__qty {
+  display: none;
+}
+.ui-number-stepper.ui-add-to-cart__qty {
+  gap: 0;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  animation: ui-fade var(--motion-slow);
+}
+.ui-number-stepper.ui-add-to-cart__qty button {
+  width: 1.75rem;
+  height: calc(var(--size-control) - 2 * var(--line-hair));
+  border: 0;
+  border-radius: calc(var(--radius-s) - 1px);
+  background: transparent;
+}
+.ui-number-stepper.ui-add-to-cart__qty button:hover {
+  background: var(--color-hover);
+}
+.ui-number-stepper.ui-add-to-cart__qty button:active {
+  background: var(--color-press);
+}
+.ui-number-stepper.ui-add-to-cart__qty button:disabled {
+  background: transparent;
+}
+.ui-number-stepper.ui-add-to-cart__qty button:focus-visible {
+  outline-offset: -2px;
+}
+.ui-number-stepper.ui-add-to-cart__qty input {
+  width: 1.75rem;
+  height: calc(var(--size-control) - 2 * var(--line-hair));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--type-body);
+  font-weight: 500;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+/* under a finger: the touch size of a field (type/input-touch), so iOS Safari does not zoom into it */
+@media (pointer: coarse) {
+  .ui-number-stepper.ui-add-to-cart__qty input {
+    font-size: var(--type-input-touch);
+  }
+}
+
+/* ===== cart-item · 장바구니 항목 =====
+   Figma: Checkout / Cart item   State=Default|Removed|Sold out
+   Rows parted by the faintest hairline. Taking a row out leaves one line with a way back. */
+.ui-cart-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: 2.625rem;
+  padding: var(--space-2) 0;
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-cart-item__pic {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  overflow: hidden;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+}
+.ui-cart-item__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+.ui-cart-item__name {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-cart-item__price {
+  font-size: var(--type-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+.ui-number-stepper.ui-cart-item__qty {
+  flex: none;
+  gap: 0;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+}
+.ui-number-stepper.ui-cart-item__qty button {
+  width: 1.5rem;
+  height: calc(var(--size-control-s) - 2 * var(--line-hair));
+  border: 0;
+  border-radius: calc(var(--radius-s) - 1px);
+  background: transparent;
+}
+.ui-number-stepper.ui-cart-item__qty button .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.ui-number-stepper.ui-cart-item__qty button:hover {
+  background: var(--color-hover);
+}
+.ui-number-stepper.ui-cart-item__qty button:active {
+  background: var(--color-press);
+}
+.ui-number-stepper.ui-cart-item__qty button:disabled {
+  background: transparent;
+}
+.ui-number-stepper.ui-cart-item__qty button:focus-visible {
+  outline-offset: -2px;
+}
+.ui-number-stepper.ui-cart-item__qty input {
+  width: 1.375rem;
+  height: calc(var(--size-control-s) - 2 * var(--line-hair));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: center;
+}
+.ui-cart-item__remove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-left: calc(-1 * var(--space-1));
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+}
+.ui-cart-item__remove .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-cart-item__remove:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-cart-item__undo {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--color-ink-2);
+  animation: ui-fade var(--motion-slow);
+}
+.ui-cart-item__undo span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-cart-item__undo button {
+  flex: none;
+  min-height: var(--size-control-s);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-s);
+  color: var(--color-ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.ui-cart-item__undo button:hover {
+  background: var(--color-hover);
+}
+.ui-cart-item[data-state='removed'] > :not(.ui-cart-item__undo),
+.ui-cart-item:not([data-state='removed']) > .ui-cart-item__undo {
+  display: none;
+}
+.ui-cart-item[data-state='sold-out'] .ui-pic {
+  opacity: 0.4;
+}
+.ui-cart-item[data-state='sold-out'] .ui-cart-item__name {
+  color: var(--color-ink-3);
+  text-decoration: line-through;
+}
+
+/* ===== price-summary · 결제 금액 =====
+   Figma: Checkout / Price summary   Discount=False|True  Shipping=Paid|Free
+   The names are quiet and the amounts ink; the total sits under a hairline at weight 600. */
+.ui-price-summary {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  font-size: var(--type-body);
+}
+.ui-price-summary > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 1.5rem;
+  line-height: 1.5rem;
+}
+.ui-price-summary dt {
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+.ui-price-summary dd {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.ui-price-summary[data-discount='false'] [data-row='discount'] {
+  display: none;
+}
+.ui-price-summary > .ui-price-summary__total {
+  align-items: center;
+  min-height: 2rem;
+  margin-top: var(--space-1);
+  border-top: var(--line-hair) solid var(--color-line);
+  font-size: var(--type-body);
+}
+.ui-price-summary__total dt {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.ui-price-summary__total dd {
+  font-weight: 600;
+}
+.ui-price-summary__total dd[data-bump] {
+  animation: ui-fade var(--motion-slow);
+}
+
+/* ===== coupon-field · 쿠폰 입력 =====
+   Figma: Checkout / Coupon field   State=Default|Error|Applied
+   A code is typed in the mono face. Once it is taken the field gives way to a quiet row that names it. */
+.ui-coupon-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+.ui-coupon-field__row {
+  display: flex;
+  gap: var(--space-2);
+}
+.ui-coupon-field__row .ui-input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  text-transform: uppercase;
+} /* look: ok, a code is typed in capitals */
+.ui-coupon-field__row .ui-input::placeholder {
+  font-family: var(--font-sans);
+  letter-spacing: var(--type-tracking);
+  text-transform: none;
+}
+.ui-coupon-field__row .ui-button {
+  flex: none;
+}
+.ui-coupon-field__applied {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--size-control);
+  padding: 0 var(--space-1) 0 var(--space-3);
+  background: var(--color-ground-2);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  animation: ui-fade var(--motion-slow);
+}
+.ui-coupon-field__applied > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink-3);
+}
+.ui-coupon-field__applied b {
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  font-weight: 500;
+}
+.ui-coupon-field__applied span {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--type-label);
+  color: var(--color-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-coupon-field__applied button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+}
+.ui-coupon-field__applied button:hover {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-coupon-field[data-state='applied'] > .ui-coupon-field__row,
+.ui-coupon-field:not([data-state='applied']) > .ui-coupon-field__applied {
+  display: none;
+}
+.ui-coupon-field[data-state='applied'] > .ui-help > .ui-icon {
+  color: var(--color-ok);
+}
+
+/* ===== checkout-steps · 결제 단계 =====
+   Figma: Checkout / Checkout steps   Current=Cart|Shipping|Payment|Done
+   The step indicator's marks, a little smaller: a filled circle with a tick for what is done, an ink ring with
+   its number for now, a quiet one for later. A step already done is pressed to go back to it. */
+.ui-checkout-steps {
+  display: flex;
+  width: 100%;
+}
+.ui-checkout-steps li {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+.ui-checkout-steps li + li::before {
+  content: '';
+  position: absolute;
+  top: 0.75rem;
+  left: calc(-50% + 1.25rem);
+  right: calc(50% + 1.25rem);
+  border-top: var(--line-hair) solid var(--color-line);
+}
+.ui-checkout-steps li:is([data-status='done'], [data-status='current'])::before {
+  border-top-color: var(--color-ink);
+}
+.ui-checkout-steps__step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+  font-size: var(--type-label);
+  line-height: 1.35;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.ui-checkout-steps__step:disabled,
+.ui-checkout-steps__step[aria-current] {
+  cursor: default;
+}
+.ui-checkout-steps__mark {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  font-size: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.ui-checkout-steps__mark > i {
+  font-style: normal;
+}
+.ui-checkout-steps__mark .ui-icon {
+  display: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  stroke-width: 2.5;
+}
+.ui-checkout-steps li[data-status='done'] .ui-checkout-steps__mark .ui-icon {
+  display: block;
+}
+.ui-checkout-steps li[data-status='done'] .ui-checkout-steps__mark {
+  background: var(--color-cta);
+  border-color: var(--color-cta);
+  color: var(--color-on-cta);
+}
+.ui-checkout-steps li[data-status='done'] .ui-checkout-steps__mark > i {
+  display: none;
+}
+.ui-checkout-steps li[data-status='done'] .ui-checkout-steps__step {
+  color: var(--color-ink);
+}
+.ui-checkout-steps li[data-status='done'] .ui-checkout-steps__step:hover .ui-checkout-steps__label {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.ui-checkout-steps li[data-status='current'] .ui-checkout-steps__step {
+  color: var(--color-ink);
+}
+.ui-checkout-steps li[data-status='current'] .ui-checkout-steps__mark {
+  border-color: var(--color-ink);
+  box-shadow: inset 0 0 0 var(--line-hair) var(--color-ink);
+}
+
+/* ===== payment-method · 결제 수단 =====
+   Figma: Checkout / Payment method   Type=Card|Transfer|Easy pay  Selected=False|True  State=Default|Hover|Focus|Disabled
+   One row per way to pay: the radio, its sign, the name at weight 500 and what it means, quiet. The chosen row
+   stands on the selected ground. */
+.ui-payment-method-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  width: 100%;
+}
+.ui-payment-method {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--size-row);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  transition: background var(--motion-fast);
+}
+.ui-payment-method input {
+  position: absolute;
+  left: var(--space-3);
+  top: 50%;
+  width: 1rem;
+  height: 1rem;
+  margin: -0.5rem 0 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.ui-payment-method__dot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line-control);
+  border-radius: var(--radius-pill);
+}
+.ui-payment-method__dot::after {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-cta);
+  transform: scale(0);
+  transition: transform var(--motion-fast);
+}
+.ui-payment-method > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink-3);
+}
+.ui-payment-method__name {
+  flex: 1 0 auto;
+  min-width: 0;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.ui-payment-method__meta {
+  font-size: var(--type-small);
+  font-weight: 400;
+  color: var(--color-ink-3);
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-payment-method:hover,
+.ui-payment-method[data-state='hover'] {
+  background: var(--color-hover);
+}
+.ui-payment-method:has(input:checked) {
+  background: var(--color-selected);
+}
+.ui-payment-method:has(input:checked) > .ui-payment-method__meta {
+  color: var(--color-ink-2);
+}
+.ui-payment-method:has(input:checked) > .ui-icon {
+  color: var(--color-ink);
+}
+.ui-payment-method input:checked + .ui-payment-method__dot {
+  border-color: var(--color-cta);
+}
+.ui-payment-method input:checked + .ui-payment-method__dot::after {
+  transform: scale(1);
+}
+.ui-payment-method:has(input:focus-visible),
+.ui-payment-method[data-state='focus'] {
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: -0.1875rem;
+}
+.ui-payment-method:has(input:disabled) {
+  background: transparent;
+  cursor: default;
+  opacity: 0.5;
+}
+.ui-payment-method input:disabled + .ui-payment-method__dot {
+  border-color: var(--color-line);
+}
+@media (pointer: coarse) {
+  .ui-payment-method {
+    min-height: var(--size-hit-touch);
+  }
+}
+
+/* ===== order-confirmation · 주문 완료 =====
+   Figma: Checkout / Order confirmation   Status=Received|Awaiting payment
+   The success screen's anatomy in a card: the state's sign on a quiet circle, the title, and the number to keep
+   in the mono face, for it is a code. */
+.ui-order-confirmation {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+  text-align: center;
+}
+.ui-order-confirmation__mark {
+  display: grid;
+  place-items: center;
+  color: var(--color-ok);
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-hover);
+}
+.ui-order-confirmation__mark .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-order-confirmation[data-status='awaiting-payment'] .ui-order-confirmation__mark {
+  color: var(--color-info);
+}
+.ui-order-confirmation__title {
+  font-size: var(--type-title);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.ui-order-confirmation__no {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--type-label);
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+.ui-order-confirmation__no b {
+  margin-left: 0.125rem;
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+.ui-order-confirmation__no button {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+}
+.ui-order-confirmation__no button .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-order-confirmation__no button:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+
+/* frames for the samples of this topic */
+.demo-checkout-grid {
+  display: flex;
+  gap: var(--space-2);
+}
+.demo-checkout-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+.demo-checkout-pick {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-height: 1.25rem;
+  padding-bottom: var(--space-1);
+  border-bottom: var(--line-hair) solid var(--color-line-2);
+  white-space: nowrap;
+}
+.demo-checkout-pick b {
+  font-weight: 600;
+}
+.demo-checkout-pick span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--type-label);
+  color: var(--color-ink-2);
+}
+.demo-checkout-pick span[data-tone='error'] {
+  color: var(--color-danger);
+}
+.demo-checkout-pick output {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.demo-checkout-optrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.demo-checkout-optrow > .ui-label {
+  flex: none;
+  width: 1.75rem;
+}
+.demo-checkout-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 1.875rem;
+  padding: 0 var(--space-2) 0 var(--space-1);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.demo-checkout-bar > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--type-label);
+  font-weight: 600;
+}
+.ui-badge.demo-checkout-count {
+  top: -0.125rem;
+  right: -0.25rem;
+}
+.demo-checkout-buy {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  height: 2.625rem;
+  padding: 0 var(--space-2);
+  border-top: var(--line-hair) solid var(--color-line);
+  background: var(--color-ground-2);
+}
+.demo-checkout-buy > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.demo-checkout-buy > span b {
+  font-weight: 400;
+  font-size: var(--type-label);
+  color: var(--color-ink-2);
+}
+.demo-checkout-buy > span i {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.demo-checkout-cart {
+  width: 100%;
+  border-top: var(--line-hair) solid var(--color-line-2);
+}
+.demo-checkout-sumhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: 0.375rem;
+  border-bottom: var(--line-hair) solid var(--color-line-2);
+  white-space: nowrap;
+}
+.demo-checkout-sumhead i {
+  margin-left: var(--space-2);
+  font-style: normal;
+  font-size: var(--type-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+.demo-checkout-flownav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: var(--line-hair) solid var(--color-line-2);
+}
+.demo-checkout-flownav > span {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: var(--type-label);
+  color: var(--color-ink-2);
+  white-space: nowrap;
+}
+[data-ui='checkout-cart-demo'] > .demo-lines {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.demo-checkout-sumhead .ui-number-stepper input {
+  width: 2rem;
+}
+.demo-checkout-sumhead > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-ui='checkout-sum-demo'] .ui-price-summary > div:not(.ui-price-summary__total) {
+  min-height: 1.125rem;
+  line-height: 1.125rem;
+}

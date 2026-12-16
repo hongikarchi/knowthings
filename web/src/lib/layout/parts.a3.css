@@ -1,0 +1,284 @@
+/* parts.a3.css: the parts only the A3 document's page types have. Roles only; sources as in layout.css ([A] build.py,
+   DESIGN.md, and the document's own pages where no CSS exists: "page N" is the screenshot of that page).
+   history (opener), tiles (map-tiles), keys (comparison), phase and phase-point (phases), axis (time-axis). */
+
+/* ---------- a history row: years as a line of small pictures, each a picture, a dot on a line, the year, a name
+   [A] build.py:449-460 (.hrow, .hev). The year takes the label step, not the display step of :457 (DESIGN.md:44,
+   "no large number"; so page 05); what is still to come is a hollow dot with dimmed words (page 05). ---------- */
+.layout-history {
+  display: grid;
+  grid-template-columns: repeat(var(--_n, 10), minmax(0, 1fr));
+  gap: 0 28px;
+} /* :451 */
+.layout-history__item {
+  min-width: 0;
+}
+.layout-history__item > .layout-picture {
+  height: auto;
+  aspect-ratio: 3 / 2;
+} /* :452 */
+.layout-history__tick {
+  position: relative;
+  height: 14px;
+  margin: 30px 0 22px;
+} /* :453 */
+.layout-history__tick::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  right: -35px;
+  top: 6px;
+  height: 1.5px;
+  background: var(--color-line);
+} /* :454 */
+.layout-history__item:last-child .layout-history__tick::before {
+  display: none;
+} /* :455 */
+.layout-history__tick i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-ink);
+} /* :456 */
+.layout-history__year {
+  display: block;
+  font-size: var(--layout-type-label);
+  line-height: var(--layout-leading-label);
+  font-variant-numeric: tabular-nums;
+}
+.layout-history__name {
+  display: block;
+  margin-top: 7.7px;
+  font-size: var(--layout-type-label);
+  line-height: var(--layout-leading-label);
+  font-weight: var(--layout-weight-strong);
+} /* the name 28 under the year, by eye from page 05 */
+.layout-history__item[data-state='planned'] .layout-history__tick i {
+  background: var(--color-ground);
+  box-shadow: inset 0 0 0 1.5px var(--color-ink);
+}
+.layout-history__item[data-state='planned'] :is(.layout-history__year, .layout-history__name) {
+  color: var(--color-ink-4);
+}
+.layout-history__item[data-state='current'] .layout-history__year {
+  color: var(--color-accent);
+} /* :459 */
+.layout-history__item[data-state='current'] .layout-history__tick i {
+  background: var(--color-accent);
+  box-shadow: 0 0 0 8px var(--color-accent-muted);
+}
+
+/* ---------- tiles: small pictures in a tight grid, each with the number that ties it to a mark on a map (page 02).
+   8 pt between tiles and the mark 4 pt inside the tile's corner: by eye from page 02. ---------- */
+.layout-tiles {
+  display: grid;
+  height: 100%;
+  grid-template-columns: repeat(var(--_n, 4), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 12.9px;
+}
+.layout-tiles__item {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+.layout-tiles__item > .layout-mark {
+  position: absolute;
+  left: 6.4px;
+  top: 6.4px;
+}
+
+/* ---------- keys: the list that names a drawing's numbered marks: rows 16 pt apart, the mark, 8 pt, the name on
+   the label step (DESIGN.md:124; pages 08 and 12) ---------- */
+.layout-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 5.5px;
+  font-size: var(--layout-type-label);
+  line-height: var(--layout-leading-label);
+}
+.layout-keys__item {
+  display: flex;
+  align-items: center;
+  gap: 12.9px;
+}
+
+/* ---------- a phase point: the hollow circle of a stage or an hour on a progress line (DESIGN.md:122, where it
+   is called a stage point). 14 across with an edge of 2: by eye from pages 28 and 29. ---------- */
+.layout-phase-point {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-ground);
+  border: 2px solid var(--color-ink);
+}
+
+/* ---------- a phase: a point on a line that runs down to the next phase, and right of it a head, lines of text
+   and one line of figures (page 28). --_y is how far the head's middle, and so the point, stands under the block's top.
+   The line 7 and the words 30 right of the block's left edge, the head's middle 50 down: by eye from page 28.
+   (Named phase, not stage: the frame's own class for the box a page stands in has that name.) ---------- */
+.layout-phase {
+  position: relative;
+  height: 100%;
+  --_y: 50px;
+  padding: calc(var(--_y) - var(--layout-type-head) * var(--layout-leading-head) / 2) 0 0 30px;
+}
+.layout-phase::before {
+  content: '';
+  position: absolute;
+  left: 6.5px;
+  top: var(--_y);
+  bottom: calc(-1 * (var(--layout-gutter) + var(--_y)));
+  width: 1px;
+  background: var(--color-ink);
+}
+.layout-phase[data-last]::before {
+  display: none;
+}
+.layout-phase > .layout-phase-point {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: calc(var(--_y) - 7px);
+}
+.layout-phase__text {
+  margin-top: 12.4px;
+}
+.layout-phase__figures {
+  margin-top: calc(var(--layout-type-body) * var(--layout-leading-body));
+  font-variant-numeric: tabular-nums;
+} /* one empty line over the figures */
+
+/* ---------- a time axis: hours on one line across the page, pictures hung over and under it (page 29; the line
+   and its points after build.py:362-367, drawn as DESIGN.md:122 says: hollow points on a thin line).
+   --_n hours; --_i the hour a thing stands on; --_pw a picture's width; --_y the line's place under the block's top.
+   The first and the last picture end on the content's edges, so the line starts and ends half a picture in.
+   All lengths by eye from page 29. ---------- */
+.layout-axis {
+  position: relative;
+  height: 100%;
+  --_pw: 188px;
+  --_ph: 346px;
+  --_y: 461px;
+}
+.layout-axis__line {
+  position: absolute;
+  left: calc(var(--_pw) / 2);
+  right: calc(var(--_pw) / 2);
+  top: calc(var(--_y) - 1px);
+  height: 2px;
+  background: var(--color-ink);
+}
+.layout-axis__hour,
+.layout-axis__event {
+  position: absolute;
+  left: calc(var(--_pw) / 2 + (100% - var(--_pw)) * var(--_i) / (var(--_n) - 1));
+}
+.layout-axis__hours {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--_y);
+  height: 0;
+}
+.layout-axis__hour {
+  top: 0;
+}
+.layout-axis__hour > .layout-phase-point {
+  position: absolute;
+  z-index: 1;
+  left: -7px;
+  top: -7px;
+}
+.layout-axis__hour > span {
+  position: absolute;
+  left: 12px;
+  top: 7px;
+  font-size: var(--layout-type-label);
+  line-height: var(--layout-leading-label);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* a thin line from the point to the picture that hangs on it */
+.layout-axis__hour::before,
+.layout-axis__hour::after {
+  content: '';
+  position: absolute;
+  left: -0.5px;
+  width: 1px;
+  background: var(--color-ink);
+}
+.layout-axis__hour::before {
+  bottom: 0;
+  height: 0;
+}
+.layout-axis__hour::after {
+  top: 0;
+  height: 0;
+}
+.layout-axis__hour[data-tick~='up']::before {
+  height: 15px;
+}
+.layout-axis__hour[data-tick~='down']::after {
+  height: 36px;
+}
+/* the two rows of pictures: one ends 27 over the line, the other starts 36 under it */
+.layout-axis__band {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.layout-axis__band[data-side='above'] {
+  top: 0;
+  height: calc(var(--_y) - 27px);
+}
+.layout-axis__band[data-side='below'] {
+  top: calc(var(--_y) + 36px);
+  bottom: 0;
+}
+.layout-axis__event {
+  width: var(--_pw);
+  margin-left: calc(var(--_pw) / -2);
+}
+.layout-axis__band[data-side='above'] .layout-axis__event {
+  bottom: 0;
+}
+.layout-axis__band[data-side='below'] .layout-axis__event {
+  top: 0;
+}
+.layout-axis__event > .layout-picture {
+  height: var(--_ph);
+}
+.layout-axis__event-name {
+  display: block;
+  margin-top: var(--layout-caption-gap);
+  font-size: var(--layout-type-label);
+  line-height: var(--layout-leading-label);
+  font-weight: var(--layout-weight-strong);
+}
+.layout-axis__event-line {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--layout-type-label);
+  line-height: var(--layout-leading-label);
+  color: var(--color-ink-3);
+}
+/* the name of each row, at the line's left end: over the line and under it */
+.layout-axis__name {
+  position: absolute;
+  left: 0;
+  font-size: var(--layout-type-label);
+  line-height: var(--layout-leading-label);
+  font-weight: var(--layout-weight-strong);
+  white-space: nowrap;
+}
+.layout-axis__name[data-side='above'] {
+  bottom: calc(100% - var(--_y) + 7px);
+}
+.layout-axis__name[data-side='below'] {
+  top: calc(var(--_y) + 7px);
+}

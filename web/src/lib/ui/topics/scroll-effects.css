@@ -1,0 +1,425 @@
+/* Topic: 스크롤 효과 (Scroll effects). One marked block per item. Semantic roles only.
+   Each sample is a small hairline frame that scrolls inside the cell; what it shows follows the
+   scroll position and nothing else. */
+
+/* ===== parallax · 패럴랙스 =====
+   The picture behind moves at half the speed of the text in front (the speeds are the item's spec). */
+.ui-parallax {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.ui-parallax__back {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5.5rem;
+  overflow: hidden;
+  color: var(--color-ink-3);
+  will-change: transform;
+}
+.ui-parallax__back .ui-pic {
+  height: 100%;
+}
+.ui-parallax__front {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  margin: 2.5rem var(--space-2) 0;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+}
+.ui-parallax__front b {
+  font-size: var(--type-label);
+  font-weight: 600;
+}
+.ui-parallax > .demo-lines {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  height: 2.5rem;
+  background-color: var(--color-surface);
+}
+
+/* ===== sticky-element · 스티키 =====
+   Each group name sticks to the top of the frame until the next group pushes it away. */
+.ui-sticky-element section {
+  display: block;
+}
+.ui-sticky-element__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 1.375rem;
+  padding: 0 var(--space-2);
+  background: var(--color-ground-2);
+  border-bottom: var(--line-hair) solid var(--color-line);
+  font-size: var(--type-small);
+  font-weight: 600;
+}
+.ui-sticky-element__head .ui-mono {
+  font-weight: 400;
+  color: var(--color-ink-3);
+}
+
+/* ===== scroll-reveal · 스크롤 리빌 =====
+   An item fades and rises in as it enters the frame and drops back out as it leaves. */
+.ui-scroll-reveal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-5);
+}
+.ui-scroll-reveal__intro {
+  display: flex;
+  flex-direction: column;
+  min-height: 2.75rem;
+  justify-content: center;
+}
+.ui-scroll-reveal__intro b {
+  font-size: var(--type-label);
+  font-weight: 600;
+}
+.ui-scroll-reveal__item {
+  display: grid;
+  grid-template-columns: 2.25rem 1fr auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  font-size: var(--type-label);
+  transition:
+    opacity var(--motion-slow) var(--motion-ease),
+    transform calc(var(--motion-slow) * 1.5) var(--motion-ease);
+}
+.ui-scroll-reveal__item > span:first-child {
+  height: 1.5rem;
+  overflow: hidden;
+  border-radius: 0.25rem;
+}
+.ui-scroll-reveal__item b {
+  font-weight: 600;
+}
+.ui-scroll-reveal__item .ui-mono {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-scroll-reveal__item[data-in='false'] {
+  opacity: 0;
+  transform: translateY(0.75rem);
+}
+
+/* ===== scroll-snap · 스크롤 스냅 =====
+   Sideways cards; the scroll always comes to rest with one card whole in the frame. */
+.ui-scroll-snap {
+  display: flex;
+  gap: var(--space-2);
+  height: 100%;
+  padding: var(--space-2);
+}
+.demo-sc[data-ui='scroll-effects-snap'] {
+  scroll-snap-type: x mandatory;
+  scroll-padding: var(--space-2);
+}
+.ui-scroll-snap__card {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: calc(100% - var(--space-5));
+  height: 100%;
+  overflow: hidden;
+  scroll-snap-align: start;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+}
+.ui-scroll-snap__card .ui-pic {
+  flex: 1;
+  min-height: 0;
+}
+.ui-scroll-snap__card figcaption {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.125rem var(--space-2);
+  border-top: var(--line-hair) solid var(--color-line-2);
+  font-size: var(--type-small);
+}
+.ui-scroll-snap__card .ui-mono {
+  color: var(--color-ink-3);
+}
+
+/* ===== scrollytelling · 스크롤리텔링 =====
+   The picture stays pinned on the left; the step text scrolls past on the right and the step in the
+   middle of the frame chooses the picture. */
+.ui-scrollytelling {
+  display: grid;
+  grid-template-columns: 6rem 1fr;
+  align-items: start;
+}
+.ui-scrollytelling__figure {
+  position: sticky;
+  top: 0;
+  height: 5.75rem;
+  overflow: hidden;
+  border-right: var(--line-hair) solid var(--color-line);
+}
+.ui-scrollytelling__figure [data-pic] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--motion-slow) var(--motion-ease);
+}
+.ui-scrollytelling__figure [data-pic][data-on] {
+  opacity: 1;
+}
+.ui-scrollytelling__step {
+  position: absolute;
+  left: var(--space-1);
+  bottom: var(--space-1);
+  padding: 0 0.25rem;
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  font-size: var(--type-small);
+  color: var(--color-ink-2);
+}
+.ui-scrollytelling__text {
+  display: flex;
+  flex-direction: column;
+  padding: 1.75rem var(--space-2) 2.5rem;
+  gap: 2.5rem;
+}
+.ui-scrollytelling__text li {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--type-label);
+  color: var(--color-ink-3);
+  transition: color var(--motion-slow);
+}
+.ui-scrollytelling__text li b {
+  font-weight: 600;
+}
+.ui-scrollytelling__text li[data-on] {
+  color: var(--color-ink);
+}
+
+/* ===== horizontal-scroll · 가로 스크롤 =====
+   The panel is pinned while the frame scrolls down; the row of steps slides left by the same amount. */
+.ui-horizontal-scroll {
+  height: 17rem;
+}
+.ui-horizontal-scroll__pin {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 5.75rem;
+  padding: 0 var(--space-2);
+  overflow: hidden;
+}
+.ui-horizontal-scroll__pin > b {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--type-label);
+  font-weight: 600;
+}
+.ui-horizontal-scroll__track {
+  display: flex;
+  gap: var(--space-2);
+  width: max-content;
+  will-change: transform;
+}
+.ui-horizontal-scroll__track > span {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 5rem;
+  height: 2.5rem;
+  padding: var(--space-1) var(--space-2);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  font-size: var(--type-label);
+}
+.ui-horizontal-scroll__track .ui-mono {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+
+/* ===== shrinking-header · 줄어드는 헤더 =====
+   A tall header with a large title; once scrolled it becomes a thin bar with the title in body size. */
+.ui-shrinking-header__bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  height: 2.75rem;
+  padding: 0 var(--space-2) var(--space-1);
+  background: var(--color-surface);
+  border-bottom: var(--line-hair) solid var(--color-line);
+  transition:
+    height var(--motion-slow) var(--motion-ease),
+    padding var(--motion-slow) var(--motion-ease);
+}
+.ui-shrinking-header__bar b {
+  font-size: var(--type-display);
+  font-weight: 600;
+  line-height: 1.2;
+  transition: font-size var(--motion-slow) var(--motion-ease);
+}
+.ui-shrinking-header__bar .ui-mono {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-shrinking-header[data-small='true'] .ui-shrinking-header__bar {
+  height: 1.5rem;
+  align-items: center;
+  padding-bottom: 0;
+  background: var(--color-ground-2);
+}
+.ui-shrinking-header[data-small='true'] .ui-shrinking-header__bar b {
+  font-size: var(--type-label);
+}
+
+/* ===== back-to-top · 맨 위로 버튼 =====
+   A round button that floats at the bottom right once the list has been scrolled. */
+.ui-back-to-top {
+  position: relative;
+}
+.ui-back-to-top__button {
+  position: sticky;
+  bottom: var(--space-2);
+  left: 100%;
+  display: grid;
+  place-items: center;
+  width: var(--size-control);
+  height: var(--size-control);
+  margin: calc(-1 * var(--size-control)) var(--space-2) 0 auto;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-float);
+  animation: ui-rise var(--motion-fast) var(--motion-ease);
+}
+.ui-back-to-top__button .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-back-to-top__button:hover {
+  background: var(--color-hover);
+}
+
+/* ===== scroll-scrub · 스크롤 스크럽 =====
+   The scroll is the play head: five floors rise one by one as the frame is scrolled, and sink back
+   when it is scrolled up. --_p is the scroll from 0 to 1. */
+.ui-scroll-scrub {
+  height: 17rem;
+}
+.ui-scroll-scrub__pin {
+  position: sticky;
+  top: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-2);
+  height: 5.75rem;
+  padding: var(--space-1) var(--space-3);
+}
+.ui-scroll-scrub__draw {
+  width: 100%;
+  height: 4.5rem;
+  fill: none;
+  stroke: var(--color-ink-2);
+  stroke-width: 1;
+}
+.ui-scroll-scrub__ground {
+  stroke: var(--color-ink-3);
+}
+.ui-scroll-scrub__floor {
+  fill: var(--color-ground-2);
+  transform-box: fill-box;
+  transform-origin: bottom;
+  opacity: clamp(0, calc(var(--_p) * 5 - var(--_f)), 1);
+  transform: scaleY(clamp(0, calc(var(--_p) * 5 - var(--_f)), 1));
+}
+.ui-scroll-scrub__read {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-scroll-scrub__read .ui-mono {
+  font-size: var(--type-title);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.ui-scroll-scrub__pin .demo-sc__hint {
+  position: absolute;
+  left: var(--space-2);
+  top: var(--space-1);
+}
+.ui-scroll-scrub__ghost {
+  stroke: var(--color-ink-4);
+  stroke-dasharray: 2 2;
+}
+
+/* frames for the samples of this topic */
+.demo-sc {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 5.75rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+.demo-sc[data-axis='x'] {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.demo-sc:focus-visible {
+  outline-offset: 2px;
+}
+.demo-sc__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  font-size: var(--type-small);
+  font-weight: 400;
+  color: var(--color-ink-3);
+}
+.demo-sc__hint .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.demo-sc__rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 1.5rem;
+  padding: 0 var(--space-2);
+  border-bottom: var(--line-hair) solid var(--color-line-2);
+  font-size: var(--type-label);
+}
+.demo-sc__rows .ui-mono {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}

@@ -1,0 +1,367 @@
+/* layout.css: the frame of a page. Two frames, taken from the office's two finished documents (README, "Sources"):
+     data-frame="a3"    the A3 landscape document, 1920 x 1358 (1191 x 842 pt)      [A] build.py CSS, DESIGN.md
+     data-frame="wide"  the 16:9 deck, 1920 x 1080                                    [B] the deck's index.html
+   A page is a fixed sheet that is scaled as a whole to the box it stands in, so every length is px on the sheet and
+   can be checked against its source. Values come from roles only (tokens.semantic.css, themes/document.css).
+   Class prefix layout-; a piece of a part is layout-part__piece; a variant is a data- attribute; a value private to
+   one rule starts with --_. Needs ../fonts/fonts.css, tokens.raw.css, tokens.semantic.css and a theme. */
+
+/* ---------- the box a page stands in, and the page [A] build.py:289-291 ---------- */
+.layout-stage {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-recessed);
+}
+.layout-page {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--layout-page-w);
+  height: var(--layout-page-h);
+  margin: calc(var(--layout-page-h) / -2) 0 0 calc(var(--layout-page-w) / -2);
+  transform: scale(var(--_k, 1));
+  overflow: hidden;
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-weight: var(--layout-weight-text);
+  font-size: var(--layout-type-body);
+  line-height: var(--layout-leading-body);
+  letter-spacing: var(--type-tracking);
+  word-break: keep-all;
+  -webkit-font-smoothing: antialiased;
+  text-align: left;
+}
+.layout-page *,
+.layout-page *::before,
+.layout-page *::after {
+  box-sizing: border-box;
+}
+:where(.layout-page) :where(b, strong, h1, h2, h3, h4, th) {
+  font-weight: inherit;
+}
+:where(.layout-page) :where(h1, h2, h3, h4, p, figure, dl, dd, ol, ul) {
+  margin: 0;
+  padding: 0;
+}
+:where(.layout-page) :where(ol, ul) {
+  list-style: none;
+}
+:where(.layout-page) button {
+  font: inherit;
+  color: inherit;
+}
+:where(.layout-page) img {
+  display: block;
+}
+
+/* ---------- a picture behind the whole page (DESIGN.md:22); the template gives the shade ---------- */
+.layout-bleed {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.layout-bleed > .layout-picture {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+/* ---------- furniture: the same on every page except the cover and the closing page (DESIGN.md:64-74) ---------- */
+/* the logo slot [A] build.py:293, DESIGN.md:70; [B] #brand. It holds the office's own mark and nothing of a client. */
+.layout-brand {
+  position: absolute;
+  z-index: 6;
+  left: var(--layout-brand-x);
+  top: var(--layout-brand-top);
+  width: var(--layout-brand-size);
+  height: var(--layout-brand-size);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.layout-brand img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.layout-brand__white,
+.layout-page[data-mode='dark'] .layout-brand__ink {
+  display: none;
+}
+.layout-page[data-mode='dark'] .layout-brand__white {
+  display: block;
+}
+/* A3: the lettering, not the picture's empty edge, starts on the margin and the top line */
+.layout-page[data-frame='a3'] .layout-brand {
+  transform: translate(calc(var(--_inset, 0) * -100%), calc(var(--_inset, 0) * -100%));
+}
+
+/* the step bar [A] build.py:296-306, 355-358; [B] #tabs: group names over a thin line, a dot for every page */
+.layout-steps {
+  position: absolute;
+  z-index: 6;
+  right: var(--layout-steps-right);
+  top: var(--layout-steps-top);
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+}
+.layout-steps__track {
+  position: absolute;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-line);
+}
+.layout-steps__track b {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 2px;
+  background: var(--color-ink);
+}
+.layout-steps__group {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+}
+.layout-steps__name {
+  margin: 0 6px;
+  padding: 0 4px 4px;
+  border-bottom: var(--line-hair) solid var(--color-line);
+  font-size: var(--layout-type-note);
+  line-height: var(--layout-leading-note);
+  color: var(--layout-color-bar);
+  white-space: nowrap;
+}
+.layout-steps__group[data-state='current'] .layout-steps__name {
+  color: var(--color-ink);
+  border-color: var(--color-ink);
+}
+.layout-steps__items {
+  display: flex;
+}
+.layout-steps__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 38px;
+  padding: 7px 6px 0;
+  border: 0;
+  background: none;
+  font-size: var(--layout-type-note);
+  line-height: var(--layout-leading-note);
+  color: var(--layout-color-bar);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.layout-steps__item i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-ground);
+  border: 1.5px solid var(--color-line);
+}
+.layout-steps__item[data-state='done'] i {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+}
+.layout-steps__item[data-state='current'] i {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 4px var(--color-accent-muted);
+}
+.layout-steps__item[data-state='current'] span {
+  color: var(--color-ink);
+  font-weight: var(--layout-weight-strong);
+}
+.layout-steps__item:hover span {
+  color: var(--color-ink);
+}
+.layout-steps__item:hover i {
+  border-color: var(--color-accent);
+}
+/* a long document names only the current page (the A3 document's 32 pages), [A] DESIGN.md:71 */
+.layout-steps[data-names='current'] .layout-steps__item {
+  min-width: 0;
+  padding: 7px 3px 0;
+}
+.layout-steps[data-names='current'] .layout-steps__item:not([data-state='current']) span {
+  display: none;
+}
+.layout-steps[data-names='current'] .layout-steps__item[data-state='current'] span {
+  position: absolute;
+  top: calc(100% + 2px);
+}
+.layout-steps[data-names='current'] .layout-steps__item {
+  position: relative;
+}
+
+/* title, lead, content [A] build.py:308-321, DESIGN.md:72-73; [B] #lead, .scH, .scL */
+.layout-main {
+  position: absolute;
+  z-index: 1;
+  left: var(--layout-margin-x);
+  right: var(--layout-margin-x);
+  top: var(--layout-margin-top);
+  bottom: var(--layout-margin-bottom);
+  display: flex;
+  flex-direction: column;
+}
+/* a lead of two lines makes the head taller; the space under it keeps the content off the lead */
+.layout-header {
+  flex: none;
+  min-height: var(--layout-head-h);
+  padding-bottom: 14px;
+}
+.layout-header .layout-title {
+  min-height: var(--layout-title-h);
+}
+.layout-header .layout-lead {
+  margin-top: var(--layout-lead-gap);
+}
+.layout-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* page number [A] build.py:325, DESIGN.md:74: centred, "n/total". The deck carries none. */
+.layout-page-number {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: var(--layout-number-bottom);
+  text-align: center;
+  font-size: var(--layout-type-label);
+  line-height: var(--layout-leading-label);
+  color: var(--color-ink-4);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.layout-page[data-frame='wide'] .layout-page-number {
+  display: none;
+}
+
+/* previous and next [A] build.py:324-327, 445; [B] .pnext: the next button names the next page */
+.layout-nav {
+  position: absolute;
+  z-index: 5;
+  bottom: var(--layout-nav-bottom);
+  border-radius: var(--radius-pill);
+  font-size: var(--layout-type-nav);
+  line-height: var(--layout-leading-body);
+  font-weight: var(--layout-weight-strong);
+  cursor: pointer;
+}
+.layout-nav[data-dir='back'] {
+  left: var(--layout-nav-x);
+  padding: 12px 22px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: var(--line-hair) solid var(--color-line);
+}
+.layout-nav[data-dir='back']:hover {
+  border-color: var(--color-ink);
+}
+.layout-nav[data-dir='next'] {
+  right: var(--layout-nav-x);
+  padding: 13px 24px;
+  background: var(--color-cta);
+  color: var(--color-on-cta);
+  border: 0;
+}
+
+.layout-page[data-furniture='none'] :is(.layout-brand, .layout-steps, .layout-page-number) {
+  display: none;
+}
+
+/* ---------- type roles (DESIGN.md:27-48; sizes tokens.yaml:15-43) ---------- */
+.layout-title {
+  font-size: var(--layout-type-title);
+  line-height: var(--layout-leading-title);
+  letter-spacing: var(--layout-tracking-title);
+  font-weight: var(--layout-weight-title);
+}
+.layout-lead {
+  max-width: var(--layout-lead-w);
+  font-size: var(--layout-type-lead);
+  line-height: var(--layout-leading-lead);
+  color: var(--color-ink-2);
+}
+.layout-heading {
+  font-size: var(--layout-type-head);
+  line-height: var(--layout-leading-head);
+}
+.layout-subhead {
+  font-size: var(--layout-type-subhead);
+  line-height: var(--layout-leading-subhead);
+}
+.layout-text {
+  font-size: var(--layout-type-body);
+  line-height: var(--layout-leading-body);
+  color: var(--color-ink-2);
+}
+.layout-small {
+  font-size: var(--layout-type-small);
+  line-height: var(--layout-leading-small);
+}
+.layout-label {
+  font-size: var(--layout-type-label);
+  line-height: var(--layout-leading-label);
+}
+.layout-note {
+  font-size: var(--layout-type-note);
+  line-height: var(--layout-leading-note);
+  font-weight: var(--layout-weight-note);
+  color: var(--color-ink-3);
+}
+.layout-strong {
+  font-weight: var(--layout-weight-strong);
+}
+.layout-dim {
+  color: var(--color-ink-3);
+}
+.layout-figures {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- the grid: 12 columns and 6 rows over the content, gutters of 20 pt both ways (DESIGN.md:9-21) ----------
+   A slot says which columns and rows it takes: style="--_col: 1 / 5; --_row: 1 / 7". A page may take another column
+   count (--_cols: 10 for a row of five); the outer frame never changes. */
+.layout-grid {
+  display: grid;
+  height: 100%;
+  grid-template-columns: repeat(var(--_cols, var(--layout-columns)), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--_rows, var(--layout-rows)), minmax(0, 1fr));
+  gap: var(--layout-gutter);
+}
+.layout-slot {
+  position: relative;
+  grid-column: var(--_col, 1 / -1);
+  grid-row: var(--_row, 1 / -1);
+  min-width: 0;
+  min-height: 0;
+}
+/* the grid shown, for checking a page against it */
+.layout-page[data-show~='grid'] .layout-body::after {
+  content: '';
+  position: absolute;
+  z-index: 9;
+  inset: 0;
+  pointer-events: none;
+  --_w: calc((100% - 11 * var(--layout-gutter)) / 12);
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-accent) 12%, transparent) 0,
+    color-mix(in srgb, var(--color-accent) 12%, transparent) var(--_w),
+    transparent var(--_w),
+    transparent calc(var(--_w) + var(--layout-gutter))
+  );
+}

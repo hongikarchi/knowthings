@@ -1,0 +1,818 @@
+/* Topic: 알림과 피드백 (Feedback). One marked block per component. Semantic roles only.
+   Overlays (modal, alert dialog, bottom sheet) are <dialog class="ui-layer ..."> when live
+   and the same classes on a <div data-static> when drawn in place as a specimen.
+   A message sits near what it is about. A state colour always comes with a sign, and no message
+   carries a coloured bar on its left edge. */
+
+/* ===== toast · 토스트 =====
+   Figma: Feedback / Toast   Type=Neutral|Success|Danger
+   A small surface that floats: a hairline, the middle radius, the one shadow, its words at weight 500 in ink. A type
+   adds its sign before the words, and only the sign takes the state colour. */
+.ui-toast-region {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: 2.375rem;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+.ui-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 3rem;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-float);
+  font-size: var(--type-label);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: auto;
+  animation: ui-rise var(--motion-slow) var(--motion-ease);
+}
+.ui-toast > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-toast[data-type='success'] > .ui-icon {
+  color: var(--color-ok);
+}
+.ui-toast[data-type='danger'] > .ui-icon {
+  color: var(--color-danger);
+}
+.ui-toast.is-leaving,
+.ui-snackbar.is-leaving {
+  animation: ui-sink var(--motion-fast) ease-in forwards;
+}
+.ui-toast[data-static],
+.ui-snackbar[data-static] {
+  animation: none;
+  box-shadow: none;
+}
+/* a toast shown on its own (the React component), outside a region: where the region would put it.
+   translate, not transform, so the rise animation still moves it. */
+.ui-toast:not([data-static], .ui-toast-region > *) {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: 2.375rem;
+  translate: -50% 0;
+}
+
+/* ===== snackbar · 스낵바 =====
+   Figma: Feedback / Snackbar   Action=True|False
+   The toast's surface, wider, with one answer at its end: a small filled button, the one thing to press. */
+.ui-snackbar-region {
+  position: fixed;
+  z-index: 60;
+  left: var(--space-5);
+  bottom: 2.375rem;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-2);
+}
+.ui-snackbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-width: 18rem;
+  min-height: 3rem;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-float);
+  font-size: var(--type-label);
+  font-weight: 500;
+  line-height: 1.4;
+  animation: ui-rise var(--motion-slow) var(--motion-ease);
+}
+.ui-snackbar[data-static] {
+  min-width: 0;
+  width: 100%;
+}
+/* the answer sits a step nearer the edge than the words do */
+.ui-snackbar__action {
+  flex: none;
+  min-height: 1.75rem;
+  margin-right: calc(-1 * var(--space-2));
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-s);
+  background: var(--color-cta);
+  color: var(--color-on-cta);
+  font-size: var(--type-small);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background var(--motion-fast);
+}
+.ui-snackbar__action:hover {
+  background: var(--color-cta-hover);
+}
+.ui-snackbar__action:active {
+  background: color-mix(in srgb, var(--color-cta) 80%, var(--color-surface));
+}
+
+/* ===== banner · 배너 =====
+   Figma: Feedback / Banner   Type=Info|Success|Warn|Danger  Ground=Quiet|Tinted  Action=True|False
+   A hairline box on the surface at the middle radius. The sign takes the state colour; the notice is ink at weight
+   500, the line under it quiet. Quiet, the usual one, has no ground of its own: the sign and the words say which kind
+   it is. Tinted lays the state's palest ground over the surface, for what must not be read past; the line under the
+   notice is then one grey darker. No bar on the left edge. The action is a text button under the notice; the cross stands at the end. */
+.ui-banner {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+  --_tone: var(--color-info);
+  --_ground: var(--color-info-subtle);
+  --_quiet: var(--color-ink-3);
+}
+.ui-banner[data-type='success'] {
+  --_tone: var(--color-ok);
+  --_ground: var(--color-ok-subtle);
+}
+.ui-banner[data-type='warn'] {
+  --_tone: var(--color-warn);
+  --_ground: var(--color-warn-subtle);
+}
+.ui-banner[data-type='danger'] {
+  --_tone: var(--color-danger);
+  --_ground: var(--color-danger-subtle);
+}
+.ui-banner[data-ground='tinted'] {
+  --_quiet: var(--color-ink-2);
+  background-image: linear-gradient(
+    var(--_ground),
+    var(--_ground)
+  ); /* look: ok, one flat colour over the surface */
+}
+.ui-banner > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.125rem;
+  color: var(--_tone);
+}
+.ui-banner__text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.45;
+}
+.ui-banner__text b {
+  display: block;
+  font-weight: 500;
+}
+.ui-banner__text span {
+  color: var(--_quiet);
+}
+.ui-banner__action {
+  border-radius: 0.125rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--color-ink-4);
+  text-underline-offset: 0.25em;
+  white-space: nowrap;
+}
+.ui-banner__action:hover {
+  text-decoration-color: currentColor;
+}
+.ui-banner__action:active {
+  color: var(--color-ink-2);
+}
+.ui-banner__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: -0.125rem 0;
+  border-radius: var(--radius-s);
+  color: var(--_quiet);
+  transition: background var(--motion-fast);
+}
+.ui-banner__close .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.ui-banner__close:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-banner__close:active {
+  background: var(--color-press);
+}
+
+/* ===== inline-error · 인라인 오류 =====
+   Figma: Feedback / Inline error   Type=Error|Success|Hint
+   The line under a field, at the help line's size (form.css, .ui-help). An error is the danger colour, sign and
+   words, as the field's own edge is; a success keeps its words quiet and only its tick takes the state colour; a
+   hint is the quiet help line with no sign. */
+.ui-inline-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 1.25rem;
+  font-size: var(--type-body);
+  line-height: 1.4;
+  color: var(--color-danger);
+}
+.ui-inline-error .ui-icon {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.ui-inline-error[data-type='success'],
+.ui-inline-error[data-type='hint'] {
+  color: var(--color-ink-3);
+}
+.ui-inline-error[data-type='success'] .ui-icon {
+  color: var(--color-ok);
+}
+
+/* ===== badge · 뱃지 =====
+   Figma: Feedback / Badge   Type=Count|Dot  Tone=Strong|Neutral|Danger
+   A count in a small pill, in tabular figures of the text face at weight 500: near-black, the
+   quiet ground, or filled with the danger colour. The point colour is not a
+   notification colour. */
+.ui-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1rem;
+  height: 1rem;
+  padding: 0 0.25rem;
+  background: var(--color-cta);
+  color: var(--color-on-cta);
+  border-radius: var(--radius-pill);
+  font-size: var(--type-small);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.ui-badge[data-tone='neutral'] {
+  background: var(--color-hover);
+  color: var(--color-ink-2);
+}
+.ui-badge[data-tone='danger'] {
+  background: var(--color-danger);
+  color: var(--color-on-cta);
+}
+.ui-badge[data-type='dot'] {
+  min-width: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  padding: 0;
+}
+.ui-badge[data-type='dot'][data-tone='neutral'] {
+  background: var(--color-ink-3);
+}
+/* a badge pinned to the corner of what it counts */
+.ui-badge-anchor {
+  position: relative;
+  display: inline-flex;
+}
+.ui-badge-anchor > .ui-badge {
+  position: absolute;
+  top: -0.375rem;
+  right: -0.375rem;
+  box-shadow: 0 0 0 0.125rem var(--color-surface);
+}
+.ui-badge-anchor > .ui-badge[data-type='dot'] {
+  top: -0.125rem;
+  right: -0.125rem;
+}
+
+/* ===== tooltip · 툴팁 =====
+   Figma: Feedback / Tooltip   Side=Top|Bottom|Right|Left
+   One short line, small, on the action colour with even room around it; its arrow is a small square turned on its
+   corner, half under the box. */
+.ui-tooltip-anchor {
+  position: relative;
+  display: inline-flex;
+}
+.ui-tooltip {
+  --_off: 0.5rem; /* from the trigger to the box */
+  --_tip: 0.5rem;
+  position: absolute;
+  z-index: 25;
+  padding: 0.375rem var(--space-3);
+  background: var(--color-cta);
+  color: var(--color-on-cta);
+  border-radius: var(--radius-s);
+  font-size: var(--type-small);
+  line-height: 1.35;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-fast);
+}
+.ui-tooltip::after {
+  content: '';
+  position: absolute;
+  width: var(--_tip);
+  height: var(--_tip);
+  border-radius: calc(var(--radius-s) / 4);
+  background: var(--color-cta);
+  transform: rotate(45deg);
+}
+.ui-tooltip[data-side='top'] {
+  left: 50%;
+  bottom: calc(100% + var(--_off));
+  transform: translateX(-50%);
+}
+.ui-tooltip[data-side='bottom'] {
+  left: 50%;
+  top: calc(100% + var(--_off));
+  transform: translateX(-50%);
+}
+.ui-tooltip:is([data-side='top'], [data-side='bottom'])::after {
+  left: calc(50% - var(--_tip) / 2);
+}
+.ui-tooltip[data-side='top']::after {
+  bottom: calc(var(--_tip) / -2 + 1px);
+}
+.ui-tooltip[data-side='bottom']::after {
+  top: calc(var(--_tip) / -2 + 1px);
+}
+.ui-tooltip[data-side='right'] {
+  left: calc(100% + var(--_off));
+  top: 50%;
+  transform: translateY(-50%);
+}
+.ui-tooltip[data-side='left'] {
+  right: calc(100% + var(--_off));
+  top: 50%;
+  transform: translateY(-50%);
+}
+.ui-tooltip:is([data-side='right'], [data-side='left'])::after {
+  top: calc(50% - var(--_tip) / 2);
+}
+.ui-tooltip[data-side='right']::after {
+  left: calc(var(--_tip) / -2 + 1px);
+}
+.ui-tooltip[data-side='left']::after {
+  right: calc(var(--_tip) / -2 + 1px);
+}
+.ui-tooltip-anchor:hover > .ui-tooltip,
+.ui-tooltip-anchor:focus-within > .ui-tooltip,
+.ui-tooltip[data-show='true'] {
+  opacity: 1;
+}
+.ui-tooltip-anchor[data-off='true'] > .ui-tooltip {
+  opacity: 0;
+}
+.ui-tooltip[data-static] {
+  position: relative;
+  display: inline-block;
+  inset: auto;
+  transform: none;
+  opacity: 1;
+  margin: 0.375rem;
+}
+
+/* ===== popover · 팝오버 =====
+   Figma: Feedback / Popover   Side=Bottom|Top
+   The floating surface under its trigger (ui.css: hairline, the middle radius, the one shadow, a small step away),
+   with a wide even margin inside. The title is weight 500 at the body size; what follows is the caller's controls,
+   a role gap apart. No arrow. */
+.ui-popover-anchor {
+  position: relative;
+  display: inline-flex;
+}
+.ui-popover {
+  min-width: 16rem;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.ui-popover[hidden] {
+  display: none;
+}
+.ui-popover__title {
+  font-size: var(--type-body);
+  font-weight: 500;
+  line-height: 1.4;
+}
+.ui-popover__row {
+  display: flex;
+  gap: var(--space-2);
+}
+/* an address or a code shown to be copied is set in the mono face */
+.ui-popover__row .ui-input {
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  font-size: var(--type-label);
+}
+/* under a finger a field here takes the field's touch size (type/input-touch, as the well of form.css), so iOS Safari does not zoom */
+@media (pointer: coarse) {
+  .ui-popover__row .ui-input {
+    font-size: var(--type-input-touch);
+  }
+}
+
+/* ===== modal · 모달 =====
+   Figma: Feedback / Modal   Size=M|S|L
+   A surface at the middle radius with a hairline and the one shadow, a wide even margin
+   inside. Head, body and foot are spaced, not ruled: the title at weight 600 with the close button in the corner, the
+   body, then the answers at the foot's end. */
+.ui-modal {
+  width: 26rem;
+  border-radius: var(--radius-m);
+}
+.ui-modal[data-size='s'] {
+  width: 20rem;
+}
+/* l holds a diff: two right-hand columns of the frame wide (2 x --screen-aside); .ui-layer's max-width
+   keeps it inside the window */
+.ui-modal[data-size='l'] {
+  width: calc(2 * var(--screen-aside));
+}
+dialog.ui-modal[open],
+dialog.ui-alert-dialog[open] {
+  animation: ui-rise var(--motion-slow) var(--motion-ease);
+}
+.ui-modal[data-static],
+.ui-alert-dialog[data-static],
+.ui-bottom-sheet[data-static] {
+  position: static;
+  box-shadow: none;
+  animation: none;
+}
+.ui-modal__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-5) 0;
+}
+.ui-modal__head h2 {
+  font-size: var(--type-title);
+  font-weight: 600;
+  line-height: 1.3;
+}
+/* the close button sits in the corner, outside the title's line */
+.ui-modal__head > .ui-button {
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0;
+  color: var(--color-ink-3);
+}
+.ui-modal__head > .ui-button:hover {
+  color: var(--color-ink);
+}
+.ui-modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+.ui-modal__body > p {
+  color: var(--color-ink-3);
+}
+.ui-modal__foot {
+  display: flex;
+  flex-wrap: wrap; /* three answers in a narrow dialog go onto a second line, none is cut off */
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: 0 var(--space-5) var(--space-5);
+}
+
+/* a modal or alert dialog drawn by a React component: a <div> in place, fixed to the middle of the window
+   over a scrim of its own (the sibling __scrim), since only a <dialog> opened with showModal() has ::backdrop */
+.ui-modal:not(dialog, [data-static]),
+.ui-alert-dialog:not(dialog, [data-static]) {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  height: fit-content;
+  margin: auto;
+  overflow: auto;
+  animation: ui-rise var(--motion-slow) var(--motion-ease);
+}
+/* Keep the actions available throughout a long preview. */
+.ui-modal[data-size='l'][role='dialog']:not([data-static]) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.ui-modal[data-size='l'][role='dialog'] > .ui-modal__body {
+  overflow: auto;
+}
+.ui-modal[data-size='l'][role='dialog'] > .ui-modal__body > * {
+  flex-shrink: 0;
+}
+.ui-modal[data-size='l'][role='dialog'] > .ui-modal__foot {
+  padding-top: var(--space-3);
+  border-top: var(--line-hair) solid var(--color-line);
+}
+.ui-modal__scrim,
+.ui-alert-dialog__scrim,
+.ui-bottom-sheet__scrim {
+  position: fixed;
+  z-index: 49;
+  inset: 0;
+  background: var(--color-scrim);
+  animation: ui-fade var(--motion-slow);
+}
+
+/* ===== alert-dialog · 다이얼로그 =====
+   Figma: Feedback / Alert dialog   Tone=Neutral|Danger
+   The same dialog, small: one question at weight 600, a quiet line under it, and two answers at the foot's end.
+   Its text starts at the left, as the dialog's does. The answer that carries out a destructive question
+   (Tone=Danger) is the button's Danger filled, the one place a filled red button stands; a primary button left in
+   such a dialog is drawn the same, so a dialog written before that variant keeps its filled confirm. */
+.ui-alert-dialog {
+  width: 24rem;
+  padding: var(--space-5);
+  border-radius: var(--radius-m);
+}
+.ui-alert-dialog h2 {
+  font-size: var(--type-title);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.ui-alert-dialog p {
+  margin-top: var(--space-2);
+  color: var(--color-ink-3);
+}
+.ui-alert-dialog__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.ui-alert-dialog[data-tone='danger'] .ui-button[data-variant='primary'] {
+  background: var(--color-danger);
+  color: var(--color-on-cta);
+}
+.ui-alert-dialog[data-tone='danger'] .ui-button[data-variant='primary']:hover {
+  background: color-mix(in srgb, var(--color-danger) 88%, var(--color-ink));
+}
+.ui-alert-dialog[data-tone='danger'] .ui-button[data-variant='primary']:active {
+  background: color-mix(in srgb, var(--color-danger) 76%, var(--color-ink));
+}
+
+/* ===== bottom-sheet · 바텀시트 =====
+   Figma: Feedback / Bottom sheet   Type=Actions|Content
+   A phone's whole width: no width of its own and none of .ui-layer's window margin. The catalogue's samples give
+   it a phone's width (the frames at the end of this file). The dialog's surface standing on the bottom edge: the
+   middle radius on its two top corners, a short quiet handle, the title at weight 600 as a dialog's, a quiet line
+   or a column of rows a finger high under it. Its text starts at the left, as the dialog's does. */
+.ui-bottom-sheet {
+  width: 100%;
+  max-width: none;
+  padding: 0 var(--space-2) var(--space-2);
+  border-bottom: 0;
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+}
+/* a <dialog> opened by UI.init, or a <div> drawn in place by a React component over its sibling __scrim */
+dialog.ui-bottom-sheet,
+.ui-bottom-sheet:not(dialog, [data-static]) {
+  position: fixed;
+  inset: auto 0 0 0;
+  margin: 0 auto;
+}
+.ui-bottom-sheet:not(dialog, [data-static]) {
+  z-index: 50;
+  overflow: auto;
+}
+dialog.ui-bottom-sheet[open],
+.ui-bottom-sheet:not(dialog, [data-static]) {
+  animation: ui-sheet-up var(--motion-slow) var(--motion-ease);
+}
+dialog.ui-bottom-sheet.is-closing {
+  animation: ui-sheet-up var(--motion-fast) ease-in reverse forwards;
+}
+@keyframes ui-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+.ui-bottom-sheet__handle {
+  display: block;
+  width: 3rem;
+  height: 0.375rem;
+  margin: var(--space-3) auto var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--color-press);
+}
+.ui-bottom-sheet__title {
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  font-size: var(--type-title);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.ui-bottom-sheet .ui-opt {
+  min-height: var(--size-hit-touch);
+  padding: 0 var(--space-2);
+}
+.ui-bottom-sheet .ui-opt:first-of-type {
+  margin-top: var(--space-1);
+}
+.ui-bottom-sheet__text {
+  padding: 0 var(--space-2) var(--space-3);
+  color: var(--color-ink-3);
+}
+
+/* ===== coach-mark · 코치마크 =====
+   Figma: Feedback / Coach mark   Side=Bottom|Top
+   A floating surface with the popover's even margin: the title at weight 600, what it says in the second ink, then one
+   line with the step, small and quiet in tabular figures, at its start and the answers at its end. The point colour
+   marks "here, now": the ring around the target and the dot that invites. */
+.ui-coach-mark {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'title title'
+    'text text'
+    'step foot';
+  align-items: center;
+  column-gap: var(--space-3);
+  width: 18rem;
+  max-width: 100%;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-float);
+}
+.ui-coach-mark__step {
+  grid-area: step;
+  margin-top: var(--space-4);
+  font-size: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+.ui-coach-mark__title {
+  grid-area: title;
+  font-weight: 600;
+}
+.ui-coach-mark__text {
+  grid-area: text;
+  margin-top: var(--space-1);
+  color: var(--color-ink-2);
+}
+.ui-coach-mark__foot {
+  grid-area: foot;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+/* the live tour: a transparent full-window dialog, a hole around the target, and the card */
+dialog.ui-coach-tour {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  overflow: hidden;
+}
+dialog.ui-coach-tour::backdrop {
+  background: transparent;
+}
+.ui-coach-tour__hole {
+  position: absolute;
+  border-radius: var(--radius-s);
+  box-shadow:
+    0 0 0 100vmax var(--color-scrim),
+    0 0 0 2px var(--color-accent);
+  transition: all var(--motion-slow) var(--motion-ease);
+}
+.ui-coach-tour .ui-coach-mark {
+  position: absolute;
+  transition:
+    left var(--motion-slow) var(--motion-ease),
+    top var(--motion-slow) var(--motion-ease);
+}
+/* the dot that invites a first press: it pulses three times and then rests */
+.ui-coach-beacon {
+  position: relative;
+  display: inline-flex;
+}
+.ui-coach-beacon::after {
+  content: '';
+  position: absolute;
+  top: -0.25rem;
+  right: -0.25rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 0 var(--color-accent-muted);
+  animation: ui-beacon 1.6s ease-out 3;
+}
+@keyframes ui-beacon {
+  from {
+    box-shadow: 0 0 0 0 var(--color-accent);
+  }
+  to {
+    box-shadow: 0 0 0 0.5rem transparent;
+  }
+}
+
+/* frames for the samples of this topic: the tiny overlay diagrams */
+.demo-fb-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+/* a bottom sheet in the catalogue is a phone's width: the still specimen (render) and the one the stage opens */
+.ui-bottom-sheet[data-static],
+.demo-fb-sheet {
+  width: 24rem;
+  max-width: 100%;
+}
+.demo-mini [data-at='toast'] {
+  left: 50%;
+  bottom: 0.5rem;
+  width: 3rem;
+  height: 0.5625rem;
+  margin-left: -1.5rem;
+}
+.demo-mini [data-at='snackbar'] {
+  left: 0.4375rem;
+  bottom: 0.5rem;
+  width: 4.25rem;
+  height: 0.6875rem;
+}
+.demo-mini [data-at='snackbar-action'] {
+  left: 3.5rem;
+  bottom: 0.6875rem;
+  width: 0.875rem;
+  height: 0.3125rem;
+}
+.demo-mini [data-at='modal'] {
+  left: 18%;
+  top: 16%;
+  width: 64%;
+  height: 68%;
+}
+.demo-mini [data-at='modal-button'] {
+  right: 22%;
+  bottom: 22%;
+  width: 1rem;
+  height: 0.375rem;
+}
+.demo-mini [data-at='alert'] {
+  left: 26%;
+  top: 28%;
+  width: 48%;
+  height: 44%;
+}
+.demo-mini [data-at='alert-button'] {
+  right: 30%;
+  bottom: 33%;
+  width: 0.75rem;
+  height: 0.3125rem;
+}
+.demo-mini [data-at='sheet'] {
+  left: 14%;
+  bottom: -1px;
+  width: 72%;
+  height: 56%;
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+}
+.demo-mini [data-at='sheet-handle'] {
+  left: 50%;
+  top: 50%;
+  width: 1rem;
+  height: 0.125rem;
+  margin-left: -0.5rem;
+  background: var(--color-press);
+}
+.demo-fb-coach {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.demo-fb-coach .ui-coach-mark {
+  width: 10.25rem;
+  padding: var(--space-2) var(--space-3);
+}
+.demo-fb-coach .ui-coach-mark__foot {
+  margin-top: var(--space-2);
+}

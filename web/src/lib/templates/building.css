@@ -1,0 +1,75 @@
+/* building: the left four columns (x 60 to 404 pt), every set on a fixed line (DESIGN.md:54-60).
+   Tops are px from the content's top (y 193 pt): (y - 193) x 1920 / 1191. */
+.template-building__shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      to right,
+      rgba(21, 18, 15, 0.78) 0,
+      rgba(21, 18, 15, 0.5) 30%,
+      rgba(21, 18, 15, 0) 52%
+    ),
+    linear-gradient(
+      to bottom,
+      rgba(21, 18, 15, 0.72) 0,
+      rgba(21, 18, 15, 0.2) 26%,
+      rgba(21, 18, 15, 0) 60%
+    );
+} /* the top-down part is build.py:447; the side part is by eye, the source's is a Figma layer */
+.template-building__text {
+  position: absolute;
+  left: 0;
+  top: -6.4px;
+  width: 356.3px;
+  color: var(--color-ink);
+} /* body at y 189, 221 wide */
+.template-building__facts {
+  position: absolute;
+  left: 0;
+  top: 82.2px;
+  width: 356.3px;
+} /* head at y 244, last rule on y 328 */
+.template-building__facts .layout-facts__head {
+  padding-bottom: 8.7px;
+}
+.template-building__keymap {
+  position: absolute;
+  right: 0;
+  top: -6.4px;
+  width: 166.1px;
+  height: 224px;
+} /* right edge on x 404, top on the body's top */
+.template-building__keymap .layout-drawing {
+  border-style: dashed;
+}
+.template-building__plan-name {
+  position: absolute;
+  left: 0;
+  top: 249.9px;
+} /* y 348 */
+.template-building__plan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 275.7px;
+  height: 434.3px;
+} /* box 60, 364, 344 wide; 30 lower than the source's 288 pt, see the pictures */
+/* two of 167 x 110 at x 60 and 237. The source sets their bottoms on y 782 and hangs the captions under the content
+   area, where the previous button stands; here the captions end on y 782 and the pictures and the plan above them
+   give up the caption's 30 (README, "The strip under the content"). The 20 pt between plan and pictures stays. */
+.template-building__pictures {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  gap: 16.1px;
+}
+.template-building__pictures .layout-figure {
+  width: 269.2px;
+  height: auto;
+}
+.template-building__pictures .layout-picture {
+  flex: none;
+  height: 177.3px;
+}

@@ -1,0 +1,15 @@
+/* time-axis: one block over all twelve columns and six rows (page 29). The line stands 461 under the content's
+   top; pictures are 188 x 346 (117 x 215 pt), the upper row from 36 under the content's top, the lower row from 36
+   under the line: these lengths are the part's own (layout-axis in parts.a3.css), by eye from page 29.
+   The page sets them here when its pictures have another shape. */
+.template-time-axis .layout-axis {
+  --_pw: 188px;
+  --_ph: 346px;
+  --_y: 461px;
+}
+/* 16:9, derived from the A3 page (no source page): the content area is 744.5 high in place of 949.5 (x 0.784), so
+   the line stands at 361.5 and the pictures are 271 high; they keep A3's width of 188, a gutter apart on eight hours */
+.layout-page[data-frame='wide'].template-time-axis .layout-axis {
+  --_ph: 271px;
+  --_y: 361.5px;
+}

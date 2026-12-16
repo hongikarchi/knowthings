@@ -1,0 +1,151 @@
+/* draw.css: the sheet and the pieces every drawing mark shares. Values come from tokens.draw.css.
+   Inside .draw-sheet one user unit is one paper mm, so a length role is used as calc(n * 1px).
+   A line's weight is its pen tier x the sheet's pen factor (--_k, set by UI.draw.sheet from the
+   scale and the pen rule), kept between the floor and the cap roles. */
+
+:root {
+  --draw-font: var(--raw-font-sans);
+  --draw-font-cad:
+    'Noto Sans KR Variable', 'Malgun Gothic', sans-serif; /* CAD drawings: one face for both scripts */
+}
+
+.draw-sheet {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--draw-paper);
+  font-family: var(--draw-font);
+}
+
+/* a line drawn with a pen tier: --_w is the tier's weight role, --_c its colour role */
+.draw-ln {
+  fill: none;
+  stroke: var(--_c, var(--draw-line-outline));
+  stroke-width: calc(
+    clamp(
+        var(--draw-weight-floor),
+        var(--_w, var(--draw-weight-outline)) * var(--_k, 1),
+        var(--draw-weight-cap)
+      ) *
+      1px
+  );
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+}
+.draw-fill {
+  fill: var(--_f, var(--draw-ground));
+  stroke: none;
+}
+.draw-poche {
+  fill: var(--draw-line-cut);
+  stroke: none;
+}
+.draw-edge {
+  fill: none;
+  stroke: var(--draw-site-edge);
+  stroke-width: calc(var(--draw-dash-site-w) * 1px);
+  stroke-dasharray: calc(var(--draw-dash-site-on) * 1px) calc(var(--draw-dash-site-off) * 1px);
+}
+
+/* what a sample mark points at (UI.draw.sheet's ground): a few quiet lines, no fills or patterns (issue #318) */
+.draw-sheet > svg.draw-ground :is(.draw-ln, .draw-build-ln) {
+  stroke: var(--draw-line-faint);
+  stroke-width: calc(max(var(--draw-weight-floor), var(--draw-weight-build-context)) * 1px);
+}
+.draw-sheet > svg.draw-ground :is(.draw-build-area, .draw-build-hatch, .draw-fill) {
+  display: none;
+}
+
+/* a part of a drawing switched off by the reader (building.ts, layer) */
+.draw-sheet [data-layer][data-off] {
+  display: none;
+}
+/* said on the screen while a part is off, before anyone prints; never on the paper */
+.draw-tx.draw-off-note {
+  display: none;
+  font-size: calc(var(--draw-text-note) * 1px);
+  dominant-baseline: central;
+}
+.draw-sheet:has([data-layer][data-off]) .draw-tx.draw-off-note {
+  display: inline;
+}
+@media print {
+  .draw-sheet [data-layer][data-print='always'] {
+    display: inline;
+  }
+  .draw-sheet .draw-off-note {
+    display: none !important;
+  }
+}
+
+/* text on paper: the ink role, no halo or box behind it (the office rule: move the text instead) */
+.draw-tx {
+  fill: var(--_ink, var(--draw-ink));
+  font-family: var(--_face, var(--draw-font));
+  font-weight: var(--_light, 400);
+  letter-spacing: 0;
+  dominant-baseline: alphabetic;
+}
+.draw-tx[data-anchor='middle'] {
+  text-anchor: middle;
+}
+.draw-tx[data-anchor='end'] {
+  text-anchor: end;
+}
+.draw-tx[data-w='bold'] {
+  font-weight: 600;
+}
+
+/* the letters of every mark: the light face in the building drawings' ink. The site plan's marks and the deck's take
+   the same as the CAD drawing's (issue #318), so the system has one look */
+.draw-dimension,
+.draw-level-mark,
+.draw-grid-bubble,
+.draw-section-mark,
+.draw-callout,
+.draw-key-map,
+.draw-use-side,
+.draw-key[data-medium='firm'],
+.draw-line-type,
+.draw-note-leader,
+.draw-material,
+.draw-revision-table,
+.draw-building-view,
+.draw-title-block,
+.draw-sheet-frame,
+.draw-room-name,
+.draw-view-title,
+.draw-leader-label,
+.draw-key,
+.draw-caption,
+.draw-north-arrow,
+.draw-scale-bar,
+.draw-north-scale-pair,
+.draw-place-mark,
+.draw-sequence-mark,
+.draw-stage-point,
+.draw-entry-mark {
+  --_ink: var(--draw-build-ink);
+  --_face: var(--draw-font-cad);
+  --_light: 300;
+}
+
+/* on a deck or a board, which the drawing set has no answer for, the face keeps its regular weight: read on a screen,
+   small, the light one is too weak there */
+.draw-place-mark,
+.draw-sequence-mark,
+.draw-stage-point,
+.draw-scale-bar:not([data-medium='cad-sheet']),
+.draw-north-scale-pair,
+.draw-key:not([data-medium='firm']),
+.draw-leader-label:not([data-medium='firm']),
+.draw-caption,
+.draw-view-title[data-form='deck'],
+.draw-entry-mark[data-medium='deck'] {
+  --_light: 400;
+}
+
+/* marks share the mark ink; a mark's own stylesheet adds only its shape */
+.draw-sheet [data-mark] {
+  color: var(--draw-mark-ink);
+}

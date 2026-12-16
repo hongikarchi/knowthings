@@ -1,0 +1,127 @@
+{
+  "name": "web",
+  "description": "A web app: Vite, React and TypeScript (strict), with tokens, components, pages and lib.",
+  "language": "typescript",
+  "detect": {
+    "dependencies": ["react", "vite"],
+    "looksLike": {
+      "all": [".html"],
+      "any": [".css", ".scss", ".js", ".mjs", ".jsx", ".ts", ".tsx"],
+      "say": "it holds .html with .css or .js files and no package.json"
+    }
+  },
+  "looseCode": [
+    {
+      "extensions": [".html", ".css", ".scss", ".js", ".jsx", ".ts", ".tsx"],
+      "say": "In a web part this is the page's own code, not a tool: the entry becomes `src/main.tsx`, a page goes to `src/pages/`, a component to `src/components/<name>/`, a helper to `src/lib/`.",
+      "choices": "Decide what it is and move it by hand: the entry, a page, a component or a helper. Or state the file in `structure.json`: under `rules.rootFiles` of its part, or under `allow` with the reason."
+    }
+  ],
+  "rootFiles": ["index.html", "vite.config.ts"],
+  "rootFolders": ["public"],
+  "strictRoot": true,
+  "folders": {
+    "src": {
+      "folders": ["tokens", "components", "pages", "lib"],
+      "files": ["main.tsx", "App.tsx", "App.css", "App.test.tsx"]
+    }
+  },
+  "units": {
+    "src/components": {
+      "main": "{Pascal}.tsx",
+      "test": "{Pascal}.test.tsx"
+    }
+  },
+  "naming": {
+    "capitals": {
+      "under": "src",
+      "extensions": [".tsx", ".jsx"],
+      "rename": ["src/components", "src/pages"]
+    },
+    "asPublished": ["public/fonts"]
+  },
+  "places": {
+    "fonts": "public/fonts",
+    "media": "public/images"
+  },
+  "mediaOutside": ["src"],
+  "discouraged": [
+    {
+      "under": "src",
+      "extensions": [".js", ".jsx", ".cjs", ".mjs"],
+      "say": "A JavaScript file in a TypeScript project: convert it."
+    }
+  ],
+  "sorted": [
+    {
+      "extensions": [".css", ".scss"],
+      "match": "^(tokens?|variables?|vars|colou?rs?|theme|typography|spacing|fonts?)$",
+      "to": "src/tokens",
+      "why": "colour, type and spacing values live in src/tokens"
+    }
+  ],
+  "aliases": {
+    "components": "src/components",
+    "component": "src/components",
+    "ui": "src/components",
+    "pages": "src/pages",
+    "views": "src/pages",
+    "screens": "src/pages",
+    "routes": "src/pages",
+    "lib": "src/lib",
+    "utils": "src/lib",
+    "util": "src/lib",
+    "helpers": "src/lib",
+    "hooks": "src/lib",
+    "services": "src/lib",
+    "api": "src/lib",
+    "store": "src/lib",
+    "stores": "src/lib",
+    "types": "src/lib",
+    "assets": "public",
+    "static": "public",
+    "images": "public/images",
+    "img": "public/images",
+    "fonts": "public/fonts",
+    "e2e": "tests",
+    "__tests__": "tests"
+  },
+  "aliasRoots": ["src"],
+  "notes": [
+    {
+      "file": "docs/DESIGN.md",
+      "match": "Design system: not set",
+      "say": "Design system: not set. Screens beyond a skeleton wait for it."
+    }
+  ],
+  "init": {
+    "emptyFolders": ["src/lib", "public/fonts"],
+    "packages": {
+      "prod": ["react", "react-dom"],
+      "dev": [
+        "@types/react",
+        "@types/react-dom",
+        "@vitejs/plugin-react",
+        "prettier",
+        "typescript",
+        "vite",
+        "vitest"
+      ]
+    },
+    "notes": {
+      "ignored": ["node_modules/", "dist/", "coverage/"],
+      "read": ["| How it looks | `docs/DESIGN.md` |"],
+      "rules": [
+        "- **Look.** Every colour, size and gap comes from `src/tokens`; none is invented. `docs/DESIGN.md` says whether a design system is set: until it is, build no screen beyond a skeleton.",
+        "- Before a pull request: `npm run check`."
+      ],
+      "environment": "Node 22 or newer. `npm install`, then `npm run dev`. The commands are the `scripts` of `package.json`.",
+      "checkStructure": "`npm run check:structure`",
+      "checkAll": "`npm run check`",
+      "skillValues": "Design system: `design-system.json`, once one is added."
+    }
+  },
+  "commands": {
+    "design-system": "design-system.mjs"
+  }
+}

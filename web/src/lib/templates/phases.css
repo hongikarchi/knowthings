@@ -1,0 +1,24 @@
+/* phases: the map box on columns 1 to 5 over all rows; the pictures on columns 6 to 9 and the stages on columns
+   10 to 12, a stage of three on two rows (page 28). */
+/* the stage marks on the map: a level leader 80 pt long with its dot on the place (h.draw "leader"), the mark, the stage's name, 56 apart, the marks 440 right of the
+   box's left edge and the first 278 under its top: by eye from page 28, where each name stands at its own place */
+.template-phases__marks {
+  position: absolute;
+  left: 298px;
+  top: 268px;
+  display: flex;
+  flex-direction: column;
+  gap: 35.7px;
+}
+.template-phases__mark {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+/* 16:9, derived from the A3 page (no source page): pictures on columns 6 to 8 and stages on 9 to 12 (phases.ts); the
+   bands are lower, so a stage's head stands on its band's top line and the point on the head's middle, in place of
+   A3's 50 down */
+.layout-page[data-frame='wide'].template-phases .layout-phase {
+  --_y: calc(var(--layout-type-head) * var(--layout-leading-head) / 2);
+}

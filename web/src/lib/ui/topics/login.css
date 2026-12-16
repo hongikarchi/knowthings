@@ -1,0 +1,822 @@
+/* Topic: 로그인 (Login). One marked block per component. Semantic roles only.
+   Fields reuse the atoms of the Form topic (.ui-label, .ui-input, .ui-help, .ui-checkbox), the
+   message line of Feedback (.ui-inline-error) and .ui-button, .ui-link, .ui-tag of Basics.
+   A piece here always adds its own class beside the borrowed one and styles only that. */
+
+/* ===== login-form · 로그인 폼 =====
+   Figma: Login / Login form   Density=Regular|Compact  State=Default|Error
+   The text field's gaps: a name over its well, a wide step between the fields, the primary button as wide as they are.
+   Compact has no names above: the two fields share an edge and a message sits inside its field. */
+.ui-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  min-width: 0;
+}
+.ui-login-form__field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ui-login-form__input::-ms-reveal {
+  display: none;
+}
+.ui-login-form__submit {
+  width: 100%;
+  margin-top: var(--space-1);
+}
+.ui-login-form[data-density='compact'] {
+  gap: 0;
+}
+.ui-login-form[data-density='compact'] .ui-login-form__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ui-login-form[data-density='compact'] .ui-login-form__field:first-child .ui-login-form__input {
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+}
+/* the second field gives up its top edge instead of lying over the first: two targets never overlap */
+.ui-login-form[data-density='compact']
+  .ui-login-form__field
+  + .ui-login-form__field
+  .ui-login-form__input {
+  border-top-width: 0;
+  border-radius: 0 0 var(--radius-s) var(--radius-s);
+}
+.ui-login-form[data-density='compact']
+  .ui-login-form__input:is(:hover, :focus, [aria-invalid='true']) {
+  position: relative;
+  z-index: 1;
+}
+.ui-login-form[data-density='compact'] .ui-login-form__error {
+  position: absolute;
+  z-index: 2;
+  top: var(--line-strong);
+  bottom: var(--line-strong);
+  right: var(--space-2);
+  padding-left: var(--space-2);
+  background: var(--color-surface);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.ui-login-form[data-density='compact'] .ui-login-form__submit {
+  margin-top: var(--space-2);
+}
+
+/* ===== single-column-frame · 한 단 틀 =====
+   Figma: Login / Single-column frame   Form=Pc|Phone|Auto
+   The frame of a screen that does one thing (sign in, sign up, a new password, joining a project, allowing an AI),
+   after the office's account site: one column --screen-column wide with its padding (--space-5) inside, centred and
+   set down from the top by 12% of the window's height on a wide screen, 6% on a phone. What a page puts in it is
+   stacked one wide gap (--space-5) apart: a heading first, then the form, then a quiet foot line.
+   Unlike app-frame the page itself scrolls, so a column under a phone's keyboard still reaches its button.
+   `auto` is the phone form below --screen-pc-from, as app-frame: a media query cannot read a role, so the width is
+   written in rem (64rem = 1024px) and SingleColumnFrame.test.tsx holds it to the role. In the phone form a button and
+   a field take a finger's height (--size-hit-touch); text typed into a field is already --type-input-touch under a
+   finger (form.css). On a phone the frame keeps clear of the notch (the safe-area insets, with viewport-fit=cover). */
+.ui-single-column-frame {
+  --_top: 0.12;
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0)
+    env(safe-area-inset-left, 0);
+  background: var(--color-ground);
+}
+.ui-single-column-frame__column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--screen-column);
+  margin: calc(var(--_top) * 100vh) auto 0;
+  padding: var(--space-5);
+}
+/* the product's own mark: a square one its side, a wide one its height */
+.ui-single-column-frame__logo > * {
+  display: block;
+  width: auto;
+  height: var(--size-logo);
+  max-width: 100%;
+}
+.ui-single-column-frame__heading {
+  margin: 0;
+  font-size: var(--type-display);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.ui-single-column-frame__foot {
+  margin: 0;
+  color: var(--color-ink-3);
+  font-size: var(--type-body);
+}
+/* the phone form: forced, or auto below --screen-pc-from (written twice, as app-frame's) */
+.ui-single-column-frame[data-form='phone'] {
+  --_top: 0.06;
+}
+.ui-single-column-frame[data-form='phone'] :is(.ui-button, .ui-input:not(textarea)) {
+  min-height: var(--size-hit-touch);
+}
+@media (width < 64rem) {
+  .ui-single-column-frame[data-form='auto'] {
+    --_top: 0.06;
+  }
+  .ui-single-column-frame[data-form='auto'] :is(.ui-button, .ui-input:not(textarea)) {
+    min-height: var(--size-hit-touch);
+  }
+}
+/* the specimen: the frame at a fifth of its size, the screen's height --_h; the top offset is taken from that height
+   rather than the window's, inside the zoomed column */
+.ui-single-column-frame[data-static] {
+  --_k: 0.2;
+  --_h: 6.25rem;
+  flex: 1 1 0;
+  height: var(--_h);
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+}
+.ui-single-column-frame[data-static][data-form='phone'] {
+  flex: none;
+  width: calc(var(--screen-phone) * var(--_k));
+}
+.ui-single-column-frame[data-static] > .ui-single-column-frame__column {
+  zoom: var(--_k);
+  margin-top: calc(var(--_top) * var(--_h) / var(--_k));
+}
+
+/* ===== social-login · 소셜 로그인 =====
+   Figma: Login / Social login   Layout=Stacked|Icons  State=Default|Hover|Connecting|Disabled
+   The button is a .ui-button; the mark is a letter in a circle, never a brand logo. While it connects the mark is the
+   spinner's open arc and the button is dimmed, as a waiting button is. */
+.ui-social-login-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+.ui-social-login-group[data-layout='icons'] {
+  flex-direction: row;
+  justify-content: center;
+  gap: var(--space-3);
+}
+.ui-social-login {
+  position: relative;
+}
+.ui-social-login[data-layout='stacked'] {
+  width: 100%;
+}
+.ui-social-login[data-layout='icons'] {
+  width: var(--size-control);
+  padding: 0;
+}
+.ui-social-login__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: var(--line-hair) solid currentColor;
+  border-radius: var(--radius-pill);
+  font-size: var(--type-small);
+  font-weight: 600;
+  line-height: 1;
+}
+.ui-social-login[data-layout='stacked'] .ui-social-login__mark {
+  position: absolute;
+  left: var(--space-3);
+  top: 50%;
+  margin-top: -0.625rem;
+}
+.ui-social-login[data-mark='b'] .ui-social-login__mark {
+  background: var(--color-cta);
+  border-color: var(--color-cta);
+  color: var(--color-on-cta);
+}
+.ui-social-login[data-mark='c'] .ui-social-login__mark {
+  border-radius: var(--radius-s);
+}
+.ui-social-login[data-state='connecting'] {
+  cursor: progress;
+  opacity: 0.5;
+}
+.ui-social-login[data-state='connecting'] .ui-social-login__mark {
+  width: 1rem;
+  height: 1rem;
+  background: transparent;
+  color: transparent;
+  border: 1.5px solid var(--color-ink);
+  border-top-color: transparent;
+  border-radius: var(--radius-pill);
+  animation: ui-spin 0.7s linear infinite;
+}
+.ui-social-login[data-state='connecting'][data-layout='stacked'] .ui-social-login__mark {
+  left: 0.875rem;
+  margin-top: -0.5rem;
+}
+.ui-social-login:disabled .ui-social-login__mark,
+.ui-social-login[data-state='disabled'] .ui-social-login__mark {
+  background: transparent;
+  border-color: currentColor;
+  color: inherit;
+}
+/* under a finger a mark alone is a finger wide, so two beside each other do not share their room */
+@media (pointer: coarse) {
+  .ui-social-login[data-layout='icons'] {
+    width: var(--size-hit-touch);
+    min-height: var(--size-hit-touch);
+  }
+}
+
+/* ===== password-field · 비밀번호 필드 =====
+   Figma: Login / Password field   Visible=False|True  State=Default|Focus|Error|Disabled
+   The text field (its name at weight 500, the well with the control edge, the help line) with a small ghost
+   button set into the well's end: the eye in the quiet ink, which takes the hover ground and ink under the pointer
+   and stays ink while the password is shown. */
+.ui-password-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+.ui-password-field[data-state='focus'] {
+  outline: 0;
+}
+.ui-password-field__box {
+  position: relative;
+  display: block;
+}
+.ui-password-field .ui-password-field__input {
+  padding-right: var(--size-control);
+}
+.ui-password-field__input[type='password'] {
+  letter-spacing: 0.1em;
+}
+.ui-password-field__input::-ms-reveal {
+  display: none;
+}
+.ui-password-field__toggle {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  right: var(--space-1);
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-top: -0.875rem;
+  border-radius: calc(var(--radius-s) - 1px);
+  color: var(--color-ink-3);
+  transition:
+    background var(--motion-fast),
+    color var(--motion-fast);
+}
+.ui-password-field__toggle > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-password-field__toggle:hover,
+.ui-password-field__toggle[data-state='hover'] {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-password-field__toggle:active,
+.ui-password-field__toggle[data-state='pressed'] {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-password-field__toggle:focus-visible {
+  outline-offset: -0.0625rem;
+}
+.ui-password-field__toggle[aria-pressed='true'] {
+  color: var(--color-ink);
+}
+.ui-password-field__toggle:disabled {
+  background: transparent;
+  color: var(--color-ink-4);
+  cursor: not-allowed;
+}
+/* a field that is off dims as the text field does; its eye is dimmed with the well */
+.ui-password-field[data-state='disabled'] .ui-password-field__toggle {
+  opacity: 0.5;
+}
+
+/* ===== password-strength · 비밀번호 강도 =====
+   Figma: Login / Password strength   Level=Empty|Weak|Fair|Good|Strong
+   Four round-ended bars drawn as the progress bar, as many filled as the password is strong, and the word in ink at
+   weight 500. Only "weak" changes colour, on its bar. Under them the rules: a hollow ring until one is met, then a
+   tick and its words in ink. */
+.ui-password-strength {
+  --_tone: var(--color-cta);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+.ui-password-strength[data-level='weak'] {
+  --_tone: var(--color-danger);
+}
+.ui-password-strength__meter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.ui-password-strength__bars {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+.ui-password-strength__bars i {
+  height: 0.25rem;
+  background: color-mix(in srgb, var(--color-cta) 16%, transparent);
+  border-radius: var(--radius-pill);
+  transition: background var(--motion-fast);
+}
+.ui-password-strength[data-level='weak'] .ui-password-strength__bars i:nth-child(-n + 1),
+.ui-password-strength[data-level='fair'] .ui-password-strength__bars i:nth-child(-n + 2),
+.ui-password-strength[data-level='good'] .ui-password-strength__bars i:nth-child(-n + 3),
+.ui-password-strength[data-level='strong'] .ui-password-strength__bars i {
+  background: var(--_tone);
+}
+.ui-password-strength__word {
+  flex: none;
+  min-width: 2.25rem;
+  text-align: right;
+  font-size: var(--type-label);
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--color-ink);
+}
+.ui-password-strength[data-level='empty'] .ui-password-strength__word {
+  color: var(--color-ink-3);
+  font-weight: 400;
+}
+.ui-password-strength__rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--type-label);
+  line-height: 1.3;
+  color: var(--color-ink-3);
+}
+.ui-password-strength__rules li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  white-space: nowrap;
+  transition: color var(--motion-fast);
+}
+.ui-password-strength__rules li::before {
+  content: '';
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: var(--line-hair) solid var(--color-line-control);
+  border-radius: var(--radius-pill);
+}
+.ui-password-strength__rules li[data-met='true'] {
+  color: var(--color-ink);
+}
+.ui-password-strength__rules li[data-met='true']::before {
+  height: 0.25rem;
+  border: 0;
+  border-left: 1.5px solid;
+  border-bottom: 1.5px solid;
+  border-radius: 0;
+  transform: translateY(-1px) rotate(-45deg);
+}
+
+/* ===== otp-input · 인증번호 입력 =====
+   Figma: Login / Otp input   State=Default|Focus|Filled|Error|Disabled
+   Square boxes a control high in two joined groups of three with a short dash between them: boxes of a group share
+   their edges and only its outer corners are round. The digits are in tabular figures of the text face at weight 500.
+   The box with the focus takes the field's edge and band. Under a finger a box is a finger's size where there is room. */
+.ui-otp-input {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+.ui-otp-input[data-state='focus'] {
+  outline: 0;
+}
+/* the dash stands after the third box: it and the last three boxes are put after the first three */
+.ui-otp-input::before {
+  content: '';
+  order: 1;
+  flex: none;
+  width: 0.5rem;
+  margin: 0 var(--space-2);
+  border-top: 1.5px solid var(--color-ink-3);
+}
+.ui-otp-input .ui-otp-input__box {
+  flex: 0 1 var(--size-control);
+  width: var(--size-control);
+  min-width: 0;
+  padding: 0;
+  border-width: var(--line-hair) var(--line-hair) var(--line-hair) 0;
+  border-radius: 0;
+  text-align: center;
+  font-size: var(--type-title);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  caret-color: var(--color-ink);
+}
+.ui-otp-input .ui-otp-input__box:nth-child(n + 4) {
+  order: 2;
+}
+.ui-otp-input .ui-otp-input__box:is(:nth-child(1), :nth-child(4)) {
+  border-width: var(--line-hair);
+  border-radius: var(--radius-s) 0 0 var(--radius-s);
+}
+.ui-otp-input .ui-otp-input__box:is(:nth-child(3), :nth-child(6)) {
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
+}
+.ui-otp-input[data-state='disabled']::before {
+  opacity: 0.5;
+}
+/* a box with the focus stands over its neighbours and draws the edge it shares with the one before it */
+.ui-otp-input .ui-otp-input__box:is(:focus-visible, [data-state='focus']) {
+  position: relative;
+  z-index: 1;
+  border-width: var(--line-hair);
+}
+/* typed into under a finger: the field's touch size (type/input-touch, as the well of form.css), so iOS Safari does not zoom */
+@media (pointer: coarse) {
+  .ui-otp-input .ui-otp-input__box {
+    flex-basis: var(--size-hit-touch);
+    width: var(--size-hit-touch);
+    height: var(--size-hit-touch);
+    font-size: var(--type-input-touch);
+  }
+}
+/* the forced focus specimen shows one box focused, as the live row does */
+.ui-otp-input[data-state='focus'] > .ui-otp-input__box:not([data-state='focus']) {
+  border-color: var(--color-line-control);
+  outline: 0;
+}
+
+/* ===== remember-me · 로그인 유지 =====
+   Figma: Login / Remember me   Checked=False|True  State=Default|Focus|Disabled
+   The checkbox with what it means under its name, small and quiet. */
+.ui-remember-me {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ui-remember-me[data-state='focus'] {
+  outline: 0;
+}
+.ui-remember-me__note {
+  padding-left: calc(1rem + var(--space-2));
+  font-size: var(--type-label);
+}
+.ui-remember-me[data-state='disabled'] .ui-remember-me__note {
+  opacity: 0.5;
+}
+
+/* ===== forgot-password-link · 비밀번호 찾기 =====
+   Figma: Login / Forgot password link   State=Default|Hover|Focus
+   A .ui-link that sits beside the password field, one step quieter than the label it faces; its line stays at rest,
+   so it is seen to be pressed. */
+.ui-forgot-password-link {
+  font-size: var(--type-label);
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--color-ink-2);
+  text-decoration-color: var(--color-line-control);
+  white-space: nowrap;
+}
+.ui-forgot-password-link:hover,
+.ui-forgot-password-link[data-state='hover'] {
+  color: var(--color-ink);
+  text-decoration-color: currentColor;
+}
+
+/* ===== terms-consent · 약관 동의 =====
+   Figma: Login / Terms consent   State=Empty|Required-done|All-done
+   One line for all, at weight 500 over a hairline with how many are still needed at its end; then a row a control high
+   per term: the box and its name, whether it is required in small quiet words, and the chevron that opens its text.
+   Under a finger a row is a finger high. */
+.ui-terms-consent {
+  --_row: var(--size-control);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+.ui-terms-consent__all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--_row);
+  margin-bottom: var(--space-1);
+  padding-bottom: var(--space-1);
+  border-bottom: var(--line-hair) solid var(--color-line);
+  font-weight: 500;
+}
+.ui-terms-consent__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: var(--_row);
+}
+.ui-terms-consent__check {
+  flex: 1;
+  min-width: 0;
+}
+.ui-terms-consent__name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+.ui-terms-consent__name em {
+  font-style: normal;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.ui-terms-consent__name em[data-required='true'] {
+  color: var(--color-ink);
+  font-weight: 500;
+}
+.ui-terms-consent__view {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--size-control-s);
+  height: var(--size-control-s);
+  margin-right: calc(-1 * var(--space-2));
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+  transition: background var(--motion-fast);
+}
+.ui-terms-consent__view > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}
+.ui-terms-consent__view:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-terms-consent__view:active {
+  background: var(--color-press);
+}
+@media (pointer: coarse) {
+  .ui-terms-consent {
+    --_row: var(--size-hit-touch);
+  }
+  .ui-terms-consent .ui-checkbox {
+    min-height: var(--size-hit-touch);
+  }
+  .ui-terms-consent__view {
+    width: var(--size-hit-touch);
+    height: var(--size-hit-touch);
+  }
+}
+
+/* ===== biometric-prompt · 생체 인증 =====
+   Figma: Login / Biometric prompt   Type=Fingerprint|Face  State=Waiting|Scanning|Success|Failed
+   A small dialog the device raises near the lower edge, with the dialog's corner, margin and title. The sensor is a
+   round button on the quiet ground inside a hairline; while it reads an open arc turns around it, when it has read it
+   is filled with the action colour. A failure colours the sensor, its words stay in ink. The two ways out are
+   outlined buttons that share the foot. Live it is a <dialog class="ui-layer">. */
+.ui-biometric-prompt {
+  width: 18rem;
+  padding: var(--space-5);
+  border-radius: var(--radius-m);
+  text-align: center;
+  box-shadow: var(--shadow-float);
+}
+dialog.ui-biometric-prompt {
+  position: fixed;
+  inset: auto 0 var(--space-6) 0;
+  margin: 0 auto;
+}
+dialog.ui-biometric-prompt[open] {
+  animation: ui-rise var(--motion-slow) var(--motion-ease);
+}
+dialog.ui-biometric-prompt.is-closing {
+  animation: ui-sink var(--motion-fast) ease-in forwards;
+}
+.ui-biometric-prompt[data-static] {
+  position: static;
+  max-width: 100%;
+  animation: none;
+}
+.ui-biometric-prompt__title {
+  font-size: var(--type-title);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.ui-biometric-prompt__sensor {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  margin: var(--space-5) auto var(--space-4);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-hover);
+  color: var(--color-ink);
+  transition:
+    background var(--motion-fast),
+    color var(--motion-fast);
+}
+.ui-biometric-prompt__sensor::after {
+  content: '';
+  position: absolute;
+  inset: -0.375rem;
+  border: var(--line-strong) solid transparent;
+  border-radius: var(--radius-pill);
+}
+.ui-biometric-prompt__sensor:hover,
+.ui-biometric-prompt__sensor:active {
+  background: var(--color-press);
+}
+.ui-biometric-prompt__sensor:focus-visible {
+  outline-offset: 0.5rem;
+}
+.ui-biometric-prompt__glyph {
+  width: 2rem;
+  height: 2rem;
+  stroke-width: 1.5;
+}
+.ui-biometric-prompt[data-state='waiting']:not([data-static]) .ui-biometric-prompt__sensor::after {
+  animation: ui-biometric-prompt-wait 1.8s ease-out infinite;
+}
+.ui-biometric-prompt[data-state='scanning'] .ui-biometric-prompt__sensor {
+  cursor: progress;
+  background: var(--color-hover);
+}
+.ui-biometric-prompt[data-state='scanning'] .ui-biometric-prompt__sensor::after {
+  border-color: var(--color-cta);
+  border-top-color: transparent;
+  animation: ui-spin 0.8s linear infinite;
+}
+.ui-biometric-prompt[data-state='success'] .ui-biometric-prompt__sensor {
+  border-color: transparent;
+  background: var(--color-cta);
+  color: var(--color-on-cta);
+  cursor: default;
+}
+.ui-biometric-prompt[data-state='failed'] .ui-biometric-prompt__sensor {
+  border-color: var(--color-danger);
+  background: var(--color-danger-subtle);
+  color: var(--color-danger);
+  animation: ui-biometric-prompt-shake 0.32s;
+}
+.ui-biometric-prompt__text {
+  min-height: 1.45em;
+  color: var(--color-ink-3);
+}
+.ui-biometric-prompt:is([data-state='success'], [data-state='failed']) .ui-biometric-prompt__text {
+  color: var(--color-ink);
+}
+.ui-biometric-prompt__foot {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+.ui-biometric-prompt__foot > .ui-button {
+  flex: 1 1 auto;
+}
+@keyframes ui-biometric-prompt-wait {
+  from {
+    border-color: var(--color-line);
+    transform: scale(0.86);
+  }
+  to {
+    border-color: transparent;
+    transform: scale(1.12);
+  }
+}
+@keyframes ui-biometric-prompt-shake {
+  25% {
+    transform: translateX(-0.25rem);
+  }
+  50% {
+    transform: translateX(0.25rem);
+  }
+  75% {
+    transform: translateX(-0.125rem);
+  }
+}
+
+/* frames for the samples of this topic */
+/* the single-column frame at PC and at phone width side by side */
+.demo-login-frames {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+}
+.demo-login-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  min-width: 0;
+}
+.demo-login-stack[data-fit='content'] {
+  width: auto;
+}
+.demo-login-stack[data-gap='2'] {
+  gap: var(--space-2);
+}
+.demo-login-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.demo-login-split {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.demo-login-split > .ui-button {
+  flex: none;
+}
+.demo-login-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+.demo-login-pair {
+  display: flex;
+  gap: var(--space-2);
+}
+.demo-login-wide {
+  width: 100%;
+  margin-top: var(--space-1);
+}
+.demo-login-pw::-ms-reveal {
+  display: none;
+}
+.demo-login-sent {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 var(--space-2);
+  align-items: start;
+  width: 100%;
+  line-height: 1.4;
+}
+.demo-login-sent > .ui-icon {
+  margin-top: 0.1875rem;
+}
+.demo-login-sent b {
+  font-weight: 600;
+}
+.demo-login-sent span {
+  grid-column: 2;
+  color: var(--color-ink-2);
+}
+.demo-login-sent .ui-forgot-password-link {
+  grid-column: 2;
+  justify-self: start;
+  margin-top: var(--space-2);
+}
+.demo-mini .demo-login-bio-panel {
+  left: 20%;
+  bottom: 0.4375rem;
+  width: 60%;
+  height: 56%;
+}
+.demo-mini .demo-login-bio-dot {
+  left: 50%;
+  bottom: 1.375rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-left: -0.4375rem;
+  border-radius: var(--radius-pill);
+}
+.demo-mini .demo-login-bio-line {
+  left: 36%;
+  bottom: 0.875rem;
+  width: 28%;
+  height: 0.125rem;
+  background: var(--color-ink-4);
+}

@@ -1,0 +1,793 @@
+/* Topic: 공유 (Share). One marked block per component; the class is "ui-" + the item id.
+   Semantic roles only. Several parts stand on what other topics already give and add their
+   own class beside it: the share button on .ui-button, the share sheet on .ui-bottom-sheet,
+   the invite field on .ui-chip, the collaborator avatars on .ui-avatar and .ui-tooltip. */
+
+/* ===== share-button · 공유 버튼 =====
+   Figma: Share / Share button   Type=Label|Icon only  Glyph=Tray|Nodes  State=Default|Hover|Pressed|Focus|Disabled
+   Markup: <button class="ui-button ui-share-button">, so the states are the button's own. */
+.ui-share-button[data-type='icon-only'] {
+  width: var(--size-control);
+  padding: 0;
+}
+.ui-share-button[aria-expanded='true'] {
+  background: var(--color-hover);
+}
+
+/* ===== share-sheet · 공유 시트 =====
+   Figma: Share / Share sheet   Layout=Grid|List
+   Markup: <dialog class="ui-layer ui-bottom-sheet ui-share-sheet">; the bottom sheet gives the
+   place, the handle and the movement, this block gives what is inside. */
+.ui-share-sheet {
+  padding-bottom: var(--space-3);
+}
+.ui-share-sheet[data-static] {
+  max-width: 100%;
+}
+.ui-share-sheet__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) 0 var(--space-3) var(--space-2);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-share-sheet__pic {
+  flex: none;
+  width: 3rem;
+  height: 2.25rem;
+  overflow: hidden;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+}
+.ui-share-sheet__what {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.4;
+}
+.ui-share-sheet__what b {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-share-sheet__what span {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.ui-share-sheet__targets {
+  padding-top: var(--space-1);
+}
+.ui-share-sheet[data-layout='grid'] .ui-share-sheet__targets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding-top: var(--space-3);
+}
+.ui-share-sheet[data-layout='grid'] .ui-share-sheet__target {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2) 0;
+  border-radius: var(--radius-s);
+  font-size: var(--type-label);
+  line-height: 1.3;
+  color: var(--color-ink-2);
+  white-space: nowrap;
+  font-weight: 500;
+}
+.ui-share-sheet__glyph {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
+  transition: background var(--motion-fast);
+}
+.ui-share-sheet__glyph > .ui-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.ui-share-sheet__target:hover .ui-share-sheet__glyph {
+  background: var(--color-hover);
+}
+.ui-share-sheet__target:active .ui-share-sheet__glyph {
+  background: var(--color-press);
+}
+.ui-share-sheet[data-layout='grid'] .ui-share-sheet__target:hover {
+  color: var(--color-ink);
+}
+
+/* ===== copy-link · 링크 복사 =====
+   Figma: Share / Copy link   Type=Field|Button  State=Default|Hover|Focus|Copied
+   Type=Field is a read-only field with its button inside it: the well of a field that is not typed into (the quiet
+   fill, a plain hairline), the address in mono (it is an identifier), and at its end a small ghost button set in from
+   the edge. The address is a text field: focused, the well takes the field's focus edge and ring; the forced focus
+   state marks it the same way. Copied, the button shows a tick in the colour of success and says so, at the same
+   weight. Type=Button is <button class="ui-button ui-copy-link">. */
+.ui-copy-link[data-type='field'] {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  height: var(--size-control);
+  padding: 0 0.1875rem 0 0;
+  background: var(--color-ground-2);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  transition: border-color var(--motion-fast);
+}
+.ui-copy-link[data-type='field']:hover,
+.ui-copy-link[data-type='field'][data-state='hover'] {
+  border-color: var(--color-ink-3);
+}
+.ui-copy-link[data-type='field']:has(.ui-copy-link__url:focus-visible),
+.ui-copy-link[data-type='field'][data-state='focus'] {
+  border-color: var(--color-focus);
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: 0;
+}
+.ui-copy-link__url {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: var(--type-label);
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+}
+/* under a finger: the touch size of a field (type/input-touch), so iOS Safari does not zoom into it */
+@media (pointer: coarse) {
+  .ui-copy-link__url {
+    font-size: var(--type-input-touch);
+  }
+}
+.ui-copy-link__button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-width: 4.75rem;
+  height: 1.75rem;
+  padding: 0 var(--space-2);
+  border-radius: calc(var(--radius-s) - 1px);
+  font-size: var(--type-label);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background var(--motion-fast);
+}
+.ui-copy-link__button > .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.ui-copy-link__button:hover {
+  background: var(--color-press);
+}
+.ui-copy-link__button:active {
+  background: color-mix(in srgb, var(--color-press) 80%, var(--color-ink));
+}
+.ui-copy-link[data-type='button'] {
+  min-width: 6.25rem;
+}
+.ui-copy-link[data-state='copied'] .ui-icon {
+  color: var(--color-ok);
+}
+
+/* ===== qr-code · QR 코드 =====
+   Figma: Share / QR code   Size=M|S|L  Label=True|False
+   The tile holds 21 modules; its inner side is a whole number of pixels per module.
+   Ink modules on the surface role, so the tile follows the theme like any other card. */
+.ui-qr-code {
+  --_side: 3.9375rem;
+  --_quiet: 0.3125rem;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+.ui-qr-code[data-size='s'] {
+  --_side: 2.625rem;
+  --_quiet: 0.25rem;
+}
+.ui-qr-code[data-size='l'] {
+  --_side: 6.5625rem;
+  --_quiet: 0.5rem;
+}
+.ui-qr-code__tile {
+  box-sizing: content-box;
+  display: block;
+  width: var(--_side);
+  height: var(--_side);
+  padding: var(--_quiet);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  transition: border-color var(--motion-fast);
+}
+.ui-qr-code__tile svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+.ui-qr-code__tile.is-new svg {
+  animation: ui-qr-code-new var(--motion-slow) var(--motion-ease);
+}
+@keyframes ui-qr-code-new {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+.ui-qr-code__label {
+  font-family: var(--font-mono);
+  font-size: var(--type-small);
+  letter-spacing: 0;
+  line-height: 1.3;
+  color: var(--color-ink-3);
+}
+button.ui-qr-code {
+  border-radius: var(--radius-s);
+  cursor: zoom-in;
+}
+button.ui-qr-code:hover .ui-qr-code__tile {
+  border-color: var(--color-ink-3);
+}
+
+/* ===== invite-field · 초대 입력 =====
+   Figma: Share / Invite field   State=Default|Focus|Error|Disabled
+   The field's well with the people in it as small quiet boxes. It takes the field's focus edge and ring, and the
+   danger colour when it is wrong. */
+.ui-invite-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+.ui-invite-field[data-state='focus'] {
+  outline: 0;
+}
+.ui-invite-field__box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--size-control);
+  max-height: 4.5rem;
+  overflow-y: auto;
+  padding: 0.3125rem;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line-control);
+  border-radius: var(--radius-s);
+  cursor: text;
+  transition: border-color var(--motion-fast);
+}
+.ui-invite-field__box:hover {
+  border-color: var(--color-ink-3);
+}
+.ui-invite-field__box:has(.ui-invite-field__input:focus-visible),
+.ui-invite-field[data-state='focus'] .ui-invite-field__box {
+  border-color: var(--color-focus);
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: 0;
+}
+.ui-invite-field[data-state='error'] .ui-invite-field__box {
+  border-color: var(--color-danger);
+}
+.ui-invite-field[data-state='error']
+  .ui-invite-field__box:has(.ui-invite-field__input:focus-visible) {
+  outline-color: color-mix(in srgb, var(--color-danger) 50%, transparent);
+}
+.ui-invite-field[data-state='disabled'] .ui-invite-field__box {
+  border-color: var(--color-line);
+  cursor: default;
+  opacity: 0.5;
+}
+.ui-invite-field__box .ui-chip {
+  max-width: 100%;
+}
+.ui-invite-field__input {
+  flex: 1;
+  min-width: 3.5rem;
+  height: 1.5rem;
+  padding: 0 0.3125rem;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: var(--type-body);
+}
+/* under a finger: the field's touch size (type/input-touch, as the well of form.css), so iOS Safari does not zoom into it */
+@media (pointer: coarse) {
+  .ui-invite-field__input {
+    font-size: var(--type-input-touch);
+  }
+}
+.ui-invite-field__input::placeholder {
+  color: var(--color-ink-3);
+}
+.ui-invite-field__input:disabled {
+  cursor: default;
+}
+.ui-invite-field__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.ui-invite-field__send {
+  flex: none;
+}
+
+/* ===== access-level · 접근 권한 =====
+   Figma: Share / Access level   Level=View|Comment|Edit  Open=False|True  State=Default|Hover|Focus|Disabled */
+.ui-access-level {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.ui-access-level[data-state='focus'] {
+  outline: 0;
+}
+.ui-access-level__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: var(--size-control-s);
+  padding: 0 var(--space-2) 0 0.625rem;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  font-size: var(--type-label);
+  line-height: 1;
+  white-space: nowrap;
+  transition: background var(--motion-fast);
+  font-weight: 500;
+}
+.ui-access-level__button .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--color-ink-3);
+}
+.ui-access-level__button:hover,
+.ui-access-level[data-state='hover'] .ui-access-level__button {
+  background: var(--color-hover);
+}
+.ui-access-level__button:active {
+  background: var(--color-press);
+}
+/* open, it wears the focus edge and ring, as a select does */
+.ui-access-level__button[aria-expanded='true'] {
+  background: var(--color-surface);
+  border-color: var(--color-focus);
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: 0;
+}
+.ui-access-level[data-state='focus'] .ui-access-level__button {
+  outline: 0.1875rem solid color-mix(in srgb, var(--color-focus) 50%, transparent);
+  outline-offset: 0;
+}
+.ui-access-level__button:disabled {
+  opacity: 0.5;
+  cursor: default;
+  background: var(--color-surface);
+}
+.ui-access-level .ui-float {
+  min-width: 8.5rem;
+}
+@media (pointer: coarse) {
+  .ui-access-level__button {
+    min-width: var(--size-hit-touch);
+    min-height: var(--size-hit-touch);
+  }
+}
+
+/* ===== embed-code · 임베드 코드 =====
+   Figma: Share / Embed code   Width=Fixed|Fluid  State=Default|Copied */
+.ui-embed-code {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  background: var(--color-ground-2);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+}
+.ui-embed-code__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 2.125rem;
+  padding: 0 0.1875rem 0 var(--space-3);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-embed-code__bar > .ui-segmented-control {
+  margin-left: calc(0.1875rem - var(--space-3));
+}
+.ui-embed-code__lang {
+  font-family: var(--font-mono);
+  font-size: var(--type-small);
+  letter-spacing: 0;
+  color: var(--color-ink-3);
+}
+.ui-embed-code__copy {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-width: 3.75rem;
+  min-height: 1.75rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-s);
+  font-size: var(--type-label);
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--color-ink);
+  transition:
+    background var(--motion-fast),
+    color var(--motion-fast);
+  font-weight: 500;
+}
+.ui-embed-code__copy:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-embed-code__copy:active {
+  background: var(--color-press);
+}
+.ui-embed-code[data-state='copied'] .ui-embed-code__copy .ui-icon {
+  color: var(--color-ok);
+}
+.ui-embed-code__code {
+  margin: 0;
+  padding: 0.375rem var(--space-3);
+  overflow-x: auto;
+  border-radius: 0 0 var(--radius-m) var(--radius-m);
+  font-family: var(--font-mono);
+  font-size: var(--type-small);
+  line-height: 1.4;
+  letter-spacing: 0;
+  white-space: pre;
+  tab-size: 2;
+  color: var(--color-ink);
+}
+.ui-embed-code__code:focus-visible {
+  outline-offset: -2px;
+}
+.ui-embed-code__code code {
+  font: inherit;
+}
+.ui-embed-code__code b {
+  font-weight: 500;
+  color: var(--color-ink);
+}
+.ui-embed-code__code i {
+  font-style: normal;
+  color: var(--color-info);
+}
+
+/* ===== export-menu · 내보내기 메뉴 =====
+   Figma: Share / Export menu   Open=False|True  State=Default|Hover|Focus|Disabled
+   The shared part "menu" opens it; the trigger is <button class="ui-button ui-export-menu__button">. */
+.ui-export-menu {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.ui-export-menu[data-state='focus'] {
+  outline: 0;
+}
+.ui-export-menu__button {
+  padding-right: var(--space-2);
+}
+.ui-export-menu__button > .ui-icon:last-child {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink-3);
+}
+.ui-export-menu__button[aria-expanded='true'] {
+  background: var(--color-hover);
+}
+.ui-export-menu .ui-float {
+  min-width: 11rem;
+}
+.ui-export-menu__ext {
+  margin-left: auto;
+  padding-left: var(--space-4);
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+/* on the press ground the third grey falls under 4.5:1 in the dark theme */
+.ui-export-menu .ui-opt:active > .ui-export-menu__ext {
+  color: var(--color-ink-2);
+}
+
+/* ===== collaborator-avatars · 협업자 아바타 =====
+   Figma: Share / Collaborator avatars   Size=M|S  Overflow=True|False
+   Faces whose edges lie over each other, the letter of each whole, and how many more. --_ring is the colour of
+   the gap between two faces: the colour of whatever is behind. */
+.ui-collaborator-avatars {
+  --_ring: var(--color-surface);
+  display: inline-flex;
+  align-items: center;
+}
+.ui-collaborator-avatars__item {
+  position: relative;
+  display: inline-flex;
+}
+.ui-collaborator-avatars__item + .ui-collaborator-avatars__item {
+  margin-left: -0.25rem;
+}
+.ui-collaborator-avatars[data-size='s']
+  .ui-collaborator-avatars__item
+  + .ui-collaborator-avatars__item {
+  margin-left: -0.125rem;
+}
+.ui-collaborator-avatars__face {
+  box-shadow: 0 0 0 0.125rem var(--_ring);
+  cursor: default;
+}
+.ui-collaborator-avatars__item:hover,
+.ui-collaborator-avatars__item:focus-within {
+  z-index: 1;
+}
+.ui-collaborator-avatars__more {
+  background: var(--color-surface);
+  font-size: var(--type-small);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.ui-collaborator-avatars__more:hover {
+  background: var(--color-hover);
+}
+.ui-collaborator-avatars__more[aria-expanded='true'] {
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-collaborator-avatars__list {
+  min-width: 10.5rem;
+}
+.ui-collaborator-avatars__list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-control-s);
+  padding: 0 var(--space-2);
+  white-space: nowrap;
+}
+.ui-collaborator-avatars__list i {
+  margin-left: auto;
+  padding-left: var(--space-3);
+  font-style: normal;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+
+/* frames for the samples of this topic */
+.demo-share-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+.demo-share-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  min-width: 0;
+}
+.demo-share-anchor {
+  position: relative;
+  display: inline-flex;
+}
+.demo-share-meta {
+  font-size: var(--type-small);
+  line-height: 1.35;
+  color: var(--color-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.demo-share-note {
+  font-size: var(--type-small);
+  line-height: 1.35;
+  color: var(--color-ink-3);
+}
+/* share button: a drawing card with the button on it */
+.demo-share-card {
+  display: flex;
+  width: 100%;
+  height: 5.5rem;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+}
+.demo-share-card__pic {
+  flex: none;
+  width: 5.5rem;
+  overflow: hidden;
+  border-right: var(--line-hair) solid var(--color-line-2);
+  border-radius: calc(var(--radius-m) - 1px) 0 0 calc(var(--radius-m) - 1px);
+}
+.demo-share-card__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: var(--space-2) var(--space-3);
+  line-height: 1.4;
+}
+.demo-share-card__body b {
+  font-weight: 600;
+}
+.demo-share-card__body .demo-share-anchor {
+  margin-top: auto;
+}
+/* share sheet: the tiny diagram of the sheet with its four targets */
+.demo-mini [data-at='share-panel'] {
+  left: 12%;
+  bottom: -1px;
+  width: 76%;
+  height: 62%;
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+}
+.demo-mini [data-at='share-handle'] {
+  left: 50%;
+  top: 45%;
+  width: 1rem;
+  height: 0.125rem;
+  margin-left: -0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-press);
+}
+.demo-mini [data-at='share-dot'] {
+  left: calc(20% + var(--_i) * 16.5%);
+  top: 62%;
+  width: 0.625rem;
+  height: 0.625rem;
+  background: var(--color-press);
+  border-radius: var(--radius-pill);
+}
+/* qr code: the code beside what it opens */
+.demo-share-qr {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+}
+.demo-share-qr__side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  line-height: 1.35;
+}
+.demo-share-qr__side b {
+  font-weight: 600;
+}
+.demo-share-qr__side .ui-button {
+  margin-top: var(--space-1);
+}
+.demo-share-qr__big {
+  align-items: center;
+  text-align: center;
+}
+/* access level: the people a drawing is shared with */
+.demo-share-people {
+  width: 100%;
+  border-top: var(--line-hair) solid var(--color-line);
+}
+.demo-share-people li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.25rem;
+  padding: 0 0.125rem;
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.demo-share-people__name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.demo-share-people__name i {
+  margin-left: var(--space-1);
+  font-style: normal;
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.demo-share-people__owner {
+  padding-right: var(--space-2);
+  font-size: var(--type-label);
+  color: var(--color-ink-3);
+}
+/* export menu: one file and the line that says what was made of it */
+.demo-share-file {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--color-surface);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+}
+.demo-share-file__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+}
+.demo-share-file__name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  white-space: nowrap;
+}
+.demo-share-file__name > .ui-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink-2);
+}
+.demo-share-file__name b {
+  font-weight: 600;
+}
+.demo-share-file__out {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 1.75rem;
+  padding: 0 var(--space-3);
+  border-top: var(--line-hair) solid var(--color-line-2);
+  font-size: var(--type-label);
+  color: var(--color-ink-3);
+}
+.demo-share-file__out b {
+  font-family: var(--font-mono);
+  font-size: var(--type-small);
+  letter-spacing: 0;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+.demo-share-file__out .ui-icon {
+  color: var(--color-ok);
+}
+/* collaborator avatars: the top of a shared document */
+.demo-share-doc__bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  height: 2.75rem;
+  padding: 0 var(--space-3);
+  border-bottom: var(--line-hair) solid var(--color-line-2);
+}
+.demo-screen.demo-share-doc {
+  overflow: visible;
+}

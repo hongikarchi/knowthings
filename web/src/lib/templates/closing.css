@@ -1,0 +1,22 @@
+/* closing: the cover's box with the word alone [A] build.py:353-354; [B] #end h1 (the deck spaces the letters out) */
+.template-closing .layout-bleed {
+  z-index: 2;
+}
+.template-closing__box {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-46%);
+  padding: 0 24px;
+  text-align: center;
+}
+.template-closing__word {
+  font-size: var(--layout-type-display);
+  line-height: var(--layout-leading-display);
+  letter-spacing: var(--layout-tracking-display);
+  font-weight: var(--layout-weight-title);
+}
+.template-closing[data-frame='wide'] .template-closing__word {
+  letter-spacing: 0.02em;
+}

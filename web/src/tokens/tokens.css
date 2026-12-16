@@ -1,0 +1,14 @@
+/* The value files, in the order a page loads them: the shared (UI) values with their themes, the layout values with
+   the document look, the drawing values, and before them the fonts the type
+   values name (served from public/). A page that takes every value imports this one file; the catalogue, the
+   template viewer and the decks still list the files one by one, in their own order among the systems' CSS.
+   tokens.ts names every role these files declare; tokens.test.ts holds the two in step. */
+@import '/fonts/fonts.css';
+@import './ui/tokens.raw.css';
+@import './ui/tokens.semantic.css';
+@import './ui/themes/dark.css';
+@import './ui/themes/sample.css';
+@import './layout/tokens.raw.css';
+@import './layout/tokens.semantic.css';
+@import './layout/themes/document.css';
+@import './drawing/tokens.draw.css';

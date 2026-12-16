@@ -1,0 +1,445 @@
+/* Topic: UX 심리 (UX psychology). Small samples that make each law felt. Roles only.
+   Switches are the shared segmented control; the frame follows it through data-v. */
+
+/* ===== hicks-law · 힉의 법칙 ===== */
+.ui-hicks-law {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--type-small);
+  color: var(--color-ink-2);
+}
+.ui-hicks-law__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.ui-hicks-law__head b {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.ui-hicks-law__list {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 0.125rem var(--space-1);
+}
+.ui-hicks-law__opt {
+  height: 1.25rem;
+  padding: 0 var(--space-2);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  font: inherit;
+  font-size: var(--type-small);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.ui-hicks-law__opt:hover {
+  background: var(--color-hover);
+}
+.ui-hicks-law__opt[hidden] {
+  display: none;
+}
+.ui-hicks-law__time {
+  color: var(--color-ink-3);
+}
+.ui-hicks-law[data-v='12'] .ui-hicks-law__opt {
+  height: 1.0625rem;
+  padding: 0 var(--space-1);
+}
+
+/* ===== fitts-law · 피츠의 법칙 ===== */
+.ui-fitts-law {
+  position: relative;
+  font-size: var(--type-small);
+  color: var(--color-ink-2);
+}
+.ui-fitts-law button {
+  font: inherit;
+  cursor: pointer;
+}
+.ui-fitts-law__start {
+  position: absolute;
+  left: var(--space-3);
+  top: 50%;
+  translate: 0 -50%;
+  height: var(--size-control-s);
+  padding: 0 var(--space-2);
+  border: var(--line-hair) solid var(--color-ink);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.ui-fitts-law__near {
+  position: absolute;
+  left: 4.25rem;
+  top: var(--space-2);
+  bottom: var(--space-2);
+  width: 4.5rem;
+  display: grid;
+  place-content: center;
+  gap: 0;
+  text-align: center;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+  background: var(--color-press);
+  color: var(--color-ink);
+}
+.ui-fitts-law__far {
+  position: absolute;
+  right: var(--space-3);
+  top: var(--space-2);
+  width: 0.75rem;
+  height: 0.75rem;
+  padding: 0;
+  border: var(--line-hair) solid var(--color-ink);
+  border-radius: var(--radius-pill);
+  background: var(--color-press);
+}
+.ui-fitts-law__far-label {
+  position: absolute;
+  right: var(--space-3);
+  top: calc(var(--space-2) + 1rem);
+  display: grid;
+  justify-items: end;
+}
+.ui-fitts-law output {
+  color: var(--color-ink-3);
+}
+.ui-fitts-law[data-armed='true'] .ui-fitts-law__start {
+  background: var(--color-press);
+}
+.ui-fitts-law [data-t]:hover {
+  background: var(--color-hover);
+}
+
+/* ===== anchoring · 앵커링 효과 ===== */
+.ui-anchoring {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--type-small);
+  color: var(--color-ink-2);
+}
+.ui-anchoring__card {
+  display: grid;
+  gap: 0;
+}
+.ui-anchoring__card s {
+  color: var(--color-ink-3);
+}
+.ui-anchoring__card b {
+  font-size: var(--type-title);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.ui-anchoring[data-v='off'] .ui-anchoring__card s {
+  visibility: hidden;
+}
+.ui-anchoring__say {
+  grid-column: 1 / -1;
+  color: var(--color-ink-3);
+}
+.ui-anchoring:not([data-v='on']) .ui-anchoring__say[data-for='on'],
+.ui-anchoring:not([data-v='off']) .ui-anchoring__say[data-for='off'] {
+  display: none;
+}
+.ui-anchoring .ui-segmented-control {
+  align-self: start;
+}
+
+/* ===== decoy-effect · 미끼 효과 ===== */
+.ui-decoy-effect {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  font-size: var(--type-small);
+  color: var(--color-ink-2);
+}
+.ui-decoy-effect__plans {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: var(--space-1);
+}
+.ui-decoy-effect__plan {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 0;
+  padding: var(--space-1) 0 var(--space-2);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+.ui-decoy-effect__plan b {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.ui-decoy-effect__plan[data-decoy] {
+  border-style: dashed;
+  color: var(--color-ink-3);
+}
+.ui-decoy-effect__plan i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 0.25rem;
+  width: calc(var(--_with) * 100%);
+  background: var(--color-ink);
+  transition: width var(--motion-slow);
+}
+.ui-decoy-effect[data-v='off'] .ui-decoy-effect__plan i {
+  width: calc(var(--_share) * 100%);
+}
+.ui-decoy-effect[data-v='off'] .ui-decoy-effect__plan[data-decoy] {
+  display: none;
+}
+.ui-decoy-effect__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.ui-decoy-effect__foot small {
+  white-space: nowrap;
+  font-size: var(--type-small);
+  color: var(--color-ink-4);
+}
+
+/* ===== default-effect · 기본값 효과 ===== */
+.ui-default-effect {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--type-small);
+  color: var(--color-ink-2);
+  position: relative;
+}
+.ui-default-effect__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.ui-default-effect__rows {
+  display: grid;
+  align-content: center;
+  gap: 0.125rem;
+}
+.ui-default-effect__row[data-default] > span:first-child {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.ui-default-effect[data-v='off'] .ui-default-effect__row[data-default] > span:first-child {
+  font-weight: 400;
+  color: inherit;
+}
+.ui-default-effect__row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ui-default-effect__row small {
+  font-size: var(--type-small);
+}
+.ui-default-effect[data-v='off'] .ui-default-effect__row small {
+  display: none;
+}
+.ui-default-effect__dots {
+  display: flex;
+  gap: 0.1875rem;
+}
+.ui-default-effect__dots i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-line);
+  transition: background var(--motion-fast);
+}
+.ui-default-effect[data-v='on'] .ui-default-effect__dots i[data-a],
+.ui-default-effect[data-v='off'] .ui-default-effect__dots i[data-b] {
+  background: var(--color-ink);
+}
+
+/* ===== loss-aversion · 손실 회피 ===== */
+.ui-loss-aversion {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--type-small);
+  color: var(--color-ink-2);
+}
+.ui-loss-aversion__say {
+  font-size: var(--type-label);
+  color: var(--color-ink);
+}
+.ui-loss-aversion__say b {
+  font-weight: 600;
+}
+.ui-loss-aversion:not([data-v='gain']) .ui-loss-aversion__say[data-for='gain'],
+.ui-loss-aversion:not([data-v='loss']) .ui-loss-aversion__say[data-for='loss'] {
+  display: none;
+}
+.ui-loss-aversion__meter {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  color: var(--color-ink-3);
+}
+.ui-loss-aversion__meter i {
+  height: 0.375rem;
+  width: 40%;
+  border-radius: var(--radius-pill);
+  background: var(--color-ink-3);
+  transition:
+    width var(--motion-slow),
+    background var(--motion-slow);
+}
+.ui-loss-aversion[data-v='loss'] .ui-loss-aversion__meter i {
+  width: 90%;
+  background: var(--color-ink);
+}
+.ui-loss-aversion__x::after {
+  content: '1×';
+}
+.ui-loss-aversion[data-v='loss'] .ui-loss-aversion__x::after {
+  content: '약 2×';
+}
+
+/* ===== social-proof · 사회적 증거 ===== */
+.ui-social-proof {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: start;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  font-size: var(--type-small);
+  color: var(--color-ink-2);
+}
+.ui-social-proof__cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1);
+  width: 100%;
+}
+.ui-social-proof__card {
+  display: grid;
+  align-content: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+}
+.ui-social-proof__card b {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.ui-social-proof__proof {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1875rem;
+  white-space: nowrap;
+  color: var(--color-ink-2);
+}
+.ui-social-proof__proof .ui-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.ui-social-proof[data-v='off'] .ui-social-proof__proof {
+  visibility: hidden;
+}
+
+/* ===== goal-gradient · 목표 가속 효과 ===== */
+.ui-goal-gradient {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-content: center;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--type-small);
+  color: var(--color-ink-2);
+}
+.ui-goal-gradient__card {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ui-goal-gradient__slots {
+  display: flex;
+  gap: 0.1875rem;
+}
+.ui-goal-gradient__slots i {
+  width: 0.625rem;
+  height: 0.625rem;
+  border: var(--line-hair) solid var(--color-ink-3);
+  border-radius: var(--radius-pill);
+  transition: background var(--motion-fast);
+}
+.ui-goal-gradient__slots i[data-on] {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+}
+.ui-goal-gradient__left {
+  color: var(--color-ink-3);
+}
+.ui-goal-gradient > .ui-button {
+  grid-column: 1;
+  justify-self: start;
+  margin-top: var(--space-1);
+}
+
+/* ===== von-restorff · 폰 레스토프 효과 ===== */
+.ui-von-restorff {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  font-size: var(--type-small);
+}
+.ui-von-restorff__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: var(--space-1);
+}
+.ui-von-restorff__chip {
+  padding: 0.125rem var(--space-2);
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink-2);
+  transition:
+    background var(--motion-fast),
+    color var(--motion-fast);
+}
+.ui-von-restorff[data-v='one'] .ui-von-restorff__chip[data-odd],
+.ui-von-restorff[data-v='all'] .ui-von-restorff__chip {
+  background: var(--color-cta);
+  border-color: var(--color-cta);
+  color: var(--color-on-cta);
+  font-weight: 600;
+}
+
+/* frames for the samples */

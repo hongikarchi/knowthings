@@ -1,0 +1,601 @@
+/* Topic: 완료와 성공 (Completion). One marked block per component. Semantic roles only.
+   Finishing is calm, as the office's own "end of the day" box: no celebration by default.
+   A check in the ok colour always comes with words; a done line is struck through in a lighter grey. */
+
+/* ===== success-check · 성공 체크 =====
+   Figma: Completion / Success check   Motion=Draw|None  Size=M|L
+   The ring and then the check are drawn once, in the ok colour, beside the words in ink at weight 500. */
+.ui-success-check {
+  --_d: 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-ok);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ui-success-check[data-size='l'] {
+  --_d: 2.5rem;
+  gap: var(--space-3);
+  font-size: var(--type-title);
+}
+.ui-success-check svg {
+  flex: none;
+  width: var(--_d);
+  height: var(--_d);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ui-success-check[data-size='l'] svg {
+  stroke-width: 1.5;
+}
+.ui-success-check circle {
+  fill: var(--color-ok-subtle);
+  stroke: var(--color-ok);
+}
+.ui-success-check > span {
+  color: var(--color-ink);
+}
+.ui-success-check[data-motion='draw'] circle {
+  stroke-dasharray: 100;
+  animation: ui-success-check-draw var(--motion-slow) var(--motion-ease) both;
+}
+.ui-success-check[data-motion='draw'] path {
+  stroke-dasharray: 100;
+  animation: ui-success-check-draw 320ms var(--motion-ease) 200ms both;
+}
+.ui-success-check[data-motion='draw'] > span {
+  animation: ui-rise var(--motion-slow) var(--motion-ease) 260ms both;
+}
+@keyframes ui-success-check-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ===== success-screen · 완료 화면 =====
+   Figma: Completion / Success screen   Type=Done|Received
+   The empty state's anatomy with a good end: a large check, one title line, the number quiet under it, then where to
+   go next. */
+.ui-success-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-4);
+  text-align: center;
+}
+.ui-success-screen .ui-success-check {
+  margin-bottom: var(--space-2);
+}
+.ui-success-screen__title {
+  font-size: var(--type-title);
+  font-weight: 500;
+  line-height: 1.4;
+}
+.ui-success-screen__text {
+  color: var(--color-ink-3);
+}
+.ui-success-screen__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+/* ===== confetti · 콘페티 =====
+   Figma: Completion / Confetti   Amount=Few|Many
+   Paper in greys and ink, thrown once from where it was pressed; it falls, turns and is gone. */
+.ui-confetti {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.ui-confetti > i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0.4375rem;
+  height: 0.25rem;
+  border-radius: 0.0625rem;
+  background: var(--color-ink);
+  animation: ui-confetti-fly 1.3s cubic-bezier(0.15, 0.6, 0.35, 1) both;
+}
+.ui-confetti > i[data-k='1'] {
+  width: 0.3125rem;
+  height: 0.3125rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-ink-3);
+}
+.ui-confetti > i[data-k='2'] {
+  width: 0.25rem;
+  height: 0.5rem;
+  background: var(--color-line-control);
+}
+.ui-confetti[data-static] {
+  position: relative;
+  left: auto;
+  top: auto;
+  display: inline-block;
+  width: 7rem;
+  height: 4rem;
+}
+.ui-confetti[data-static] > i {
+  left: 50%;
+  top: 50%;
+  animation: none;
+  transform: translate(var(--_x), var(--_y)) rotate(var(--_r));
+}
+@keyframes ui-confetti-fly {
+  0% {
+    transform: translate(0, 0) rotate(0);
+    opacity: 1;
+  }
+  55% {
+    transform: translate(var(--_x), var(--_y)) rotate(var(--_r));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(var(--_x) * 1.15), calc(var(--_y) + 2.5rem))
+      rotate(calc(var(--_r) * 2));
+    opacity: 0;
+  }
+}
+
+/* ===== saved-indicator · 저장 표시 =====
+   Figma: Completion / Saved indicator   State=Saved|Saving|Unsaved
+   Small quiet words in a corner, each with its sign: a tick when saved, the spinner's open arc while saving, a hollow
+   ring when something is not saved yet. */
+.ui-saved-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--type-label);
+  line-height: 1.2;
+  color: var(--color-ink-3);
+  white-space: nowrap;
+}
+.ui-saved-indicator .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--color-ok);
+}
+.ui-saved-indicator__spin {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 1.5px solid currentColor;
+  border-top-color: transparent;
+  border-radius: var(--radius-pill);
+  animation: ui-spin 0.8s linear infinite;
+}
+.ui-saved-indicator__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 1.5px var(--color-ink-3);
+}
+.ui-saved-indicator[data-state='unsaved'] {
+  color: var(--color-ink);
+}
+
+/* ===== done-button · 완료 버튼 =====
+   Figma: Completion / Done button   Done=False|True
+   The small outlined button; done, it keeps its border and stays pressed (the press ground, at the same weight) and
+   its tick turns the ok colour. */
+.ui-done-button .ui-icon {
+  color: var(--color-ink-3);
+}
+.ui-done-button [data-on] {
+  display: none;
+}
+.ui-done-button[aria-pressed='true'],
+.ui-done-button[data-done='true'] {
+  border-color: var(--color-line-control);
+  background: var(--color-press);
+}
+.ui-done-button[aria-pressed='true'] .ui-icon,
+.ui-done-button[data-done='true'] .ui-icon {
+  color: var(--color-ok);
+}
+.ui-done-button[aria-pressed='true'] [data-off],
+.ui-done-button[data-done='true'] [data-off] {
+  display: none;
+}
+.ui-done-button[aria-pressed='true'] [data-on],
+.ui-done-button[data-done='true'] [data-on] {
+  display: inline;
+}
+
+/* ===== strikethrough-done · 취소선 완료 =====
+   Figma: Completion / Strikethrough done   Done=True|False
+   A line a small control high with its box; a checked one is struck through and turns quiet. When it is due stands at
+   the end, small and quiet, in tabular figures. Under a finger a line is a finger high. */
+.ui-strikethrough-done {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-control-s);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  transition: background var(--motion-fast);
+}
+.ui-strikethrough-done:hover {
+  background: var(--color-hover);
+}
+.ui-strikethrough-done:active {
+  background: var(--color-press);
+}
+.ui-strikethrough-done .ui-checkbox {
+  min-height: 0;
+}
+.ui-strikethrough-done__text {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-ink);
+  text-decoration: line-through transparent;
+  text-decoration-thickness: var(--line-hair);
+  transition:
+    color var(--motion-fast),
+    text-decoration-color var(--motion-fast);
+}
+.ui-strikethrough-done__meta {
+  font-size: var(--type-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3);
+}
+.ui-strikethrough-done[data-done='true'] .ui-strikethrough-done__text {
+  color: var(--color-ink-3);
+  text-decoration-color: currentColor;
+}
+/* on the press ground the third grey falls under 4.5:1 in the dark theme */
+.ui-strikethrough-done:active :is(.ui-strikethrough-done__meta, .ui-strikethrough-done__text) {
+  color: var(--color-ink-2);
+}
+@media (pointer: coarse) {
+  .ui-strikethrough-done {
+    min-height: var(--size-hit-touch);
+  }
+}
+
+/* ===== completion-meter · 완료 비율 =====
+   Figma: Completion / Completion meter   State=Some|All
+   A name at weight 500, the count quiet in tabular figures of the text face, and a short meter: a round-ended track
+   in a faint tint of the action colour, filled with that colour as far as the work is done (the progress bar's
+   look, at its small height). Finished, a tick in the colour of success stands after the count.
+   No width of its own: in a block or a column it takes the line, as a row's trailing part it takes only what it
+   shows (the count and the short bar, no name: the row's title names it), so the row's own title keeps its room.
+   A named meter held narrower than it shows (a kanban card's title on a phone) wraps onto more lines, so it never
+   runs out of its box. */
+.ui-completion-meter {
+  --_at: 60%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--type-small);
+  line-height: 1.4;
+}
+.ui-completion-meter b {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  font-size: var(--type-body);
+}
+.ui-completion-meter__count {
+  color: var(--color-ink-3);
+}
+.ui-completion-meter__bar {
+  position: relative;
+  flex: none;
+  width: 4.5rem;
+  height: 0.25rem;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-cta) 20%, transparent);
+}
+/* a named meter held narrower than its line wraps: first the bar goes under the name and the count, then, narrower
+   still, the count too; a name too long for its own line wraps, and a bar alone on a line too short shrinks */
+.ui-completion-meter:has(> b) {
+  flex-wrap: wrap;
+  row-gap: 0.125rem;
+  min-width: 0;
+}
+.ui-completion-meter:has(> b) b {
+  flex: 1 1 auto;
+}
+.ui-completion-meter:has(> b) .ui-completion-meter__bar {
+  flex: 0 1 4.5rem;
+  min-width: 1rem;
+}
+.ui-completion-meter__bar::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--_at);
+  border-radius: var(--radius-pill);
+  background: var(--color-cta);
+  transition: width var(--motion-slow) var(--motion-ease);
+}
+.ui-completion-meter[data-state='all'] .ui-completion-meter__count::after {
+  content: ' ✓';
+  color: var(--color-ok);
+}
+
+/* ===== achievement-badge · 성취 배지 =====
+   Figma: Completion / Achievement badge   State=Earned|Locked
+   A round medal with a line icon and a name under it. Earned, the medal is filled with the action colour, as a step
+   that is done; locked, it is a dashed ring with a lock, and both are quiet. */
+.ui-achievement-badge {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  width: 4.5rem;
+  padding: var(--space-2) 0;
+  border-radius: var(--radius-s);
+  transition: background var(--motion-fast);
+}
+.ui-achievement-badge:hover {
+  background: var(--color-hover);
+}
+.ui-achievement-badge:active {
+  background: var(--color-press);
+}
+.ui-achievement-badge:focus-visible {
+  outline-offset: -0.1875rem;
+}
+.ui-achievement-badge__medal {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: var(--line-hair) solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--color-cta);
+  color: var(--color-on-cta);
+}
+.ui-achievement-badge__medal .ui-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.ui-achievement-badge__name {
+  font-size: var(--type-small);
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+.ui-achievement-badge[data-state='locked'] .ui-achievement-badge__medal {
+  border: var(--line-hair) dashed var(--color-line-control);
+  background: none;
+  color: var(--color-ink-3);
+}
+.ui-achievement-badge[data-state='locked'] .ui-achievement-badge__name {
+  color: var(--color-ink-3);
+}
+.ui-achievement-badge[data-state='locked']:active .ui-achievement-badge__name {
+  color: var(--color-ink-2);
+}
+.ui-achievement-badge[data-new] .ui-achievement-badge__medal {
+  animation: ui-achievement-badge-in var(--motion-slow) var(--motion-ease);
+}
+@keyframes ui-achievement-badge-in {
+  from {
+    transform: scale(0.7);
+  }
+}
+
+/* ===== receipt-summary · 접수 요약 =====
+   Figma: Completion / Receipt summary   Status=Received|Pending
+   A hairline box: a head a row high with the title at weight 600 and its state tag, then the key-value list's rows,
+   the names quiet, the values in ink at the end. The number is a code and can be copied; the time is in tabular
+   figures of the text face. */
+.ui-receipt-summary {
+  width: 100%;
+  border: var(--line-hair) solid var(--color-line);
+  border-radius: var(--radius-m);
+  background: var(--color-surface);
+  font-size: var(--type-body);
+}
+.ui-receipt-summary header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--size-row);
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.ui-receipt-summary header b {
+  font-weight: 600;
+}
+.ui-receipt-summary dl {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-4);
+}
+.ui-receipt-summary dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 1.625rem;
+}
+.ui-receipt-summary dt {
+  flex: none;
+  color: var(--color-ink-3);
+}
+.ui-receipt-summary dd {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  color: var(--color-ink);
+  text-align: right;
+}
+.ui-receipt-summary__copy {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-right: calc(-1 * var(--space-1));
+  border-radius: var(--radius-s);
+  color: var(--color-ink-3);
+  transition: background var(--motion-fast);
+}
+.ui-receipt-summary__copy .ui-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.ui-receipt-summary__copy:hover {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.ui-receipt-summary__copy:active {
+  background: var(--color-press);
+}
+.ui-receipt-summary__copy[data-done] {
+  color: var(--color-ok);
+}
+
+/* frames for the samples of this topic */
+.demo-done-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+.demo-done-slot {
+  display: grid;
+  place-items: center;
+  min-height: 1.5rem;
+}
+.demo-done-hint {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.demo-done-flow {
+  align-items: center;
+  justify-content: center;
+}
+/* the sample is a low piece of a screen: the success screen closes up in it, its number left out */
+.demo-done-flow .ui-success-screen {
+  gap: 0;
+  padding: 0;
+}
+.demo-done-flow .ui-success-check {
+  --_d: 1.25rem;
+  margin-bottom: 0;
+}
+.demo-done-flow .ui-success-screen__title {
+  font-size: var(--type-body);
+}
+.demo-done-flow .ui-success-screen__text {
+  display: none;
+}
+.demo-done-flow .ui-success-screen__foot {
+  margin-top: var(--space-1);
+}
+.demo-done-form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+.demo-done-form span {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.demo-done-form .ui-button {
+  margin-top: var(--space-1);
+}
+.demo-done-confetti {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+.demo-done-confetti__at {
+  position: relative;
+  display: inline-flex;
+}
+.demo-done-editor header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-1) var(--space-2);
+  border-bottom: var(--line-hair) solid var(--color-line);
+  font-size: var(--type-label);
+}
+.demo-done-editor textarea {
+  flex: 1;
+  resize: none;
+  padding: var(--space-2);
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: var(--type-label);
+  line-height: 1.6;
+}
+/* under a finger: the field's touch size (type/input-touch, as the well of form.css), so iOS Safari does not zoom into it */
+@media (pointer: coarse) {
+  .demo-done-editor textarea {
+    font-size: var(--type-input-touch);
+  }
+}
+.demo-done-task {
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+}
+.demo-done-task__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.demo-done-task__body b {
+  font-weight: 600;
+  transition: color var(--motion-fast);
+}
+.demo-done-task__body span {
+  font-size: var(--type-small);
+  color: var(--color-ink-3);
+}
+.demo-done-task[data-done] .demo-done-task__body b {
+  color: var(--color-ink-3);
+  text-decoration: line-through;
+}
+.demo-done-list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+.demo-done-meter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+}
+.demo-done-meter .ui-completion-meter {
+  padding: 0 var(--space-1);
+}
+.demo-done-badges {
+  display: flex;
+  gap: var(--space-1);
+}

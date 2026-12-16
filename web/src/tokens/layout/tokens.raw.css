@@ -1,0 +1,155 @@
+/* Level 1 of the layout system: raw values, taken as they are from the office's two finished documents.
+   Only tokens.semantic.css and themes/*.css read these names (the rule of src/tokens/ui/tokens.raw.css).
+   Only what differs from the shared raw values is here; the shared ones are in ../ui/tokens.raw.css (README "Systems").
+   A = the A3 documents (README, "Sources"): build.py CSS block, tokens.yaml, DESIGN.md.
+   B = the 16:9 web deck: the style blocks of its index.html.
+   Lengths are px on a page 1920 wide. A3 lengths given in pt in DESIGN.md are multiplied by 1920 / 1191. */
+:root {
+  /* paper and greys: the same in A (build.py:283) and B (.paper pages) */
+  --raw-doc-paper: #ffffff;
+  --raw-doc-soft: #f6f6f4;
+  --raw-doc-stage: #d9d8d4; /* behind the page, A build.py:287 */
+  --raw-doc-text-1: #16181d;
+  --raw-doc-text-2: #3b4049;
+  --raw-doc-text-3: #6a6f78;
+  --raw-doc-text-4: #8a8f98;
+  --raw-doc-bar: #8c929b; /* names in the step bar */
+  --raw-doc-border: #d6d9de;
+  --raw-doc-border-subtle: #e3e5e9;
+  --raw-doc-accent: #ff4d1a;
+  /* the halo of the current dot, B #tabs .it.cur i */
+  --raw-doc-accent-soft: rgba(255, 77, 26, 0.22);
+  --raw-doc-veil: rgba(10, 11, 14, 0.92); /* behind an enlarged picture, B #lightbox */
+
+  /* A: the dark page (build.py:443) */
+  --raw-doc-dark-paper: #15120f;
+  --raw-doc-dark-text-1: #f3efe8;
+  --raw-doc-dark-text-2: rgba(243, 239, 232, 0.84);
+  --raw-doc-dark-text-3: rgba(243, 239, 232, 0.66);
+  --raw-doc-dark-text-4: rgba(243, 239, 232, 0.5);
+  --raw-doc-dark-bar: rgba(255, 255, 255, 0.72);
+  --raw-doc-dark-border: rgba(255, 255, 255, 0.34);
+  --raw-doc-dark-border-subtle: rgba(255, 255, 255, 0.18);
+  --raw-doc-dark-soft: #2a2520; /* ground of a picture not yet loaded, build.py:452 */
+
+  /* B: the dark stage (index.html :root and #tabs) */
+  --raw-deck-dark-paper: #05070c;
+  --raw-deck-dark-text-1: #eef1f6;
+  --raw-deck-dark-text-2: #c9cfd9;
+  --raw-deck-dark-text-3: #7c8696;
+  --raw-deck-dark-text-4: #7c8696;
+  --raw-deck-dark-bar: #7c8696;
+  --raw-deck-dark-border: rgba(255, 255, 255, 0.2);
+  --raw-deck-dark-border-subtle: #2a3140;
+  --raw-deck-dark-soft: #11151e; /* a card on the dark stage */
+
+  /* type: the families are the shared ones (--raw-font-sans, --raw-font-mono in ../ui/tokens.raw.css);
+     A sets Latin in a client face, left out */
+  /* A: the one type scale, tokens.yaml:15-30 (size, line height, letter spacing) */
+  /* the letter spacing of every text of a page: the value the pages were drawn with, kept here so that the screens' own
+     spacing can change without moving a page */
+  --raw-doc-tracking: -0.2px;
+  --raw-doc-fs-mark: 10px;
+  --raw-doc-lh-mark: 1.45;
+  --raw-doc-fs-stepbar: 11px;
+  --raw-doc-lh-stepbar: 1.45;
+  --raw-doc-fs-note: 12.5px;
+  --raw-doc-lh-note: 1.6;
+  --raw-doc-fs-caption: 14px;
+  --raw-doc-lh-caption: 1.45;
+  --raw-doc-fs-body: 15.2px;
+  --raw-doc-lh-body: 1.75;
+  --raw-doc-fs-small: 15.5px;
+  --raw-doc-lh-small: 1.55;
+  --raw-doc-fs-lead: 17.6px;
+  --raw-doc-lh-lead: 1.55;
+  --raw-doc-fs-subhead: 22px;
+  --raw-doc-lh-subhead: 1.65;
+  --raw-doc-fs-heading: 25px;
+  --raw-doc-lh-heading: 1.7;
+  --raw-doc-fs-heading-l: 28px;
+  --raw-doc-lh-heading-l: 1.2;
+  --raw-doc-ls-heading-l: -0.017em;
+  --raw-doc-fs-figure: 40px;
+  --raw-doc-lh-figure: 1.12;
+  --raw-doc-ls-figure: -0.02em;
+  --raw-doc-fs-title: 46px;
+  --raw-doc-lh-title: 1.12;
+  --raw-doc-ls-title: -0.02em;
+  --raw-doc-fs-display-s: 60px;
+  --raw-doc-lh-display-s: 1;
+  --raw-doc-ls-display-s: -0.02em;
+  --raw-doc-fs-display-m: 72px;
+  --raw-doc-lh-display-m: 1.15;
+  --raw-doc-ls-display-m: -0.03em;
+  --raw-doc-fs-display-l: 92px;
+  --raw-doc-lh-display-l: 1.1;
+  --raw-doc-ls-display-l: -0.035em;
+  /* A: weights, DESIGN.md:46 (no light; title regular; text medium; notes one step lighter) */
+  --raw-doc-weight-title: 400;
+  --raw-doc-weight-text: 500;
+  --raw-doc-weight-note: 350;
+  --raw-doc-weight-strong: 700;
+  /* B: where the deck's type differs (.scH, .scL, #tabs, .pnext, #counts strong, .scard b) */
+  --raw-deck-weight-title: 800;
+  --raw-deck-weight-strong: 800;
+  --raw-deck-fs-lead: 19px;
+  --raw-deck-fs-stepbar: 11.5px;
+  --raw-deck-fs-nav: 16px;
+  --raw-deck-fs-number: 52px;
+  --raw-deck-lh-number: 1.05;
+  --raw-deck-ls-number: -0.02em;
+  --raw-deck-weight-number: 900;
+  --raw-deck-fs-card: 20px;
+  --raw-deck-fs-fine: 13px;
+  --raw-deck-lh-fine: 1.5; /* .scard small, #counts span: the deck's smallest running text */
+  --raw-deck-fs-kicker: 13px;
+  --raw-deck-ls-kicker: 0.12em;
+
+  /* A: the page, build.py:283-327 and DESIGN.md:9-25, 64-74 */
+  --raw-doc-page-w: 1920px;
+  --raw-doc-page-h: 1358px;
+  --raw-doc-margin-x: 96px;
+  --raw-doc-margin-top: 180.6px;
+  --raw-doc-margin-bottom: 97.4px;
+  --raw-doc-head-h: 130.5px; /* title and lead; the content starts under it */
+  --raw-doc-title-h: 67.7px;
+  --raw-doc-lead-w: 1240px;
+  --raw-doc-brand-top: 61.9px;
+  --raw-doc-steps-top: 65.9px;
+  --raw-doc-steps-right: 88px; /* margin-x minus 8 */
+  --raw-doc-number-bottom: 67px;
+  --raw-doc-nav-bottom: 26px;
+  --raw-doc-nav-x: 96px;
+  --raw-doc-columns: 12;
+  --raw-doc-rows: 6;
+  --raw-doc-gutter: 32.24px; /* 20 pt */
+  --raw-doc-caption-gap: 9.7px; /* 6 pt under a picture, DESIGN.md:125 */
+  --raw-doc-facts-row: 35.5px; /* rows of a summary table 22 pt apart, DESIGN.md:57 */
+  --raw-doc-mark: 16px; /* a numbered mark, circle of 10 pt, DESIGN.md:111 */
+  --raw-doc-radius-picture: 0px; /* square corners everywhere, DESIGN.md:25 */
+  /* cards of A: 14, the shared --raw-radius-lg (build.py:330) */
+
+  /* B: the deck's stage. The deck fills the window; here it is a page 1920 x 1080, so these are its values at that size */
+  --raw-deck-page-h: 1080px;
+  --raw-deck-margin-top: 118px; /* #lead, #baHead, #sum .smHd */
+  --raw-deck-margin-bottom: 96px;
+  --raw-deck-margin-x-document: 132px; /* #deck .dk: padding 110 on its 1600 stage, x 1.2 */
+  --raw-deck-head-h: 121.5px; /* a title line, 10 under it, a lead line, and 31 to the content */
+  --raw-deck-brand-top: 10px; /* #brand: left 22, top 10, 58 x 58 */
+  --raw-deck-brand-x: 22px;
+  --raw-deck-brand-size: 58px;
+  --raw-deck-steps-top: 14px; /* #tabs: right 24, top 14 */
+  --raw-deck-steps-right: 24px;
+  --raw-deck-nav-x: 28px; /* .pnext: right 28, bottom 26 */
+  /* pictures of B: 10, the shared --raw-radius-md (.rc figure) */
+  --raw-deck-radius-card: 12px; /* .scard */
+
+  /* rules and motion; "prettier-ignore" keeps a number as written for Figma (scripts/export-figma-variables.ts) */
+  --raw-doc-rule: 1px;
+  --raw-doc-rule-strong: 2px; /* over a table's head, perform_pages.py:333 */
+  /* prettier-ignore */
+  --raw-doc-turn: .55s;
+  /* prettier-ignore */
+  --raw-doc-ease: cubic-bezier(.6, 0, .2, 1); /* B #tabs .fill */
+}

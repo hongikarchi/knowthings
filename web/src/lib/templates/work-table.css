@@ -1,0 +1,114 @@
+/* work-table (perform_pages.py:447-468). Column widths 200, 860 and 240 of the 1728 content, as shares. */
+.template-work-table__table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--layout-type-small);
+  line-height: var(--layout-leading-small);
+}
+.template-work-table__table thead th {
+  padding: 11px 16px;
+  background: var(--color-ink);
+  color: var(--color-ground);
+  text-align: left;
+}
+.template-work-table__table thead th:nth-child(1) {
+  width: 11.6%;
+}
+.template-work-table__table thead th:nth-child(2) {
+  width: 49.8%;
+}
+.template-work-table__table thead th:nth-child(4) {
+  width: 13.9%;
+}
+.template-work-table__table tbody th,
+.template-work-table__table td {
+  padding: 14px 16px;
+  border-bottom: var(--line-hair) solid var(--color-ink);
+  vertical-align: top;
+  text-align: left;
+}
+.template-work-table__table tbody th {
+  font-size: var(--layout-type-lead);
+  line-height: var(--layout-leading-lead);
+}
+.template-work-table__table tbody th small {
+  display: block;
+  margin-bottom: 6px;
+  font-size: var(--layout-type-small);
+  line-height: var(--layout-leading-small);
+  color: var(--color-ink-3);
+}
+.template-work-table__table li {
+  padding: 4px 0 5px;
+  border-bottom: var(--line-hair) solid var(--color-line);
+}
+.template-work-table__table li:last-child {
+  border: 0;
+}
+.template-work-table__table ul[data-kind='out'] li {
+  position: relative;
+  padding-left: 18px;
+  border: 0;
+}
+.template-work-table__table ul[data-kind='out'] li::before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: calc(4px + 0.775em - 2.5px);
+  width: 5px;
+  height: 5px;
+  background: var(--color-ink);
+}
+.template-work-table__table td p {
+  margin-bottom: 14px;
+  color: var(--color-ink-3);
+}
+.template-work-table__table td p b {
+  display: block;
+  color: var(--color-ink);
+}
+/* two tables side by side, everything at the label step (:459-468) */
+.template-work-table__body[data-columns='2'] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 40px;
+  align-items: start;
+}
+.template-work-table__body[data-columns='2'] .template-work-table__table {
+  font-size: var(--layout-type-label);
+  line-height: var(--layout-leading-label);
+}
+.template-work-table__body[data-columns='2'] thead th {
+  padding: 7px 10px;
+  width: auto;
+}
+.template-work-table__body[data-columns='2'] thead th:nth-child(1) {
+  width: 150px;
+}
+.template-work-table__body[data-columns='2'] thead th:nth-child(3) {
+  width: 210px;
+}
+.template-work-table__body[data-columns='2'] :is(tbody th, td) {
+  padding: 5px 10px 4px;
+}
+.template-work-table__body[data-columns='2'] tbody th,
+.template-work-table__body[data-columns='2'] tbody th small {
+  font-size: inherit;
+  line-height: inherit;
+  margin-bottom: 2px;
+}
+.template-work-table__body[data-columns='2'] li {
+  padding: 1px 0 2px;
+}
+.template-work-table__body[data-columns='2'] ul[data-kind='out'] li {
+  padding-left: 14px;
+}
+.template-work-table__body[data-columns='2'] ul[data-kind='out'] li::before {
+  top: calc(2px + 0.7em - 2.5px);
+}
+.template-work-table__when {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-ink-3);
+}

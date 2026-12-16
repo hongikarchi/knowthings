@@ -1,0 +1,144 @@
+/* Level 1: raw values. Only tokens.semantic.css and the theme files read these names.
+   The neutral greys, the near-black action, the lines, the state reds and the sizes are shadcn/ui's (its zinc theme
+   and the classes of its components, style new-york-v4; MIT, src/lib/ui/LICENSES/shadcn-ui.txt), written here as hex
+   and px, on the user's decision of 2026-12-14 (issue #251, docs/ui.md, "Where the look comes from"). Ours: the
+   fonts, the coral point colour, the category and chart colours, the screen widths, the touch target, and the greys
+   moved to reach 4.5:1 (text-3, warn). */
+:root {
+  /* light: white surfaces on a white page; the quiet fills are zinc 50 and 100 */
+  --raw-light-bg: #ffffff;
+  --raw-light-bg-elevated: #ffffff;
+  --raw-light-bg-surface: #fafafa;
+  --raw-light-bg-hover: #f4f4f5;
+  --raw-light-bg-active: #e4e4e7;
+  --raw-light-bg-recessed: #f4f4f5;
+  --raw-light-bg-selected: #09090b12;
+  --raw-light-scrim: #00000080;
+  --raw-light-text-1: #09090b;
+  --raw-light-text-2: #52525c;
+  --raw-light-text-3: #65656f;
+  --raw-light-text-4: #9f9fa9;
+  --raw-light-border: #e4e4e7;
+  --raw-light-border-subtle: #ebebee;
+  /* the edge of a field, a checkbox, a radio: 3:1 on white (3.37), the quiet fill (3.23) and a hovered row (3.07) */
+  --raw-light-border-control: #8b8b95;
+  --raw-light-cta-bg: #18181b;
+  --raw-light-cta-bg-hover: #2f2f32;
+  --raw-light-cta-text: #fafafa;
+  /* the ring of a focused control: zinc 900, a clear step stronger than a field's resting edge, so that the 3px band
+     drawn at half its strength keeps 3:1 on every ground it lies on (3.36 on white, 3.31 on a hovered row); shadcn/ui's
+     own zinc 400 gave 1.55 */
+  --raw-light-ring: #18181b;
+  --raw-light-accent: #d0664a;
+  --raw-light-accent-strong: #b4532f;
+  --raw-light-ok: #24744d;
+  --raw-light-warn: #92600b;
+  --raw-light-ng: #c9302d;
+  --raw-light-info: #32669a;
+  --raw-light-na: #9f9fa9;
+  --raw-light-shadow: 0 10px 15px -3px #0000001a, 0 4px 6px -4px #0000001a;
+
+  /* dark: zinc 950 under zinc 900 surfaces; lines are white at 10% */
+  --raw-dark-bg: #09090b;
+  --raw-dark-bg-elevated: #18181b;
+  --raw-dark-bg-surface: #18181b;
+  --raw-dark-bg-hover: #27272a;
+  --raw-dark-bg-active: #3f3f46;
+  --raw-dark-bg-recessed: #09090b;
+  --raw-dark-bg-selected: #ffffff14;
+  --raw-dark-scrim: #00000080;
+  --raw-dark-text-1: #fafafa;
+  --raw-dark-text-2: #d4d4d8;
+  --raw-dark-text-3: #9f9fa9;
+  --raw-dark-text-4: #52525c;
+  --raw-dark-border: #ffffff1a;
+  --raw-dark-border-subtle: #ffffff0f;
+  /* 3:1 on the surface (3.67), the page (4.12) and a hovered row (3.09) */
+  --raw-dark-border-control: #71717b;
+  --raw-dark-cta-bg: #e4e4e7;
+  --raw-dark-cta-bg-hover: #ceced1;
+  --raw-dark-cta-text: #18181b;
+  /* zinc 300: the band at half strength keeps 3.97 on the page, 3.92 on a surface, 3.68 on a hovered row */
+  --raw-dark-ring: #d4d4d8;
+  --raw-dark-accent: #e48a6c;
+  --raw-dark-accent-strong: #eea086;
+  --raw-dark-ok: #5fbf85;
+  --raw-dark-warn: #e0b04a;
+  --raw-dark-ng: #ff6467;
+  --raw-dark-info: #7fa6ea;
+  --raw-dark-na: #52525c;
+  --raw-dark-shadow: 0 10px 15px -3px #00000080, 0 4px 6px -4px #00000080;
+
+  /* categories: twelve colours that tell categories apart (lanes, kinds, panel types), the same in both themes.
+     The order and values of VIDE's categorical overlay (Design.md §02, src/ui/tokens.css --ov-cat-1 to -12) */
+  --raw-cat-1: #4e79a7;
+  --raw-cat-2: #f28e2b;
+  --raw-cat-3: #59a14f;
+  --raw-cat-4: #b07aa1;
+  --raw-cat-5: #76b7b2;
+  --raw-cat-6: #edc948;
+  --raw-cat-7: #9c755f;
+  --raw-cat-8: #ff9da7;
+  --raw-cat-9: #86bcb6;
+  --raw-cat-10: #8cd17d;
+  --raw-cat-11: #a0cbe8;
+  --raw-cat-12: #d4a6c8;
+
+  /* chart ramps: the steps of the sequential and diverging chart roles that are not a colour above. Each is an OKLab
+     mix of colours of this file, the same in both themes; the number is the step's OKLCH lightness in hundredths.
+     Where each comes from, and the checks: docs/DESIGN.md, "Chart colours". */
+  --raw-blue-92: #dae6ee;
+  --raw-blue-69: #76a1c7;
+  --raw-blue-62: #5e89b4;
+  --raw-blue-49: #426286;
+  --raw-blue-45: #3b5876;
+  --raw-blue-41: #384c61;
+  --raw-blue-35: #2c3d4f;
+  --raw-orange-82: #efb788;
+  --raw-orange-62: #b67339;
+  --raw-orange-49: #845328;
+  --raw-orange-46: #794c26;
+  /* the neutral middle of the diverging scale: the pressed greys the ramps were checked with (docs/DESIGN.md), kept
+     under their own names so that a change of the pressed grey does not move a chart or a document page */
+  --raw-chart-mid-light: #e5e4e0;
+  --raw-chart-mid-dark: #363636;
+
+  /* shape: 4 for controls, 6 for boxes, 10 for cards and dialogs; 14 is the document cards' (src/tokens/layout/) */
+  --raw-hairline: 1px;
+  --raw-radius-xs: 4px;
+  --raw-radius-sm: 6px;
+  --raw-radius-md: 10px;
+  --raw-radius-lg: 14px;
+
+  /* type: 12, 13, 14 (body), 16, 18 for the name of an opened thing, 20, 24 for a figure and a headline, and 16 for
+     text typed under a finger; nothing under 12 px */
+  --raw-font-sans: 'Inter Variable', 'Noto Sans KR Variable', 'Malgun Gothic', sans-serif;
+  --raw-font-mono: 'JetBrains Mono Variable', ui-monospace, Consolas, monospace;
+  --raw-fs-xs: 12px;
+  --raw-fs-sm: 13px;
+  --raw-fs-md: 14px;
+  --raw-fs-lg: 16px;
+  --raw-fs-lg-plus: 18px;
+  --raw-fs-xl: 20px;
+  --raw-fs-2xl: 24px;
+  --raw-fs-touch: 16px;
+  --raw-tracking: 0px;
+
+  /* spacing and targets */
+  --raw-s1: 4px;
+  --raw-s2: 8px;
+  --raw-s3: 12px;
+  --raw-s4: 16px;
+  --raw-s6: 24px;
+  --raw-s8: 32px;
+  --raw-s12: 48px;
+  --raw-hit: 36px;
+  --raw-hit-touch: 44px;
+
+  /* screen widths: the office's width classes for web screens (the figma-to-html skill, references/rules.md,
+     section 6, whose ranges it marks as open): a phone up to 599 px, drawn and checked at 390; a pad 600 to 1023
+     at 820; a PC from 1024, checked at 1440. A frame has two forms, so the pad takes the phone's. */
+  --raw-screen-phone: 390px;
+  --raw-screen-pc: 1440px;
+  --raw-screen-pc-from: 1024px;
+}

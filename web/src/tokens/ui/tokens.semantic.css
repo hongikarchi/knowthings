@@ -1,0 +1,154 @@
+/* Level 2: semantic roles. A role says what a value is for; components read roles only.
+   The name of a role is its path with "/" written as "-": color/ink is --color-ink.
+   These are the Figma variables. A theme (themes/<name>.css) re-points roles and nothing else. */
+:root {
+  /* color: surfaces */
+  --color-ground: var(--raw-light-bg); /* the page */
+  --color-surface: var(--raw-light-bg-elevated); /* cards, fields, popovers, dialogs */
+  --color-ground-2: var(--raw-light-bg-surface); /* quiet fill: table heads, chips, rails */
+  --color-recessed: var(--raw-light-bg-recessed); /* a canvas behind things */
+  --color-hover: var(--raw-light-bg-hover); /* a row or a button under the pointer */
+  --color-press: var(--raw-light-bg-active); /* pressed, and the chosen segment */
+  --color-selected: var(--raw-light-bg-selected); /* the selected row: ground only, no side bar */
+  --color-scrim: var(--raw-light-scrim); /* the veil behind a dialog */
+  /* where content will stand: on white the hover grey is hardly seen, so a step darker (1.27:1), with a light band
+     passing over it; on dark the hover grey is seen (dark.css) */
+  --color-skeleton: var(--color-press);
+  --color-skeleton-sweep: color-mix(in srgb, var(--color-surface) 55%, transparent);
+  /* color: text, four grey steps carry the hierarchy */
+  --color-ink: var(--raw-light-text-1);
+  --color-ink-2: var(--raw-light-text-2);
+  --color-ink-3: var(--raw-light-text-3);
+  --color-ink-4: var(--raw-light-text-4); /* disabled marks only, never running text */
+  /* color: lines */
+  --color-line: var(--raw-light-border);
+  --color-line-2: var(--raw-light-border-subtle);
+  /* the edge of a control that is filled in or ticked: a field, a checkbox, a radio. At least 3:1 on the grounds
+     such a control stands on; buttons, cards, tables and other outlines keep --color-line */
+  --color-line-control: var(--raw-light-border-control);
+  /* color: the primary action, near black */
+  --color-cta: var(--raw-light-cta-bg);
+  --color-cta-hover: var(--raw-light-cta-bg-hover);
+  --color-on-cta: var(--raw-light-cta-text);
+  /* color: the one point colour. Allowed for: the current step dot, an activity
+     dot, a target chip, text selection, the sign of a tag that says a thing waits for the one looking. Never for selection of rows, tabs, or the primary button. */
+  --color-accent: var(--raw-light-accent);
+  --color-accent-strong: var(--raw-light-accent-strong); /* when small text must carry it */
+  --color-accent-muted: color-mix(in srgb, var(--color-accent) 20%, transparent);
+  --color-accent-subtle: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  --color-focus: var(--raw-light-ring); /* the ring of a focused control */
+  /* color: state, kept apart from the point colour and always paired with a sign */
+  --color-ok: var(--raw-light-ok);
+  --color-warn: var(--raw-light-warn);
+  --color-danger: var(--raw-light-ng);
+  --color-info: var(--raw-light-info);
+  --color-na: var(--raw-light-na);
+  --color-ok-subtle: color-mix(in srgb, var(--color-ok) 10%, transparent);
+  --color-warn-subtle: color-mix(in srgb, var(--color-warn) 10%, transparent);
+  --color-danger-subtle: color-mix(in srgb, var(--color-danger) 9%, transparent);
+  --color-info-subtle: color-mix(in srgb, var(--color-info) 9%, transparent);
+
+  /* color: categories. Tell categories apart (a lane, a party, a kind); not a point colour, so the one-accent rule
+     does not cover them. The same in both themes; a project theme may re-point them. Always paired with a name. */
+  --color-category-1: var(--raw-cat-1);
+  --color-category-2: var(--raw-cat-2);
+  --color-category-3: var(--raw-cat-3);
+  --color-category-4: var(--raw-cat-4);
+  --color-category-5: var(--raw-cat-5);
+  --color-category-6: var(--raw-cat-6);
+  --color-category-7: var(--raw-cat-7);
+  --color-category-8: var(--raw-cat-8);
+  --color-category-9: var(--raw-cat-9);
+  --color-category-10: var(--raw-cat-10);
+  --color-category-11: var(--raw-cat-11);
+  --color-category-12: var(--raw-cat-12);
+
+  /* color: chart scales, for magnitude (sequential) and polarity around a neutral middle (diverging); step 1 is the
+     least in every theme. Sources, use and checks: docs/DESIGN.md, "Chart colours". Document pages repeat these
+     (src/tokens/layout/themes/document.css); tokens.test.ts holds the copies in step. */
+  --color-sequential-1: var(--raw-cat-11);
+  --color-sequential-2: var(--raw-blue-69);
+  --color-sequential-3: var(--raw-cat-1);
+  --color-sequential-4: var(--raw-blue-45);
+  --color-sequential-5: var(--raw-blue-35);
+  --color-diverging-low-2: var(--raw-blue-49);
+  --color-diverging-low-1: var(--raw-cat-11);
+  --color-diverging-mid: var(--raw-chart-mid-light);
+  --color-diverging-high-1: var(--raw-orange-82);
+  --color-diverging-high-2: var(--raw-orange-46);
+
+  /* font and type */
+  --font-sans: var(--raw-font-sans);
+  --font-mono: var(--raw-font-mono); /* numbers, codes, terms */
+  --type-display: var(--raw-fs-xl); /* the title of a screen or a dialog */
+  --type-title: var(--raw-fs-lg); /* the title of a card or a panel */
+  --type-body: var(--raw-fs-md); /* running text and text in controls */
+  /* text typed into a field under a finger (pointer: coarse): iOS Safari zooms the page into a smaller one */
+  --type-input-touch: var(--raw-fs-touch);
+  --type-label: var(--raw-fs-sm); /* secondary text, table text */
+  --type-small: var(--raw-fs-xs); /* small marks; nothing is smaller */
+  --type-figure: var(--raw-fs-2xl); /* the one large number of a tile */
+  --type-headline: var(--raw-fs-2xl); /* the name of the place a screen stands in */
+  --type-heading: var(
+    --raw-fs-lg-plus
+  ); /* the name of an opened thing; a title under the screen's */
+  --type-tracking: var(--raw-tracking);
+
+  /* space: 4, 8, 12, 16, 24 and the two large steps */
+  --space-1: var(--raw-s1);
+  --space-2: var(--raw-s2);
+  --space-3: var(--raw-s3);
+  --space-4: var(--raw-s4);
+  --space-5: var(--raw-s6);
+  --space-6: var(--raw-s8);
+  --space-7: var(--raw-s12);
+
+  /* size */
+  --size-control: 36px; /* height of a button, a field, a select */
+  --size-control-s: 32px; /* small controls: segments, steppers */
+  --size-row: 40px; /* a row of a table or a list that is read across */
+  --size-hit: var(--raw-hit); /* the least target for a pointer */
+  --size-hit-touch: var(--raw-hit-touch); /* the least target for a finger */
+  --size-icon: 16px;
+  /* a product's own logo on a sign-in or first-run screen: the side of a square mark, the height of a wide one.
+     The office's work places no picture logo on its sign-in screens (its application's first run shows the name as
+     11px text, its account site as 15px text), so this is a step of this scale: the finger target's 44, which the first screen to need it had borrowed. Its own value, so
+     the logo no longer moves when a target does. */
+  --size-logo: 44px;
+
+  /* radius: three values only */
+  --radius-s: var(--raw-radius-xs); /* rows, buttons, fields */
+  --radius-m: var(--raw-radius-sm); /* popovers, dialogs, boxes inside a card */
+  --radius-l: var(--raw-radius-md); /* cards */
+  --radius-pill: 999px;
+
+  /* line */
+  --line-hair: var(--raw-hairline); /* every border */
+  --line-strong: 2px; /* the underline of the current tab */
+
+  /* shadow: one, and only for things that float */
+  --shadow-float: var(--raw-light-shadow);
+
+  /* motion */
+  --motion-fast: 120ms;
+  --motion-slow: 240ms;
+  --motion-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* screen: the frame of a work screen (the layout system of pages is --layout-*, src/lib/layout/) */
+  --screen-rail: 48px;
+  --screen-side: 256px;
+  --screen-aside: 370px;
+  --screen-status: 28px;
+  /* the one column of a screen that does one thing (sign-in, sign-up): its width, padding included, as on the
+     office's account site */
+  --screen-column: 360px;
+  /* the widths of a web screen's two forms, raw-backed because they come from the office's common rule
+     (tokens.raw.css). The phone and PC widths are where a screen is drawn and checked, not limits. */
+  /* the width a phone screen is drawn and checked at */
+  --screen-phone: var(--raw-screen-phone);
+  /* the width a PC screen is drawn and checked at */
+  --screen-pc: var(--raw-screen-pc);
+  /* from this window width up a screen takes its PC form. A media query cannot read a role, so a stylesheet
+     writes it in rem (64rem; rem in a media query is the user's default font size, 16px unless changed) and a test holds the two together */
+  --screen-pc-from: var(--raw-screen-pc-from);
+}

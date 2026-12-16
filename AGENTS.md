@@ -8,6 +8,7 @@ The office's documents never go into git: the source corpus lives in the git-ign
 |---|---|
 | Why it exists, for whom, what success is, what it does not do | `docs/PRD.md` |
 | How it behaves | `docs/SPEC.md` |
+| How it looks, where the design values come from | `docs/DESIGN.md` |
 | Order, milestones, how to verify | `docs/PLAN.md` |
 | Why a decision was made | `docs/adr/` |
 | Which common skills the project uses, and their values | `SKILLS.md` |
@@ -28,7 +29,7 @@ The office's documents never go into git: the source corpus lives in the git-ign
 - **The repository is public.** No text of an office document, no project, file or person's name from the archive, and no measured result tied to one, goes into a commit, an issue, a pull request or a test. Examples and test data are made up. Question sets and anything built from the archive stay in `data/`.
 - **Stages.** The product is built in the `code-manager` stages (promise, behaviour, order, screens, features). Each stage ends with the user's review: the next stage starts only after the user has approved the last one.
 - **Exception to the stages (user, 2026-12-16).** The core search is verified before the screens: the contracts and a headless run of the real core, from building the database to the checked answer, come before the screens stage. The rest of the back end still waits for the user's yes on the screens.
-- **Design system.** Not set yet. It is chosen before the screens stage; until then no screen beyond a skeleton.
+- **Design system.** The office preset of the Design System program, in `web/` (`docs/DESIGN.md`). Every colour, size and gap comes from it; none is invented. No screen beyond the skeleton before the screen plan (`docs/PLAN.md`, milestone 6).
 
 ## Work tracking
 
@@ -43,4 +44,4 @@ Work is tracked in GitHub issues (`hongikarchi/knowthings`), written in easy Kor
 
 ## Environment
 
-The core (`core/`): what it needs and how to run it alone is in `core/README.md`. The rest is not described yet.
+The core (`core/`): what it needs and how to run it alone is in `core/README.md`. The screens (`web/`): `web/README.md`. The rest is not described yet.
