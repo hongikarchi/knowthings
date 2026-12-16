@@ -1,0 +1,25 @@
+{
+  "name": "knowthings-server",
+  "private": true,
+  "type": "module",
+  "prettier": {
+    "singleQuote": true,
+    "printWidth": 100
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/reader/main.ts",
+    "check": "tsc --noEmit && node --test \"src/**/*.test.ts\" && prettier --check src"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "prettier": "3.10.3",
+    "typescript": "7.0.2"
+  }
+}

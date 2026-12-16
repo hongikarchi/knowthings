@@ -1,0 +1,40 @@
+import { readFileSync } from 'node:fs';
+import { Ajv2020 } from 'ajv/dist/2020.js';
+import addFormats from 'ajv-formats';
+
+const ajv = new Ajv2020({ strict: false, ownProperties: true });
+addFormats.default(ajv);
+
+function load(file: string) {
+  const schema = JSON.parse(
+    readFileSync(new URL('../../../contracts/' + file, import.meta.url), 'utf8'),
+  );
+  ajv.addSchema(schema, file);
+  return schema;
+}
+
+export const reader = load('reader.openapi.json');
+export const admin = load('admin.openapi.json');
+load('question-log.schema.json');
+load('current.schema.json');
+load('core.schema.json');
+
+export const schema = <T = unknown>(ref: string) => ajv.compile<T>({ $ref: ref });
+export const validReply = schema<{
+  id: string;
+  op?: string;
+  error?: unknown;
+  progress?: Record<string, unknown>;
+  result?: unknown;
+}>('core.schema.json#/$defs/Reply');
+export const validLog = schema('question-log.schema.json');
+export const validPointer = schema('current.schema.json');
+export const validError = schema('reader.openapi.json#/components/schemas/Error');
+
+export const badInput = { code: 'bad_input', message: '입력한 내용을 확인해 주세요.' };
+export const coreFailed = {
+  code: 'core_failed',
+  message: '자료 처리 프로그램에 연결할 수 없습니다.',
+};
+export const noServer = { code: 'no_server', message: '회사 서버에서 자료를 읽을 수 없습니다.' };
+export const notFound = { code: 'not_found', message: '요청한 항목을 찾을 수 없습니다.' };
