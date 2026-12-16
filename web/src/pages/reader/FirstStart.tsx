@@ -36,7 +36,13 @@ export function FirstStart({ onDone }: { onDone: () => void }) {
   };
   return (
     <SingleColumnFrame heading="알것 시작하기">
-      {value && <SettingsFields value={value} onChange={setEdited} />}
+      {value && (
+        <SettingsFields
+          value={value}
+          onChange={setEdited}
+          hideFolder={!!loaded.data?.database_folder && !error}
+        />
+      )}
       <div className="kt-part">
         <b>답을 쓰는 AI</b>
         <SignedIn connection={connection.data} />
@@ -54,6 +60,11 @@ export function FirstStart({ onDone }: { onDone: () => void }) {
       )}
       {(error || loaded.error || connection.error) && (
         <InlineError>{error ?? loaded.error ?? connection.error}</InlineError>
+      )}
+      {error && (
+        <Button variant="secondary" onClick={() => window.location.assign('#/settings')}>
+          설정에서 진단 기록 저장
+        </Button>
       )}
       {done ? (
         <Button variant="primary" onClick={onDone}>

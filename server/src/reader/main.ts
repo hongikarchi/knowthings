@@ -4,8 +4,9 @@ import { reader } from '../shared/contracts.ts';
 import { startCore } from '../shared/core.ts';
 import { http } from '../shared/http.ts';
 import { readerApi } from './api.ts';
+import { configure, listen } from './installed.ts';
 
-const root = resolve(import.meta.dirname, '../../..');
+const root = configure();
 const home = resolve(
   process.env.KNOWTHINGS_HOME ??
     join(process.env.LOCALAPPDATA ?? homedir(), 'knowthings', 'reader'),
@@ -21,16 +22,26 @@ function start() {
   });
   return api.restore();
 }
-const server = http('reader', join(root, 'web', 'dist', 'reader'), async (...args) => {
-  await (ready ??= start());
-  return api.handle(...args);
-});
+const server = http(
+  'reader',
+  join(root, 'web', 'dist', 'reader'),
+  async (...args) => {
+    await (ready ??= start());
+    return api.handle(...args);
+  },
+  api.diagnostics,
+);
 const url = new URL(reader.servers[0].url);
-server.listen(Number(url.port), url.hostname, async () => {
-  await (ready ??= start());
-  api.refresh();
-  console.log(url.origin);
-});
+listen(
+  () =>
+    server.listen(Number(url.port), url.hostname, async () => {
+      api.startDiagnostics();
+      await (ready ??= start());
+      api.refresh();
+      console.log(url.origin);
+    }),
+  close,
+);
 const timer = setInterval(async () => {
   await (ready ??= start());
   api.refresh();

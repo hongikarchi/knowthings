@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { getAsset, isSea } from 'node:sea';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 
@@ -7,14 +8,17 @@ addFormats.default(ajv);
 
 function load(file: string) {
   const schema = JSON.parse(
-    readFileSync(new URL('../../../contracts/' + file, import.meta.url), 'utf8'),
+    isSea()
+      ? getAsset(file, 'utf8')
+      : readFileSync(new URL('../../../contracts/' + file, import.meta.url), 'utf8'),
   );
   ajv.addSchema(schema, file);
   return schema;
 }
 
 export const reader = load('reader.openapi.json');
-export const admin = load('admin.openapi.json');
+export const admin = isSea() ? undefined : load('admin.openapi.json');
+load('diagnostics.schema.json');
 load('question-log.schema.json');
 load('current.schema.json');
 load('core.schema.json');

@@ -185,9 +185,23 @@ Three screens, and the first start. The menu holds, from the top: a new conversa
 | Passage, in the right column | the passage the sentence rests on, marked, with the text around it; the question; project, file name, date; buttons that open the original file and its folder | back to the list of documents |
 | Projects | the list of all projects, the latest first, with a box that narrows it by any of a project's names; for one project its basic facts with the documents they rest on, its other names, and its files: read or not read, and why not | a document opens in the right column, which closes again; "ask about this project" opens Ask with the project named |
 | Questions | the office's question log, newest first: question, person, date, rating; filters by person, date and rating, and a text search | one entry opens its answer, with its sources in the right column, as they were; "ask again" opens Ask with the question |
-| First start | the folder on the file server that holds the database, the person's name for the question log, a check that Claude Code or Codex is signed in, and the first copy of the database and the model with its progress | Ask |
+| First start | the person's name for the question log, the publication folder only if the installer has no default, a check that Claude Code or Codex is signed in, and the first copy of the database and the model with its progress | Ask |
 
 The first start's values can be changed later under settings, which the menu opens.
+
+The Windows reader (ADR-017) has one window per user. Another launch brings it forward.
+Closing hides it in the tray. Quit stops the local server and its children and applies
+any update downloaded from this repository's GitHub Releases.
+
+Settings explains automatic diagnostics in one sentence and saves a local copy on request.
+The reader keeps a daily JSON-lines file per PC locally and sends missing records to
+`diagnostics/` in the publication folder, retrying after disconnection and restart.
+[The diagnostic contract](../contracts/diagnostics.schema.json) records each start and time,
+app and Windows versions, CPU, RAM, GPU, free disk, both AI programs' presence and sign-in,
+first and later copies (bytes and seconds), question id, step seconds, AI used and outcome
+(answer, timeout or error), and failures with stack locations. When writing fails the
+core reports the last AI program tried to diagnostics only. Never include questions,
+answers, document text, file paths or raw error messages in diagnostics.
 
 States of an answer on the Ask screen:
 

@@ -1,0 +1,76 @@
+name: Release the Windows reader
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version for a build without publishing
+        default: '0.9.0'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  reader:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select the version and check the tagged commit
+        shell: bash
+        env:
+          TRIAL: ${{ inputs.version }}
+        run: |
+          version="$TRIAL"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            git merge-base --is-ancestor HEAD origin/main
+            version="${GITHUB_REF_NAME#v}"
+          fi
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+      - run: npm ci --prefix server
+      - run: npm ci --prefix web
+      - run: node scripts/check-structure.mjs
+      - run: node --test "tests/*.test.mjs"
+      - run: npm run check --prefix server
+      - run: npm run check --prefix web
+      - name: Pack and inspect the reader
+        env:
+          KNOWTHINGS_DATABASE_FOLDER: ${{ vars.KNOWTHINGS_DATABASE_FOLDER }}
+        run: node scripts/program/pack-reader.mjs $env:VERSION
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reader
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            .scratch/reader/${{ env.VERSION }}/installer/*-Setup.exe
+            .scratch/reader/${{ env.VERSION }}/installer/*-full.nupkg
+            .scratch/reader/${{ env.VERSION }}/installer/releases.win.json
+
+  publish:
+    if: github.event_name == 'push'
+    needs: reader
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: reader
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" \
+            --title "알것 $GITHUB_REF_NAME" --generate-notes --latest \
+            *-Setup.exe *-full.nupkg releases.win.json

@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "diagnostics.schema.json",
+  "title": "Reader diagnostics",
+  "description": "One UTF-8 JSON line in diagnostics/<YYYY-MM-DD>_<pc>.jsonl (local day). No free-form messages, questions, answers, documents or paths. The hardware and sign-in probes finish asynchronously after start.",
+  "type": "object",
+  "required": ["at", "pc", "version", "event"],
+  "additionalProperties": false,
+  "properties": {
+    "at": { "type": "string", "format": "date-time" },
+    "pc": { "type": "string", "minLength": 1 },
+    "version": { "type": "string", "minLength": 1 },
+    "event": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "windows", "cpu", "memory_bytes", "free_bytes"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "const": "start" },
+            "windows": { "type": "string" },
+            "cpu": { "type": "string" },
+            "memory_bytes": { "$ref": "#/$defs/Bytes" },
+            "free_bytes": { "$ref": "#/$defs/Bytes" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "gpu", "claude", "codex"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "const": "programs" },
+            "gpu": { "type": "array", "items": { "type": "string" }, "description": "Video controller names, empty when unavailable." },
+            "claude": { "$ref": "#/$defs/Program" },
+            "codex": { "$ref": "#/$defs/Program" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "first", "what", "bytes", "seconds"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "const": "copy" },
+            "first": { "type": "boolean" },
+            "what": { "enum": ["documents", "search"] },
+            "bytes": { "$ref": "#/$defs/Bytes" },
+            "seconds": { "$ref": "#/$defs/Seconds" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "question_id", "seconds", "ai_program", "outcome"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "const": "question" },
+            "question_id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+            "seconds": {
+              "type": "object",
+              "description": "Elapsed seconds per reader progress step. Only visited steps are present.",
+              "propertyNames": { "enum": ["prepare", "understand", "search", "write", "check", "log"] },
+              "additionalProperties": { "$ref": "#/$defs/Seconds" }
+            },
+            "ai_program": { "enum": ["claude", "codex", null], "description": "The program that wrote the answer or the last one tried on failure, null if unavailable." },
+            "outcome": { "enum": ["answer", "timeout", "error"] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "code", "stack"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "const": "error" },
+            "question_id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+            "code": { "type": "string", "pattern": "^[A-Za-z0-9_]+$" },
+            "stack": { "type": "array", "items": { "type": "string", "pattern": "^[A-Za-z.]+:[0-9]+:[0-9]+$" } }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "Bytes": { "type": "integer", "minimum": 0 },
+    "Seconds": { "type": "number", "minimum": 0 },
+    "Program": { "enum": ["missing", "signed_out", "signed_in", "unknown"] }
+  }
+}

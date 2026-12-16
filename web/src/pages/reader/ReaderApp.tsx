@@ -89,7 +89,7 @@ export function ReaderApp() {
     go('ask');
   };
 
-  if (place === 'start')
+  if (place === 'start' || (place === 'ask' && past.data?.person === ''))
     return (
       <FirstStart
         onDone={() => {
