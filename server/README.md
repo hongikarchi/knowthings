@@ -30,6 +30,29 @@ npm.cmd --prefix server start
 
 Claude Code가 답하지 못하면 Codex를 사용합니다. 대화를 이어 가기 위해 Codex는 문서 대목을 포함한 대화 내용을 이 PC의 자체 기록에 남깁니다.
 
+## 한 프로젝트에서 Claude Code와 Codex 연결하기
+
+알것을 켜 두세요. 연결할 프로젝트의 맨 위 폴더에 아래 설정을 넣으세요. 파일이 이미 있으면 기존 설정을 유지하고 `knowthings` 항목만 추가하세요.
+
+[Claude Code](https://code.claude.com/docs/en/mcp)는 `.mcp.json`을 읽습니다. 처음 열 때 서버 주소를 확인하고 연결을 승인하세요.
+
+```json
+{
+  "mcpServers": {
+    "knowthings": { "type": "http", "url": "http://127.0.0.1:47190/mcp" }
+  }
+}
+```
+
+[Codex](https://developers.openai.com/codex/mcp/)는 신뢰하는 프로젝트에서만 `.codex/config.toml`을 읽습니다.
+
+```toml
+[mcp_servers.knowthings]
+url = "http://127.0.0.1:47190/mcp"
+```
+
+그 프로젝트에서 새 대화를 열고 `/mcp`로 `knowthings`가 연결됐는지 확인하세요. 검색하고 인용문을 원문과 대조하는 순서는 [스킬 초안](../docs/skill/SKILL.md)에 있습니다.
+
 ## 검사
 
 저장소 맨 위에서 `npm.cmd --prefix server run check`를 실행하세요. 예시 자료로 통신, 자료 교체와 질문 기록을 검사합니다. 실제 자료나 AI 로그인이 필요하지 않습니다.

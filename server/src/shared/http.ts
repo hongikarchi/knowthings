@@ -4,6 +4,7 @@ import { extname, join } from 'node:path';
 import { json } from 'node:stream/consumers';
 import { reader, admin, badInput, coreFailed, schema, validError } from './contracts.ts';
 import type { Progress } from './core.ts';
+import { mcp } from './mcp.ts';
 
 const status: Record<string, number> = {
   bad_input: 400,
@@ -38,6 +39,7 @@ export type Handler = (op: string, input: any, progress: Progress) => Promise<un
 export function http(api: 'reader' | 'admin', root: string, handle: Handler) {
   const doc = api === 'reader' ? reader : admin;
   const origin = doc.servers[0].url;
+  const tools = mcp(doc, handle);
   const routes = new Map(
     Object.keys(doc.paths).map((path) => {
       const { operationId, requestBody } = doc.paths[path].post;
@@ -66,6 +68,7 @@ export function http(api: 'reader' | 'admin', root: string, handle: Handler) {
       )
         throw { code: 'origin_refused', message: '알것 화면에서만 요청할 수 있습니다.' };
       const path = req.url!.split('?')[0];
+      if (path === '/mcp') return await tools(req, res);
       if (req.method === 'GET') return await serve(root, path === '/' ? '/index.html' : path, res);
       const route = routes.get(path);
       if (!route || req.method !== 'POST') return res.writeHead(404).end();
