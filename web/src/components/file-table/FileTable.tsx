@@ -24,13 +24,14 @@ const pageSize = 200;
 
 export interface FileTableProps {
   files: ArchiveFile[];
+  partial?: Set<string>;
   openId?: number | null;
   /** A read file was pressed; its first document is opened. A file that was not read has nothing to open. */
   onOpen: (doc_id: number) => void;
 }
 
 /** A project's files: whether each was read, and why not. */
-export function FileTable({ files, openId, onOpen }: FileTableProps) {
+export function FileTable({ files, partial, openId, onOpen }: FileTableProps) {
   const [shown, setShown] = useState<Shown>('all');
   const [limit, setLimit] = useState(pageSize);
   const of = (state: Shown) => files.filter((f) => state === 'all' || f.state === state);
@@ -79,11 +80,18 @@ export function FileTable({ files, openId, onOpen }: FileTableProps) {
                 <TableCell>
                   {f.reason ? (
                     <StatusDot tone="neutral">읽지 않음: {reasonWords[f.reason]}</StatusDot>
+                  ) : partial?.has(f.path) ? (
+                    <StatusDot tone="warn">일부만 읽음</StatusDot>
                   ) : (
                     <StatusDot tone="ok">읽음</StatusDot>
                   )}
                 </TableCell>
-                <TableCell>{folderOf(f.path).split(' › ').slice(1).join(' › ')}</TableCell>
+                <TableCell>
+                  {folderOf(f.path)
+                    .split(' › ')
+                    .slice(f.project ? 1 : 0)
+                    .join(' › ')}
+                </TableCell>
                 <TableCell className="ui-tabular">{f.date}</TableCell>
               </TableRow>
             );

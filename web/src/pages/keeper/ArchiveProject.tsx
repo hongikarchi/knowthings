@@ -10,9 +10,12 @@ import { keeperApi } from '../../lib/keeper-api';
 import { useLoaded } from '../../lib/use-loaded';
 import { go } from '../../lib/use-route';
 
-export function ArchiveProject({ folder }: { folder: string }) {
+export function ArchiveProject({ folder, partial }: { folder: string; partial?: string[] }) {
   const { data, error } = useLoaded(
-    () => projectFiles((cursor) => keeperApi.list_project_files({ folder_name: folder, cursor })),
+    () =>
+      projectFiles((cursor) =>
+        keeperApi.list_project_files({ folder_name: folder, cursor, limit: 200 }),
+      ),
     [folder],
   );
   const [openId, open] = useState<number | null>(null);
@@ -38,10 +41,14 @@ export function ArchiveProject({ folder }: { folder: string }) {
             자료 현황
           </BackNavigation>
         </div>
-        <PageHeader line={`폴더: ${folder}`}>{data?.files[0]?.project?.name ?? folder}</PageHeader>
+        <PageHeader line={folder && `폴더: ${folder}`}>
+          {data?.files[0]?.project?.name || folder || '프로젝트 밖의 파일'}
+        </PageHeader>
         {error && <ErrorState cause={error}>파일 목록을 열지 못했습니다.</ErrorState>}
         {!data && !error && <Spinner label="true">파일 목록을 여는 중</Spinner>}
-        {data && <FileTable files={data.files} openId={openId} onOpen={open} />}
+        {data && (
+          <FileTable partial={new Set(partial)} files={data.files} openId={openId} onOpen={open} />
+        )}
       </div>
     </Workspace>
   );

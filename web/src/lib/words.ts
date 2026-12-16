@@ -22,6 +22,19 @@ export const statusWords: Record<AnswerStatus, string> = {
 
 export const number = (n: number): string => n.toLocaleString('ko-KR');
 
+export function duration(seconds: number): string {
+  if (seconds < 60) return `${seconds}초`;
+  if (seconds < 3600) return `${Math.ceil(seconds / 60)}분`;
+  const minutes = Math.ceil(seconds / 60);
+  if (minutes < 1440)
+    return [`${Math.floor(minutes / 60)}시간`, minutes % 60 && `${minutes % 60}분`]
+      .filter(Boolean)
+      .join(' ');
+  const hours = Math.ceil(seconds / 3600);
+  const days = Math.floor(hours / 24);
+  return [days && `${days}일`, hours % 24 && `${hours % 24}시간`].filter(Boolean).join(' ');
+}
+
 export function dateWords(date: string | null, precision: DatePrecision | null = 'day'): string {
   if (!date) return '날짜 모름';
   const [y, m] = date.split('-');
@@ -58,6 +71,8 @@ export function spokenDay(date: string, now = new Date()): string {
   return `${y === now.getFullYear() ? '' : `${y}년 `}${m}월 ${d}일`;
 }
 
+export const archiveDate = (readUpTo: string) => `${spokenDay(readUpTo)}까지의 자료`;
+
 /** The line that says how the archive's data on this PC stands. */
 export function archiveNote(state: {
   readUpTo: string | null;
@@ -67,5 +82,5 @@ export function archiveNote(state: {
   if (!state.readUpTo) return '받은 자료 없음';
   if (state.copying) return '새 자료를 받는 중';
   if (state.serverDown) return '회사 서버에 연결 안 됨';
-  return `${spokenDay(state.readUpTo)}까지의 자료`;
+  return archiveDate(state.readUpTo);
 }

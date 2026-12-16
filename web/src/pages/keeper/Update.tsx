@@ -11,9 +11,10 @@ import { StepList } from '../../components/step-list/StepList';
 import { Table, TableCell, TableHead, TableRow } from '../../components/table/Table';
 import { keeperApi } from '../../lib/keeper-api';
 import type { UpdateDatabaseOutput, UpdateRun } from '../../lib/keeper-types';
-import { errorWords } from '../../lib/use-loaded';
+import type { Reason } from '../../lib/reader-types';
+import { errorWords, type Loaded } from '../../lib/use-loaded';
 import { go } from '../../lib/use-route';
-import { number } from '../../lib/words';
+import { duration, number, reasonWords } from '../../lib/words';
 
 const steps = [
   { id: 'list', label: '바뀐 파일 확인하기' },
@@ -22,37 +23,28 @@ const steps = [
   { id: 'publish', label: '회사 서버에 올리기' },
 ];
 
-const leftWords = (seconds: number): string =>
-  seconds >= 60 ? `약 ${Math.ceil(seconds / 60)}분 남음` : `약 ${seconds}초 남음`;
-
-/** An update: what would change, its run, and what came of it. It runs in the server, so leaving the screen or the
-    window does not stop it; the screen asks after it. */
-export function Update({ onPublished }: { onPublished: () => void }) {
-  const [run, setRun] = useState<UpdateRun | null>(null);
+/** The server owns the run. Only the preview and confirmation belong to this screen. */
+export function Update({ update }: { update: Loaded<UpdateRun> }) {
+  const { data: run, reload } = update;
   const [preview, setPreview] = useState<UpdateDatabaseOutput | null>(null);
   /** The result of an update that ended before is left behind by looking at a new preview. */
   const [again, setAgain] = useState(false);
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<'start' | 'stop' | null>(null);
+  const [limit, setLimit] = useState(200);
   const state = run?.state;
-  const failure = error ?? (run?.state === 'failed' ? run.error.message : null);
   const showing = state === 'running' || (state && state !== 'none' && !again) ? 'run' : 'preview';
+  const failure =
+    error ??
+    update.error ??
+    (showing === 'run' && run?.state === 'failed' ? run.error.message : null);
 
-  useEffect(() => {
-    void keeperApi.get_update().then(setRun);
-  }, []);
-  useEffect(() => {
-    if (state !== 'running') return;
-    const t = setInterval(() => void keeperApi.get_update().then(setRun), 500);
-    return () => clearInterval(t);
-  }, [state]);
-  useEffect(() => {
-    if (state === 'done') onPublished();
-    // told once, when the update ends
-  }, [state]);
   useEffect(() => {
     if (!state || showing !== 'preview') return;
     let live = true;
+    setError(null);
+    setPreview(null);
     keeperApi.update_database({ dry_run: true }).then(
       (changes) => live && setPreview(changes),
       (e: unknown) => live && setError(errorWords(e)),
@@ -62,20 +54,26 @@ export function Update({ onPublished }: { onPublished: () => void }) {
     };
   }, [state, showing]);
 
-  const start = async () => {
+  const request = async (stop: boolean) => {
+    setAsking(false);
+    setPending(stop ? 'stop' : 'start');
+    setError(null);
+    // The start response waits for the plan. Show progress and allow stopping during a long scan.
+    const timer = setTimeout(reload, 500);
     try {
-      await keeperApi.update_database({});
+      if (stop) await keeperApi.stop_update();
+      else await keeperApi.update_database({});
       setPreview(null);
       setAgain(false);
-      setRun(await keeperApi.get_update());
+      setLimit(200);
     } catch (e) {
-      setError(errorWords(e));
+      if (!(e && typeof e === 'object' && 'code' in e && e.code === 'stopped'))
+        setError(errorWords(e));
+    } finally {
+      clearTimeout(timer);
+      reload();
+      setPending(null);
     }
-  };
-  const stop = async () => {
-    setAsking(false);
-    await keeperApi.stop_update();
-    setRun(await keeperApi.get_update());
   };
 
   return (
@@ -83,20 +81,36 @@ export function Update({ onPublished }: { onPublished: () => void }) {
       <PageHeader line="회사 서버에서 새로 생기거나 바뀐 파일을 읽어, 알것이 찾아볼 자료를 새로 만듭니다.">
         업데이트
       </PageHeader>
-      {failure && <ErrorState cause={failure}>업데이트하지 못했습니다.</ErrorState>}
+      {failure && (
+        <ErrorState
+          cause={failure}
+          action={
+            update.error && (
+              <Button variant="secondary" onClick={reload}>
+                다시 시도
+              </Button>
+            )
+          }
+        >
+          업데이트하지 못했습니다.
+        </ErrorState>
+      )}
 
-      {showing === 'preview' && !preview && !error && (
+      {showing === 'preview' && !preview && !failure && (
         <Spinner label="true">바뀐 파일을 확인하는 중</Spinner>
       )}
       {showing === 'preview' && preview && (
         <>
           <Preview changes={preview} />
           <div className="kt-row">
-            <Button variant="primary" onClick={start}>
+            <Button variant="primary" disabled={pending === 'start'} onClick={() => request(false)}>
               업데이트 시작
             </Button>
             <span className="ui-quiet">
-              약 {preview.minutes}분 걸립니다. 창을 닫아도 계속됩니다.
+              {pending === 'start'
+                ? '바뀐 파일을 확인하고 있습니다.'
+                : `약 ${duration(preview.minutes * 60)} 걸립니다.`}{' '}
+              창을 닫아도 계속됩니다.
             </span>
           </div>
         </>
@@ -108,14 +122,21 @@ export function Update({ onPublished }: { onPublished: () => void }) {
           <ProgressBar
             value={run.files_to_do ? Math.round((run.files_done / run.files_to_do) * 100) : 0}
           >
-            {`파일 ${number(run.files_to_do)}개 가운데 ${number(run.files_done)}개 읽음`}
+            {`파일 ${number(run.files_to_do)}개 가운데 ${number(run.files_done)}개 처리`}
           </ProgressBar>
           <div className="kt-row">
-            <Button variant="secondary" onClick={() => setAsking(true)}>
-              멈추기
+            <Button
+              variant="secondary"
+              disabled={pending === 'stop'}
+              onClick={() => setAsking(true)}
+            >
+              {pending === 'stop' ? '멈추는 중' : '멈추기'}
             </Button>
             <span className="ui-quiet ui-tabular">
-              {leftWords(run.seconds_left)}. 창을 닫아도 계속됩니다.
+              {run.seconds_left
+                ? `약 ${duration(run.seconds_left)} 남음.`
+                : '남은 시간을 계산하고 있습니다.'}{' '}
+              창을 닫아도 계속됩니다.
             </span>
           </div>
         </>
@@ -132,8 +153,9 @@ export function Update({ onPublished }: { onPublished: () => void }) {
           </Banner>
           <section className="kt-part">
             <h2>
-              {number(run.read)}개를 읽었고 {number(run.failed.length)}개를 읽지 못했습니다
+              {number(run.read)}개를 읽었고 {number(run.failed.length)}개를 읽지 못했습니다.
             </h2>
+            {!!run.partial?.length && <Paths label="일부만 읽은 파일" paths={run.partial} />}
             {run.failed.length > 0 && (
               <Table
                 headerRow={
@@ -143,14 +165,15 @@ export function Update({ onPublished }: { onPublished: () => void }) {
                   </>
                 }
               >
-                {run.failed.map((f) => (
+                {run.failed.slice(0, limit).map((f) => (
                   <TableRow key={f.path}>
                     <TableCell header>{f.path}</TableCell>
-                    <TableCell>{f.why}</TableCell>
+                    <TableCell>{reasonWords[f.why as Reason] ?? f.why}</TableCell>
                   </TableRow>
                 ))}
               </Table>
             )}
+            {limit < run.failed.length && <More onClick={() => setLimit(limit + 200)} />}
           </section>
           <div className="kt-row">
             <Button variant="primary" onClick={() => go('archive')}>
@@ -162,19 +185,21 @@ export function Update({ onPublished }: { onPublished: () => void }) {
           </div>
         </>
       )}
-      {showing === 'run' && state === 'stopped' && (
+      {showing === 'run' && (state === 'stopped' || state === 'failed') && (
         <>
-          <Banner
-            type="warn"
-            closable="false"
-            hasAction="false"
-            detail="직원들은 전과 같은 자료를 계속 씁니다."
-          >
-            업데이트를 멈췄습니다.
-          </Banner>
+          {state === 'stopped' && (
+            <Banner
+              type="warn"
+              closable="false"
+              hasAction="false"
+              detail="직원들은 전과 같은 자료를 계속 씁니다."
+            >
+              업데이트를 멈췄습니다.
+            </Banner>
+          )}
           <div>
             <Button variant="primary" onClick={() => setAgain(true)}>
-              바뀐 파일 다시 확인
+              이어서 업데이트
             </Button>
           </div>
         </>
@@ -190,15 +215,37 @@ export function Update({ onPublished }: { onPublished: () => void }) {
             <Button variant="secondary" onClick={() => setAsking(false)}>
               계속하기
             </Button>
-            <Button variant="primary" onClick={stop}>
+            <Button variant="primary" onClick={() => request(true)}>
               멈추기
             </Button>
           </>
         }
       >
-        지금까지 읽은 것은 버립니다. 직원들은 전과 같은 자료를 계속 씁니다.
+        저장한 부분부터 이어서 업데이트할 수 있습니다. 직원들은 전과 같은 자료를 계속 씁니다.
       </AlertDialog>
     </div>
+  );
+}
+
+function More({ onClick }: { onClick: () => void }) {
+  return (
+    <Button variant="secondary" size="s" onClick={onClick}>
+      파일 더 보기
+    </Button>
+  );
+}
+
+function Paths({ label, paths }: { label: string; paths: string[] }) {
+  const [limit, setLimit] = useState(200);
+  return (
+    <Accordion header={`${label} ${number(paths.length)}개`}>
+      <ul className="kt-paths">
+        {paths.slice(0, limit).map((path) => (
+          <li key={path}>{path}</li>
+        ))}
+      </ul>
+      {limit < paths.length && <More onClick={() => setLimit(limit + 200)} />}
+    </Accordion>
   );
 }
 
@@ -214,16 +261,7 @@ function Preview({ changes }: { changes: UpdateDatabaseOutput }) {
   return (
     <div>
       {groups.map(
-        ({ label, paths }) =>
-          paths.length > 0 && (
-            <Accordion key={label} header={`${label} ${number(paths.length)}개`}>
-              <ul className="kt-paths">
-                {paths.map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-              </ul>
-            </Accordion>
-          ),
+        ({ label, paths }) => paths.length > 0 && <Paths key={label} label={label} paths={paths} />,
       )}
     </div>
   );
