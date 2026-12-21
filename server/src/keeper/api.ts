@@ -11,7 +11,9 @@ export function keeperApi(home: string, call: Call) {
   const file = join(home, 'settings.json');
   let settings = read(file, { archive_folders: [], publish_folder: '', spreadsheet: '' });
   let log = reviews(home, settings.publish_folder, call);
-  const update = updates(home, call);
+  const update = updates(home, call, () =>
+    JSON.stringify([settings.publish_folder, ...settings.archive_folders]),
+  );
   const sync = () => void log.sync().catch(() => {});
   const configure = () => call('configure', settings);
   const handle: Handler = async (op, input, progress) => {
