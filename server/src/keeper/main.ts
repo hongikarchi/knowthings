@@ -11,6 +11,7 @@ const home = resolve(
     join(process.env.LOCALAPPDATA ?? homedir(), 'knowthings', 'keeper'),
 );
 const build = process.env.KNOWTHINGS_BUILD;
+process.env.KNOWTHINGS_HOME = home;
 if (!build) throw new Error('KNOWTHINGS_BUILD에 관리 프로그램의 작업 폴더를 지정해 주세요.');
 process.env.KNOWTHINGS_EXTRACT ??= join(root, 'extract', 'src', 'main.ts');
 const executable = join(root, 'core', 'target-gpu', 'release', 'ingest.exe');

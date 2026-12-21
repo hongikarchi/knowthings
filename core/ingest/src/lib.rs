@@ -26,6 +26,16 @@ use rayon::prelude::*;
 use regex::Regex;
 use rusqlite::{Connection, params};
 
+// The chain may include paths. Never forward it to the API or shared diagnostics.
+pub fn log_failure(step: &str, err: &anyhow::Error) {
+    use std::io::Write;
+    if let Some(home) = std::env::var_os("KNOWTHINGS_HOME")
+        && let Ok(mut log) = std::fs::OpenOptions::new().create(true).append(true).open(Path::new(&home).join("keeper.log"))
+    {
+        let _ = writeln!(log, "{} {step}: {err:#}", now_iso());
+    }
+}
+
 
 use bundle::{ProjectSource, date_of, doc_text, is_resource_fork, reason_of, read_project};
 
