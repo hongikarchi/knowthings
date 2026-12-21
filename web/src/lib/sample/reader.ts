@@ -258,7 +258,7 @@ export const sampleReader: ReaderApi = {
         copying = {
           what,
           percent,
-          minutes_left: percent < 100 ? Math.ceil((100 - percent) / 15) : undefined,
+          ...(percent < 100 && { minutes_left: Math.ceil((100 - percent) / 15) }),
         };
         onProgress(copying);
         await wait(180);
