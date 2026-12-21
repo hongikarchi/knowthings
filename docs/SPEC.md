@@ -56,6 +56,8 @@ A preview distinguishes retries of previously unread handover files from edits s
 
 The keeper checks the working drive before and during an update. With less than 15 GiB free, it stops as for a manual stop, reports the shortage and offers to resume once space is available.
 
+An unreadable file, invalid extractor reply, crashed worker or worker exceeding the extraction deadline counts as one file error. Replace a failed worker before the next file. Stop on infrastructure or database errors and record the error chain only in the local keeper.log. The keeper server carries the previous counts and file results forward when resuming a stopped or failed run with the same folders. Only committed batches count.
+
 ## Answering a question
 
 AI is called once per question to write the answer, and a second time when it asks for more passages (ADR-003, ADR-012). The formulas are ADR-005's. Every number in the steps below is a setting with its starting value; how the settings are cut and chosen is under "Settings of the search".

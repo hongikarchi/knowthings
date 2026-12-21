@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Instant;
 
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use common::analyzer::Analyzer;
 use ingest::{delta, extract, index, publish, walk};
 use rayon::prelude::*;
@@ -120,13 +120,7 @@ pub fn run(
             if let Err(failure) = outcome
                 && !stopped
             {
-                eprintln!(
-                    "update failed at {}: io {:?}, sqlite {:?}, timestamp {}",
-                    job.run.step,
-                    failure.downcast_ref::<std::io::Error>().and_then(|e| e.raw_os_error()),
-                    failure.downcast_ref::<rusqlite::Error>().and_then(|e| e.sqlite_error_code()),
-                    failure.is::<chrono::ParseError>()
-                );
+                ingest::log_failure(job.run.step, &failure.context("update failed"));
                 let err = error("core_failed");
                 if job.run.step.is_empty() {
                     send(json!({"id":id,"error":err}));
@@ -210,18 +204,18 @@ impl Job<'_> {
                 .execute(params![e.size, e.modified, path])?;
         }
         let mut bits = index::Bits::default();
+        let edits = plan.removed.len() + plan.moved.len();
         for path in plan.removed {
             ensure!(!*self.gate.lock().unwrap(), "stopped");
             index::remove(&tx, &path, &mut bits)?;
-            self.run.files_done += 1;
         }
         bits.save(&tx)?;
         for m in plan.moved {
             ensure!(!*self.gate.lock().unwrap(), "stopped");
             index::relocate(&tx, &m.from, &m.to, &scan.files[&m.to], &analyzer)?;
-            self.run.files_done += 1;
         }
         tx.commit()?;
+        self.run.files_done += edits;
         self.progress("read");
         let paths = plan.added.into_iter().chain(plan.changed).chain(plan.retry).collect();
         let script =
@@ -281,16 +275,37 @@ impl Job<'_> {
             .into_par_iter()
             .map(|(path, mut out)| {
                 ensure!(!*self.gate.lock().unwrap(), "stopped");
-                let docs = index::prepare(analyzer, &path, &scan.files[&path], &mut out)?;
-                let hash = if docs.is_empty() { None } else { Some(delta::digest(&scan.original(&path), self.gate)?) };
+                let prepared = (|| -> Result<_> {
+                    let docs = index::prepare(analyzer, &path, &scan.files[&path], &mut out).context("analyse text")?;
+                    let hash = if docs.is_empty() { None } else {
+                        Some(delta::digest(&scan.original(&path), self.gate).context("fingerprint file")?)
+                    };
+                    Ok((docs, hash))
+                })();
+                let (docs, hash) = match prepared {
+                    Ok(value) => value,
+                    Err(err) => {
+                        ensure!(!*self.gate.lock().unwrap(), "stopped");
+                        ingest::log_failure("read", &err.context(path.clone()));
+                        out = extract::Output::failed();
+                        (vec![], None)
+                    }
+                };
                 Ok((path, out, docs, hash))
             })
             .collect::<Result<Vec<_>>>()?;
         let tx = db.transaction()?;
         let mut bits = index::Bits::default();
+        let mut committed = Vec::with_capacity(prepared.len());
         for (path, out, docs, hash) in prepared {
+            ensure!(!*self.gate.lock().unwrap(), "stopped");
             index::remove(&tx, &path, &mut bits)?;
-            index::insert(&tx, &path, &scan.files[&path], &out, docs, hash, next)?;
+            index::insert(&tx, &path, &scan.files[&path], &out, docs, hash, next).with_context(|| path.clone())?;
+            committed.push((path, out));
+        }
+        bits.save(&tx)?;
+        tx.commit()?;
+        for (path, out) in committed {
             self.run.files_done += 1;
             if let Some(why) = out.reason {
                 if matches!(why.as_str(), "error" | "empty" | "too_large") {
@@ -303,8 +318,6 @@ impl Job<'_> {
                 self.run.read += 1;
             }
         }
-        bits.save(&tx)?;
-        tx.commit()?;
         self.progress("read");
         Ok(())
     }

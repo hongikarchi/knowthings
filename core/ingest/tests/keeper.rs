@@ -82,6 +82,7 @@ impl Client {
     fn start(dir: &Path) -> Result<Self> {
         let mut child = Command::new(env!("CARGO_BIN_EXE_ingest"))
             .arg(dir)
+            .env("KNOWTHINGS_HOME", dir)
             .env("KNOWTHINGS_EXTRACT", dir.join("fake.mjs"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -122,6 +123,18 @@ impl Drop for Client {
         self.0.stdin.take();
         let _ = self.0.wait();
     }
+}
+
+#[test]
+fn error_chain_stays_in_the_local_log() -> Result<()> {
+    let dir = scratch()?;
+    let mut client = Client::start(dir.path())?;
+    client.send("fail", "update_database", json!({"dry_run":true}))?;
+    let reply = client.terminal()?;
+    assert_eq!(reply["error"]["code"], "core_failed");
+    assert!(!reply.to_string().contains("update failed"));
+    assert!(fs::read_to_string(dir.path().join("keeper.log"))?.contains("update failed: "));
+    Ok(())
 }
 
 #[test]

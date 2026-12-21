@@ -12,8 +12,10 @@ const empty = {
   files_to_do: 0,
   seconds_left: 0,
   read: 0,
-  failed: [],
+  failed: [] as unknown[],
 };
+
+type Run = typeof empty & { partial?: string[]; error?: unknown };
 
 function spaceError(folder: string) {
   try {
@@ -28,13 +30,14 @@ function spaceError(folder: string) {
   }
 }
 
-export function updates(home: string, call: Call) {
+export function updates(home: string, call: Call, folders = () => '') {
   const file = join(home, 'update.json');
   const build = process.env.KNOWTHINGS_BUILD ?? home;
-  let run = read<Record<string, unknown>>(file, empty);
+  let { scope = folders(), ...run } = read<Run & { scope?: string }>(file, empty);
   if (run.state === 'running') run = { ...run, state: 'stopped', seconds_left: 0 };
   let target: string | undefined;
   let preview: Promise<unknown> | undefined;
+  const current = (): Run => (target || scope === folders() ? run : empty);
 
   function stop() {
     if (!target) throw notFound;
@@ -51,8 +54,23 @@ export function updates(home: string, call: Call) {
     }
     let error = spaceError(build);
     if (error) throw error;
-    run = { ...empty, state: 'running' };
-    save(file, run);
+    const last = current();
+    const base: Run = last.state === 'stopped' || last.state === 'failed' ? last : empty;
+    // The core reports each attempt from zero. Its snapshots already include earlier batches.
+    function cumulative(next: Run): Run {
+      if (!base.files_done) return next;
+      return {
+        ...next,
+        files_done: base.files_done + next.files_done,
+        files_to_do: base.files_done + next.files_to_do,
+        read: base.read + next.read,
+        failed: base.failed.concat(next.failed),
+        partial: [...(base.partial ?? []), ...(next.partial ?? [])],
+      };
+    }
+    scope = folders();
+    run = { ...cumulative({ ...empty, state: 'running' }), files_to_do: base.files_to_do };
+    save(file, { ...run, scope });
     target = randomUUID();
     const timer = setInterval(() => {
       if (error) return;
@@ -64,34 +82,37 @@ export function updates(home: string, call: Call) {
     }, 1000);
     // Only the plan belongs to the HTTP request. Keep consuming snapshots after disconnect.
     const plan = Promise.withResolvers<unknown>();
-    function finish(result: Record<string, unknown>) {
+    function finish(result: Run) {
       clearInterval(timer);
       target = undefined;
       // Publication can win the race with a stop. Respect its terminal result.
       run = error && result.state === 'stopped' ? { ...result, state: 'failed', error } : result;
       // A stop during listing can arrive before the plan.
       plan.reject(run.error ?? { code: 'stopped', message: '업데이트를 멈췄습니다.' });
-      save(file, run);
+      save(file, { ...run, scope });
     }
-    void call<Record<string, unknown>>(
+    void call<Run>(
       'update_database',
       { dry_run: false },
       (value) => {
         if (value.dry_run === false) plan.resolve(value);
-        else run = value;
+        else run = cumulative(value as Run);
       },
       target,
     )
-      .then(finish, (error) => {
-        finish({ ...run, state: 'failed', seconds_left: 0, error: error ?? coreFailed });
-      })
+      .then(
+        (result) => finish(cumulative(result)),
+        (error) => {
+          finish({ ...run, state: 'failed', seconds_left: 0, error: error ?? coreFailed });
+        },
+      )
       .catch(() => console.error('업데이트 결과를 저장할 수 없습니다.'));
     return plan.promise;
   }
 
   return {
     start,
-    current: () => run,
+    current,
     stop,
   };
 }
