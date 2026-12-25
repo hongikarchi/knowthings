@@ -118,7 +118,7 @@ What is read instead, for the 26: 53% are documents that today's data does not h
 
 ### Remedies tried
 
-None of them needs a change of the layout, and none is part of this change. Each was computed from the recorded lists of every question; the computation gives the real reader's order and reading exactly. The rule in code above judges both sides. A remedy was chosen on the tuning half (181 questions) and confirmed on the judging half (180).
+None of them needs a change of the layout. Only the shared passage written out once was adopted. Each was computed from the recorded lists of every question; the computation gives the real reader's order and reading exactly. The rule in code above judges both sides. A remedy was chosen on the tuning half (181 questions) and confirmed on the judging half (180).
 
 Three sets of questions:
 
@@ -138,6 +138,7 @@ Three sets of questions:
 - **One question won at most, or a loss, on the tuning half:** the newest version in front, a cap per folder, longer lists, another fusion constant, other weights for words, a list of the recognised project's documents, fewer passages of the first documents, and leaving out nearly identical passages.
 - **The reading budget is the one clear gain.** It makes up for about half of the 20 questions that the full archive loses. SPEC lets it change only after answers from the AI on the judging half ("Settings of the search"), because a longer reading takes longer and may be read less well; ADR-011 chose 30,000 on the published data that way. The test of 30,000 against 40,000 (about 460 calls) runs once, on the final data and search: after the second reading of the 39,015 failed files (#66) and after the user's choice on #68, which may shorten the vectors. The user is asked before it starts. Until then 30,000 stays.
 - **The ranking stays as it is** (2026-12-26).
+- **A shared passage is written out once** for the AI. The later documents name the source that has it, so they stay sources and can be cited. It lost no question in any set and leaves room for about 6 more documents. How the AI treats such a reference was not measured; the postponed test of the reading budget includes it.
 
 ### Speed
 

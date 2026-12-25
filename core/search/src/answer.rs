@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
 
-use crate::reader::{Reader, SearchResult};
+use crate::reader::{Reader, SearchResult, same_passage};
 
 /// The reader's own instruction for the answer call.
 pub const INSTRUCTION: &str = r#"You answer a question from the staff of an architecture office, using only the numbered sources given with it. Each source is one or more passages of an office document, after a line with its id, project, file name and date. A source with the id P holds basic facts of the project the question names.
@@ -395,6 +395,7 @@ pub fn sources_text(reader: &Reader, question: &str, found: &SearchResult) -> (S
     let mut order: Vec<i64> = Vec::new();
     let mut by: HashMap<i64, String> = HashMap::new();
     let mut last: HashMap<i64, usize> = HashMap::new();
+    let mut given: HashMap<i64, String> = HashMap::new();
     for p in &found.picked {
         if !by.contains_key(&p.doc_id) {
             order.push(p.doc_id);
@@ -404,7 +405,11 @@ pub fn sources_text(reader: &Reader, question: &str, found: &SearchResult) -> (S
             // passages that follow each other in the document are joined; a gap is marked
             t.push_str(if last.get(&p.doc_id).is_some_and(|l| l + 1 == p.position) { "\n" } else { "\n…\n" });
         }
-        t.push_str(&p.text);
+        match given.get(&p.passage_id) {
+            Some(source) => t.push_str(&same_passage(source)),
+            None => t.push_str(&p.text),
+        }
+        given.entry(p.passage_id).or_insert_with(|| format!("S{}", order.len()));
         last.insert(p.doc_id, p.position);
     }
     let mut s = format!("Question: {question}\n\n");

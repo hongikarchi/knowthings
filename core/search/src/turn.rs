@@ -5,7 +5,7 @@ use crate::{
 use anyhow::{Context, Result, ensure};
 use rusqlite::Connection;
 use search::answer::{CORRECTION, MORE_RULE, Quote, WIDEN};
-use search::reader::{Reader, SearchResult};
+use search::reader::{Reader, SearchResult, same_passage};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -37,7 +37,9 @@ struct Place {
 
 fn add(input: &mut String, places: &mut HashMap<String, Place>, place: Place) {
     let key = format!("S{}", places.len() + 1);
-    input.push_str(&format!("{key} {}\n", place.text.trim()));
+    let first = places.iter().filter(|(_, p)| p.text == place.text).map(|(k, _)| k).min_by_key(|k| (k.len(), *k));
+    let same = first.map(|k| same_passage(k));
+    input.push_str(&format!("{key} {}\n", same.as_deref().unwrap_or(place.text.trim())));
     places.insert(key, place);
 }
 
@@ -305,6 +307,16 @@ pub fn answer(database: &Database, session: &mut Session, limit: &Limit, turn: &
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_shared_passage_is_written_once() {
+        let (mut input, mut places) = (String::new(), HashMap::new());
+        for (doc, text) in [(1, "별 빛"), (2, "하늘"), (3, "별 빛"), (4, "별 빛")] {
+            add(&mut input, &mut places, Place { doc, start: 0, text: text.into() });
+        }
+        assert_eq!(input, "S1 별 빛\nS2 하늘\nS3 (the same passage as in S1)\nS4 (the same passage as in S1)\n");
+        assert_eq!((places["S4"].doc, places["S4"].text.as_str()), (4, "별 빛"));
+    }
+
     #[test]
     fn removes_inexact_quote_without_losing_the_passage() -> Result<()> {
         let db = Connection::open_in_memory()?;
