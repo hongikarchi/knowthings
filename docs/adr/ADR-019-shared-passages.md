@@ -92,7 +92,46 @@ Passages that stand only in drawings are 1,284,722 (26%), with 722 MB of the tex
 
 As a check of the converted file, the search was limited to the documents of the published data inside it: 321 answering documents are read instead of 325. The 4 lost ones, and one that was not read before either, have no answering document in the trial copy (#66), so 361 questions can be compared on the full data.
 
-Still open: what the whole archive does to the share of answering documents read, and the speed on it.
+### Answers found
+
+The same 361 questions, search only, all in the same file. Intervals are 95%, from resampling the paired questions.
+
+| The answering document | Today's documents | All documents | All but drawings |
+|---|---|---|---|
+| **is read by the AI** | **321 (88.9%)** | **295 (81.7%)** | **301 (83.4%)** |
+| difference from today's documents | | -10.0 to -4.7 points | -8.0 to -3.3 |
+| is first after fusion | 143 | 114 | 116 |
+| is in the first 10 | 256 | 236 | 237 |
+| is in the first 30 | 300 | 274 | 282 |
+
+26 questions are lost and none is won. The layout has no part in it: the same reader on the same file finds 321 when only today's documents are switched on. All 51 questions that reuse words of their document are still found; the losses are among those asked in other words (17 of 202) and by project and topic (9 of 108).
+
+Not every loss is a loss for the person who asks, because a question names one answering document and another may say the same:
+
+- Read one by one, 10 of the 26 still have their answer among what is read: another draft, the PDF of the same report, or a mail with the same figures. 16 do not.
+- One rule in code, applied to both sides (the answering document, a near-identical passage, another passage with the answer's words and numbers, or a document with 80% of its text), counts 327 today and 307 with everything: -8.0 to -3.0 points.
+
+What is read instead, for the 26: 53% are documents that today's data does not hold, 16% drawings among them; the rest are documents of today that moved up. Copies and versions of the answering document are 4 of 1,390, so folding more of them would not help. The 16 real losses have two forms:
+
+- In 6 the project was recognised, and it now holds 4 to 21 times as many documents. They fill the word list (100 places) and the meaning list, and the answer falls from about place 10 to 30 or out of one list.
+- In 10 the project was not recognised (8) or holds under ten documents (2). Documents of other projects on the same subject stand in front.
+
+A remedy in the ranking is studied after this change; it needs no change of the layout.
+
+### Speed
+
+40 questions, each run twice, all three in turn, on ten cores (four for "4 cores") and below normal priority; "cold" empties the system's file cache first. The two columns on the right are today's data.
+
+| Median, 90th percentile | Full archive, layout 2 | Published data, layout 2 | Published data, layout 1 |
+|---|---|---|---|
+| Search, warm | 0.77 s, 2.7 s | 0.34 s, 0.61 s | 1.8 s, 3.0 s |
+| Search, cold | 0.97 s, 2.9 s | 0.39 s, 0.68 s | 1.9 s, 3.2 s |
+| Search, warm, 4 cores | 0.89 s, 2.4 s | 0.38 s, 0.52 s | 1.3 s, 2.5 s |
+| Search, cold, 4 cores | 1.2 s, 2.9 s | 0.50 s, 0.65 s | 2.4 s, 4.1 s |
+| Opening | 8 to 32 s | 4 to 6 s | 4 to 11 s |
+| Memory at most | 2.6 GB | 1.7 GB | 1.7 GB |
+
+The archive is seven times larger and a question takes 2.5 times as long (95% 2.2 to 3.2 in the four cases), still less than today's data takes in layout 1. The slow tenth spend most of it in the word search. Opening reads the bits and the lists of places. The four cores are fast ones; an office PC with a slow disk was not measured.
 
 ## The gap when a PC is updated
 
