@@ -18,7 +18,7 @@ An archive path starts with the share name, never a server or drive letter
 reachable publication folder when opening an original or its folder. Resolve a
 mapped drive to UNC first. Reject traversal, absolute paths and nested servers.
 
-One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The layout is the contract between the two programs; its exact form is `contracts/database.sql`, which follows this table. Ids of projects, files and documents are stable across versions; a passage's id is not and never leaves one version.
+One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The layout is the contract between the two programs; its exact form is `contracts/database.sql`, which follows this table. Ids of projects, files and documents are stable across versions; the ids of a passage and of a text are not and never leave one version.
 
 | Table | One row is | Main columns |
 |---|---|---|
@@ -28,13 +28,29 @@ One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The l
 | `card` | one basic fact of a project | project_id, field, text; the documents it rests on are rows of `card_source` (card, document) |
 | `file` | every file of the archive, read or not | file_id (stable hash of its address), project_id, path, folder, name, extension, size, modification time, state (read, not read), reason (model, photograph, render, duplicate, too large, error, no reader, empty), date, date precision |
 | `partial_file` | a read file for which the extractor returned only part of the text | file_id. The keeper lists these paths separately from failures. Exclude documents marked `broken_korean` before indexing. If no usable document remains, record an error. |
-| `document` | a file whose text was read, or one part of a file: a sheet of the shared spreadsheet, an attachment of a mail | doc_id (= file_id for a whole file, a stable hash of the file and the part's name for a part), file_id, part, project_id, date, kind, pages, character count, byte count, copy_group (same text), version_group (same project and file-name skeleton) |
-| `passage` | a cut of a document | passage_id, doc_id, project_id, date, start byte, byte length |
-| `passage_text` | the text of a passage, as extracted | passage_id, text. A document's text is its passages in order; quotes are checked against it |
-| `document_index` | word index of a document | full-text index without stored content: file name, folder path, first line, body, body bigrams |
+| `document_text` | a distinct text: documents with the same bytes share one | text_id, character count, byte count |
+| `document` | a file whose text was read, or one part of a file: a sheet of the shared spreadsheet, an attachment of a mail | doc_id (= file_id for a whole file, a stable hash of the file and the part's name for a part), file_id, part, project_id, date, kind, pages, text_id, copy_group (same words, spacing apart), version_group (same project and file-name skeleton) |
+| `passage` | a distinct cut of the texts | passage_id, text as extracted. Quotes are checked against it |
+| `passage_place` | a place where a passage stands in a text | text_id, start byte, passage_id. A text is the passages of its places in order |
+| `document_index` | word index of a document outside its text | full-text index without stored content: file name, folder path, first line |
 | `passage_index` | word index of a passage | full-text index without stored content: body, body bigrams |
 | `passage_vector` | the meaning vector of a passage | passage_id, 1,024 bytes |
 | `passage_bits` | the same vectors as bits, in blocks | first passage_id of the block, bits of 4,096 passages; read once when the reader starts |
+
+### One passage, many places
+
+A passage is stored, indexed and embedded once, however many files hold it, and every place it stands in stays known (ADR-019).
+
+- Two passages are one when their bytes are the same. Nothing is folded, so a document's text comes back to the byte.
+- A passage the search finds stands for every document whose text holds it. Project, date, file name and folder are read from those documents, never from the passage.
+- Sharing changes no score: a word is weighed as if every copy were stored.
+- The lists of the search count distinct passages, so copies no longer use up their places.
+- A passage repeated inside one document is given to the AI once, at its first place there.
+- When a file changes or goes, a text goes with its last document and a passage with its last place. A passage that stays or comes back during one update keeps its vector.
+
+### Changing the layout
+
+A reader opens only the layout it knows. It refuses another one, deletes that copy and goes on with the database it has. It tries again every hour and takes the whole file each time, so a database in a new layout is never put behind the pointer that readers of the old layout follow. The keeper refuses a working database of another layout. The converter ([core guide](../core/README.md#keeper-child)) moves a layout 1 database to layout 2 once, without reading the archive again.
 
 ## Taking the database
 
@@ -66,7 +82,7 @@ AI is called once per question to write the answer, and a second time when it as
 |---|---|---|
 | 1. Read the question | code | the sentence is split into word parts; years are recognized (also 올해, 작년, 재작년) |
 | 2. Find the project | code | project names and aliases in the question give each project a score, which lifts its documents |
-| 3. Word list | code | the best documents by word match (starting value 100, ADR-007) on file name, folder, first line and body; copies of one text count once |
+| 3. Word list | code | the best documents by word match (starting value 100, ADR-007) on file name, folder, first line and body, whose words are those of its passages; copies of one text count once |
 | 4. Meaning list | code and the meaning model | the question is turned into a vector on the PC; the nearest passages give the best documents (starting value 300, ADR-007) |
 | 5. Fuse | code | the two lists are merged into one order |
 | 6. Reorder | code, on a PC with a graphics card only | a reordering model sorts the first documents again; a PC without one skips this step |

@@ -394,7 +394,7 @@ impl Asker {
 pub fn sources_text(reader: &Reader, question: &str, found: &SearchResult) -> (String, HashMap<String, Option<i64>>) {
     let mut order: Vec<i64> = Vec::new();
     let mut by: HashMap<i64, String> = HashMap::new();
-    let mut last: HashMap<i64, i64> = HashMap::new();
+    let mut last: HashMap<i64, usize> = HashMap::new();
     for p in &found.picked {
         if !by.contains_key(&p.doc_id) {
             order.push(p.doc_id);
@@ -402,10 +402,10 @@ pub fn sources_text(reader: &Reader, question: &str, found: &SearchResult) -> (S
         let t = by.entry(p.doc_id).or_default();
         if !t.is_empty() {
             // passages that follow each other in the document are joined; a gap is marked
-            t.push_str(if last.get(&p.doc_id) == Some(&(p.passage_id - 1)) { "\n" } else { "\n…\n" });
+            t.push_str(if last.get(&p.doc_id).is_some_and(|l| l + 1 == p.position) { "\n" } else { "\n…\n" });
         }
         t.push_str(&p.text);
-        last.insert(p.doc_id, p.passage_id);
+        last.insert(p.doc_id, p.position);
     }
     let mut s = format!("Question: {question}\n\n");
     let mut ids = HashMap::new();

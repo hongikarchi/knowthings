@@ -3,7 +3,7 @@
 use sha2::{Digest, Sha256};
 
 pub const DATABASE_SQL: &str = include_str!("../../../contracts/database.sql");
-pub const LAYOUT_VERSION: &str = "1";
+pub const LAYOUT_VERSION: &str = "2";
 
 /// A stable id between 1 and 2^53 - 1 from a text (a file's path, a project's folder).
 pub fn stable_id(text: &str) -> i64 {

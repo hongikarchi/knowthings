@@ -124,6 +124,13 @@ impl Keeper {
 fn main() -> Result<()> {
     let mut args = std::env::args_os().skip(1);
     let first = args.next().context("usage: ingest <build>")?;
+    if first == "convert" {
+        let paths: Vec<PathBuf> = args.map(PathBuf::from).collect();
+        let [working, cache, kiwi, out] = &paths[..] else {
+            anyhow::bail!("usage: ingest convert <working.sqlite> <cache.sqlite> <kiwi folder> <new folder>")
+        };
+        return ingest::convert::convert(working, cache, kiwi, out);
+    }
     if first == "pack-current" || first == "prune-packs" {
         let folder = args.next().context("missing publication folder")?;
         ensure!(args.next().is_none(), "expected one publication folder");

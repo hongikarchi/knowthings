@@ -2,16 +2,17 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::LazyLock;
+use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
 use anyhow::{Context, Result, bail};
 use common::analyzer::Analyzer;
-use common::layout::{LAYOUT_VERSION, fts_or};
+use common::layout::LAYOUT_VERSION;
 use crate::embedding::QuestionModel;
 use common::vectors::{BITS_BYTES, bits_agreement, cosine_bytes, to_bits};
+use rayon::prelude::*;
 use regex::Regex;
-use rusqlite::{Connection, OpenFlags, params};
+use rusqlite::{Connection, OpenFlags};
 use serde::Serialize;
 
 use crate::question::{nospace, years};
@@ -27,8 +28,39 @@ struct Doc {
     version_group: Option<i64>,
     name: String,
     date: String,
-    first_p: i64,
-    last_p: i64,
+    text: usize,
+}
+
+/// Rows of numbers of different lengths, kept end to end.
+#[derive(Default)]
+struct Lists {
+    ends: Vec<u32>,
+    items: Vec<u32>,
+}
+
+impl Lists {
+    /// `pairs` gives (row, item); items keep their order within a row.
+    fn new(rows: usize, pairs: impl Iterator<Item = (u32, u32)> + Clone) -> Lists {
+        let mut at = vec![0u32; rows + 1];
+        for (r, _) in pairs.clone() {
+            at[r as usize + 1] += 1;
+        }
+        for r in 0..rows {
+            at[r + 1] += at[r];
+        }
+        let mut items = vec![0; at[rows] as usize];
+        for (r, x) in pairs {
+            items[at[r as usize] as usize] = x;
+            at[r as usize] += 1;
+        }
+        at.pop();
+        Lists { ends: at, items }
+    }
+
+    fn row(&self, r: usize) -> &[u32] {
+        let start = if r == 0 { 0 } else { self.ends[r - 1] };
+        &self.items[start as usize..self.ends[r] as usize]
+    }
 }
 
 struct Project {
@@ -42,10 +74,22 @@ struct Project {
 /// What the reader opens once at start.
 pub struct Reader {
     db: Connection,
+    /// One more connection per worker thread, for reads that run side by side.
+    pool: Vec<Mutex<Connection>>,
     analyzer: Analyzer,
     model: QuestionModel,
     bits: Vec<u8>,
-    p_doc: Vec<u32>,
+    /// The passages of a text in order, the texts of a passage, the documents of a text. Passages
+    /// are numbered from 0 here (passage_id - 1), texts and documents by their place in memory.
+    passages: Lists,
+    texts: Lists,
+    copies: Lists,
+    /// Words of a passage, and how many documents' places hold it (0 for a gap in the ids).
+    p_words: Vec<u32>,
+    p_places: Vec<u32>,
+    /// Words of a document: its name, folder and first line, and those of its passages.
+    d_words: Vec<u32>,
+    /// By document id.
     docs: Vec<Doc>,
     doc_ix: HashMap<i64, usize>,
     projects: Vec<Project>,
@@ -59,6 +103,8 @@ pub struct Reader {
 pub struct Picked {
     pub doc_id: i64,
     pub passage_id: i64,
+    /// Its place in the document, counted in passages from 0.
+    pub position: usize,
     pub text: String,
 }
 
@@ -139,40 +185,66 @@ impl Reader {
         }
         let name_idf = df.into_iter().map(|(t, d)| (t, (1.0 + (n - d + 0.5) / (d + 0.5)).ln())).collect();
 
-        // documents and the passage ranges they own
+        // texts and the passages they hold
+        let places: Vec<(i64, u32)> = db
+            .prepare("SELECT text_id, passage_id - 1 FROM passage_place ORDER BY text_id, start_byte")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let max_p: i64 = db.query_row("SELECT coalesce(max(passage_id), 0) FROM passage", [], |r| r.get(0))?;
+        let text_ids: Vec<i64> = places.chunk_by(|a, b| a.0 == b.0).map(|c| c[0].0).collect();
+        let pairs = places
+            .chunk_by(|a, b| a.0 == b.0)
+            .enumerate()
+            .flat_map(|(t, c)| c.iter().map(move |&(_, p)| (t as u32, p)));
+        let passages = Lists::new(text_ids.len(), pairs.clone());
+        let texts = Lists::new(max_p as usize, pairs.map(|(t, p)| (p, t)));
+        drop(places);
+
+        // documents with a text
         let mut docs = Vec::new();
         let mut doc_ix = HashMap::new();
         {
             let mut st = db.prepare(
-                "SELECT d.doc_id, d.project_id, d.date, d.copy_group, f.name, min(p.passage_id), max(p.passage_id), d.version_group
-                 FROM document d JOIN file f ON f.file_id = d.file_id JOIN passage p ON p.doc_id = d.doc_id
-                 GROUP BY d.doc_id",
+                "SELECT d.doc_id, d.project_id, d.date, d.copy_group, f.name, d.text_id, d.version_group
+                 FROM document d JOIN file f ON f.file_id = d.file_id ORDER BY d.doc_id",
             )?;
             let mut rows = st.query([])?;
             while let Some(r) = rows.next()? {
                 let date: Option<String> = r.get(2)?;
                 let pid: Option<i64> = r.get(1)?;
+                let Ok(text) = text_ids.binary_search(&r.get(5)?) else { continue };
                 doc_ix.insert(r.get::<_, i64>(0)?, docs.len());
                 docs.push(Doc {
                     doc_id: r.get(0)?,
                     project: pid.and_then(|p| proj_ix.get(&p).copied()).unwrap_or(usize::MAX),
                     year: date.as_deref().and_then(|d| d.get(..4)).and_then(|y| y.parse().ok()).unwrap_or(0),
                     copy_group: r.get(3)?,
-                    version_group: r.get(7)?,
+                    version_group: r.get(6)?,
                     name: r.get(4)?,
                     date: date.unwrap_or_else(|| "-".into()),
-                    first_p: r.get(5)?,
-                    last_p: r.get(6)?,
+                    text,
                 });
             }
         }
-        let max_p: i64 = db.query_row("SELECT max(passage_id) FROM passage", [], |r| r.get(0))?;
-        let mut p_doc = vec![u32::MAX; max_p as usize];
-        for (i, d) in docs.iter().enumerate() {
-            for p in d.first_p..=d.last_p {
-                p_doc[(p - 1) as usize] = i as u32;
+        let copies = Lists::new(text_ids.len(), docs.iter().enumerate().map(|(i, d)| (d.text as u32, i as u32)));
+
+        // how long each passage and document is, in words, for the word scores
+        let mut p_words = vec![0u32; max_p as usize];
+        each_length(&db, "passage_index", |id, n| p_words[id as usize - 1] = n)?;
+        let mut p_places = vec![0u32; max_p as usize];
+        let mut t_words = vec![0u32; text_ids.len()];
+        for (t, words) in t_words.iter_mut().enumerate() {
+            for &p in passages.row(t) {
+                *words += p_words[p as usize];
+                p_places[p as usize] += copies.row(t).len() as u32;
             }
         }
+        let mut d_words: Vec<u32> = docs.iter().map(|d| t_words[d.text]).collect();
+        each_length(&db, "document_index", |id, n| {
+            if let Some(&i) = doc_ix.get(&id) {
+                d_words[i] += n;
+            }
+        })?;
         let mut bits = vec![0u8; max_p as usize * BITS_BYTES];
         {
             let mut st = db.prepare("SELECT first_passage_id, bits FROM passage_bits")?;
@@ -185,12 +257,28 @@ impl Reader {
                 bits[at..end].copy_from_slice(&b[..end - at]);
             }
         }
+        let pool = (0..rayon::current_num_threads())
+            .map(|_| -> Result<_> {
+                let db = Connection::open_with_flags(db_file, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+                db.execute_batch(
+                    "CREATE VIRTUAL TABLE temp.passage_words USING fts5vocab(main, passage_index, instance);
+                     CREATE VIRTUAL TABLE temp.document_words USING fts5vocab(main, document_index, instance);",
+                )?;
+                Ok(Mutex::new(db))
+            })
+            .collect::<Result<_>>()?;
         Ok(Reader {
             db,
+            pool,
             analyzer,
             model,
             bits,
-            p_doc,
+            passages,
+            texts,
+            copies,
+            p_words,
+            p_places,
+            d_words,
             docs,
             doc_ix,
             projects,
@@ -220,14 +308,13 @@ impl Reader {
     }
 
     pub fn passage_text(&self, passage_id: i64) -> Result<String> {
-        Ok(self.db.prepare_cached("SELECT text FROM passage_text WHERE passage_id = ?1")?.query_row([passage_id], |r| r.get(0))?)
+        Ok(self.db.prepare_cached("SELECT text FROM passage WHERE passage_id = ?1")?.query_row([passage_id], |r| r.get(0))?)
     }
 
     /// The whole text of a document: its passages in order.
     pub fn document_text(&self, doc_id: i64) -> Result<String> {
-        let mut st = self.db.prepare_cached("SELECT t.text FROM passage p JOIN passage_text t ON t.passage_id = p.passage_id WHERE p.doc_id = ?1 ORDER BY p.start_byte")?;
-        let parts: Vec<String> = st.query_map([doc_id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
-        Ok(parts.concat())
+        let di = *self.doc_ix.get(&doc_id).context("unknown document")?;
+        self.passages.row(self.docs[di].text).iter().map(|&p| self.passage_text(p as i64 + 1)).collect()
     }
 
     pub fn search(&mut self, question: &str, this_year: i32) -> Result<SearchResult> {
@@ -275,54 +362,26 @@ impl Reader {
         // 3. word list
         let t = Instant::now();
         let mut word: Vec<usize> = Vec::new();
-        let mut pass_lex: HashMap<i64, f64> = HashMap::new();
+        let mut pass_lex: Vec<f64> = Vec::new();
         if !u.is_empty() || !g.is_empty() {
-            let mut q = Vec::new();
-            if !u.is_empty() {
-                q.push(format!("{{file_name folder_path first_line body}} : ({})", fts_or(&u)));
-            }
-            if !g.is_empty() {
-                q.push(format!("{{body_bigrams}} : ({})", fts_or(&g)));
-            }
-            let dq = q.join(" OR ");
-            let mut sd: HashMap<usize, f64> = HashMap::new();
-            {
-                let mut st = self.db.prepare_cached("SELECT rowid, -bm25(document_index, ?2, ?3, ?4, ?5, ?6) FROM document_index WHERE document_index MATCH ?1")?;
-                let mut rows = st.query(params![dq, s.weight_file_name, s.weight_folder, s.weight_first_line, s.weight_body, s.weight_bigrams])?;
-                while let Some(r) = rows.next()? {
-                    if let Some(&i) = self.doc_ix.get(&r.get::<_, i64>(0)?) {
-                        sd.insert(i, r.get(1)?);
-                    }
-                }
-                drop(rows);
-                if !extra.is_empty() {
-                    let eq = format!("{{file_name folder_path first_line body}} : ({})", fts_or(&extra));
-                    let mut rows = st.query(params![eq, s.weight_file_name, s.weight_folder, s.weight_first_line, s.weight_body, s.weight_bigrams])?;
-                    while let Some(r) = rows.next()? {
-                        if let Some(&i) = self.doc_ix.get(&r.get::<_, i64>(0)?) {
-                            *sd.entry(i).or_default() += s.retry_word_weight * r.get::<_, f64>(1)?;
-                        }
-                    }
-                }
-            }
-            let pq = passage_query(&u, &g);
-            let mut best: HashMap<usize, f64> = HashMap::new();
-            {
-                let mut st = self.db.prepare_cached("SELECT rowid, -bm25(passage_index, 1.0, ?2) AS s FROM passage_index WHERE passage_index MATCH ?1 ORDER BY s DESC LIMIT ?3")?;
-                let mut rows = st.query(params![pq, s.weight_bigrams, s.passage_candidates_words as i64])?;
-                while let Some(r) = rows.next()? {
-                    let (pid, v): (i64, f64) = (r.get(0)?, r.get(1)?);
-                    pass_lex.insert(pid, v);
-                    let di = self.p_doc[(pid - 1) as usize] as usize;
-                    let e = best.entry(di).or_insert(0.0);
-                    *e = e.max(v);
-                }
-            }
-            for (&i, &v) in &best {
-                *sd.entry(i).or_insert(0.0) += s.weight_best_passage * v;
+            let words: Vec<Word> = u
+                .iter()
+                .map(|form| Word { form, bigram: false, extra: false })
+                .chain(g.iter().map(|form| Word { form, bigram: true, extra: false }))
+                .chain(extra.iter().map(|form| Word { form, bigram: false, extra: true }))
+                .collect();
+            let (mut sd, lex) = self.word_scores(&words)?;
+            pass_lex = lex;
+            let mut top: Vec<u32> = (0..pass_lex.len() as u32).filter(|&p| pass_lex[p as usize] > 0.0).collect();
+            let by_score = |a: &u32, b: &u32| pass_lex[*b as usize].total_cmp(&pass_lex[*a as usize]).then(a.cmp(b));
+            keep_first(&mut top, s.passage_candidates_words, by_score);
+            for (i, v) in self.best_of_documents(top.iter().map(|&p| (p, pass_lex[p as usize]))) {
+                sd[i] += s.weight_best_passage * v;
             }
             let mut scored: Vec<(usize, f64)> = sd
                 .into_iter()
+                .enumerate()
+                .filter(|&(_, v)| v > 0.0)
                 .map(|(i, v)| {
                     let d = &self.docs[i];
                     let mut x = v + s.project_lift_words * pscore(d);
@@ -343,38 +402,32 @@ impl Reader {
         tm.embed_ms = ms(t);
         let t = Instant::now();
         let qb = to_bits(&qv);
-        let n = self.p_doc.len();
-        let mut agree: Vec<(u32, u32)> = (0..n)
-            .filter(|&i| self.p_doc[i] != u32::MAX)
-            .map(|i| (bits_agreement(&qb, &self.bits[i * BITS_BYTES..(i + 1) * BITS_BYTES]), i as u32))
+        let mut agree: Vec<(u32, u32)> = self
+            .bits
+            .par_chunks_exact(BITS_BYTES)
+            .zip(&self.p_places)
+            .enumerate()
+            .filter(|(_, (_, places))| **places > 0)
+            .map(|(p, (bits, _))| (bits_agreement(&qb, bits), p as u32))
             .collect();
-        let k = s.bits_candidates.min(agree.len());
-        if k > 0 && k < agree.len() {
-            agree.select_nth_unstable_by(k - 1, |a, b| b.0.cmp(&a.0));
-            agree.truncate(k);
-        }
-        let mut cos: Vec<(f64, usize)> = Vec::with_capacity(agree.len());
-        {
-            let mut st = self.db.prepare_cached("SELECT vector FROM passage_vector WHERE passage_id = ?1")?;
-            for &(_, i) in &agree {
-                let v: Vec<u8> = st.query_row([i as i64 + 1], |r| r.get(0))?;
-                cos.push((cosine_bytes(&qv, &v) as f64, i as usize));
-            }
-        }
-        cos.sort_by(|a, b| b.0.total_cmp(&a.0));
+        keep_first(&mut agree, s.bits_candidates, |a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+        let near: Vec<u32> = agree.into_iter().map(|(_, p)| p).collect();
+        let mut cos: Vec<(f64, u32)> = self.cosines(&qv, &near)?.into_iter().zip(near).collect();
+        cos.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         cos.truncate(s.meaning_passages);
-        let mut v: Vec<(f64, usize)> = cos
-            .iter()
-            .map(|&(c, i)| {
-                let d = &self.docs[self.p_doc[i] as usize];
+        let mut v: Vec<(f64, usize)> = self
+            .best_of_documents(cos.iter().map(|&(c, p)| (p, c)))
+            .into_iter()
+            .map(|(i, c)| {
+                let d = &self.docs[i];
                 let mut x = c + s.project_lift_meaning * pscore(d).min(30.0) / 30.0;
                 if ymatch(d) {
                     x += s.year_bonus_meaning_share * s.project_lift_meaning;
                 }
-                (x, self.p_doc[i] as usize)
+                (x, i)
             })
             .collect();
-        v.sort_by(|a, b| b.0.total_cmp(&a.0));
+        v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         let meaning = self.fold(v.into_iter().map(|x| x.1), s.meaning_list_documents);
         tm.meaning_ms = ms(t);
 
@@ -391,7 +444,6 @@ impl Reader {
 
         // 7. pick passages until the reading budget is full
         let t = Instant::now();
-        let pq = passage_query(&u, &g);
         let mut picked = Vec::new();
         let mut next: HashMap<i64, Vec<i64>> = HashMap::new();
         let mut used = 0usize;
@@ -399,13 +451,15 @@ impl Reader {
             let d = &self.docs[di];
             let header = self.header(d.doc_id).chars().count();
             let take = if rank < s.first_documents { s.first_documents_passages } else { s.passages_per_document };
-            let order = self.passage_order(di, &qv, &pq, &pass_lex)?;
+            let ids = self.passages.row(d.text);
+            let order = self.passage_order(di, &qv, &pass_lex)?;
             let mut first_of_doc = true;
-            let chosen = choose(&order, take, s.neighbours, d.first_p, d.last_p);
-            next.insert(d.doc_id, order.iter().filter(|p| !chosen.contains(p)).take(s.more_passages_per_document).copied().collect());
-            for pid in chosen {
-                let text: String = self.db.prepare_cached("SELECT text FROM passage_text WHERE passage_id = ?1")?.query_row([pid], |r| r.get(0))?;
-                let text = text.trim().to_string();
+            let chosen = choose(&order, take, s.neighbours, ids.len());
+            let id = |at: usize| ids[at] as i64 + 1;
+            next.insert(d.doc_id, order.iter().filter(|p| !chosen.contains(p)).take(s.more_passages_per_document).map(|&p| id(p)).collect());
+            for position in chosen {
+                let passage_id = id(position);
+                let text = self.passage_text(passage_id)?.trim().to_string();
                 // the header line is counted once per document
                 let n = text.chars().count() + if first_of_doc { header } else { 0 };
                 if used + n > s.reading_budget_chars {
@@ -413,7 +467,7 @@ impl Reader {
                 }
                 used += n;
                 first_of_doc = false;
-                picked.push(Picked { doc_id: d.doc_id, passage_id: pid, text });
+                picked.push(Picked { doc_id: d.doc_id, passage_id, position, text });
             }
         }
         let top = ps.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1));
@@ -429,7 +483,7 @@ impl Reader {
         tm.total_ms = ms(t0);
         let ids = |v: &[usize]| v.iter().map(|&i| self.docs[i].doc_id).collect::<Vec<_>>();
         let top_project = top.map(|(i, v)| (self.projects[i].id, *v));
-        let weak_match = pass_lex.values().all(|&v| v < 21.5) && cos.iter().all(|&(v, _)| v < 0.54);
+        let weak_match = pass_lex.iter().all(|&v| v < 21.5) && cos.iter().all(|&(v, _)| v < 0.54);
         Ok(SearchResult { weak_match, ranked: ids(&ranked), picked, next, chars: used, project_facts, word_list: ids(&word), meaning_list: ids(&meaning), top_project, timings: tm })
     }
 
@@ -448,61 +502,171 @@ impl Reader {
         out
     }
 
-    /// A document's passages, best first: 1/(c + rank by word score), when a word matched, plus
-    /// 1/(c + rank by cosine) (ADR-005 step 6).
-    fn passage_order(&self, di: usize, qv: &[f32], pq: &str, known: &HashMap<i64, f64>) -> Result<Vec<i64>> {
-        let d = &self.docs[di];
-        let ids: Vec<i64> = (d.first_p..=d.last_p).collect();
-        if ids.len() == 1 {
-            return Ok(ids);
-        }
-        let mut lex: HashMap<i64, f64> = HashMap::new();
-        if !pq.is_empty() {
-            let mut st = self.db.prepare_cached("SELECT rowid, -bm25(passage_index, 1.0, ?4) FROM passage_index WHERE passage_index MATCH ?1 AND rowid BETWEEN ?2 AND ?3")?;
-            let mut rows = st.query(params![pq, d.first_p, d.last_p, self.settings.weight_bigrams])?;
-            while let Some(r) = rows.next()? {
-                lex.insert(r.get(0)?, r.get(1)?);
+    /// Word scores of every document and of every passage (0 without a match): BM25 with a weight
+    /// per column, as FTS5's `bm25()` gives it, counted as if each place held a passage of its own
+    /// (ADR-019). A document's words are its name, folder and first line, and its passages' words.
+    fn word_scores(&self, words: &[Word]) -> Result<(Vec<f64>, Vec<f64>)> {
+        let s = &self.settings;
+        let places: u64 = self.p_places.iter().map(|&n| n as u64).sum();
+        let p_total: u64 = self.p_places.iter().zip(&self.p_words).map(|(&n, &w)| n as u64 * w as u64).sum();
+        let d_total: u64 = self.d_words.iter().map(|&n| n as u64).sum();
+        let of_passages = Bm25::new(places, p_total);
+        let of_documents = Bm25::new(self.docs.len() as u64, d_total);
+        type Scores = (Vec<(u32, f64)>, Vec<(u32, f64)>);
+        let (pool, passages, texts, copies) = (&self.pool, &self.passages, &self.texts, &self.copies);
+        let (docs, p_words, p_places, d_words) = (&self.docs, &self.p_words, &self.p_places, &self.d_words);
+        let scores: Vec<Scores> = words
+            .par_iter()
+            .map(|word| -> Result<Scores> {
+                let db = pool[rayon::current_thread_index().unwrap_or(0)].lock().unwrap();
+                let column = if word.bigram { "body_bigrams" } else { "body" };
+                let weight = if word.bigram { s.weight_bigrams } else { s.weight_body };
+
+                let mut found: Vec<(u32, u32)> = Vec::new();
+                each_word(&db, "passage_words", word.form, |id, c| {
+                    if c == column {
+                        let p = id as u32 - 1;
+                        match found.last_mut() {
+                            Some(last) if last.0 == p => last.1 += 1,
+                            _ => found.push((p, 1)),
+                        }
+                    }
+                })?;
+                // the weighted count of the word in each text, then in each document
+                let mut in_text = vec![0.0; passages.ends.len()];
+                for &(p, n) in &found {
+                    for &t in texts.row(p as usize) {
+                        in_text[t as usize] += weight * n as f64;
+                    }
+                }
+                let mut in_doc = vec![0.0; docs.len()];
+                for (t, &n) in in_text.iter().enumerate().filter(|(_, n)| **n > 0.0) {
+                    for &d in copies.row(t) {
+                        in_doc[d as usize] = n;
+                    }
+                }
+                if !word.bigram {
+                    let mut d = 0;
+                    each_word(&db, "document_words", word.form, |id, c| {
+                        while docs.get(d).is_some_and(|x| x.doc_id < id) {
+                            d += 1;
+                        }
+                        if docs.get(d).is_some_and(|x| x.doc_id == id) {
+                            in_doc[d] += match c {
+                                "file_name" => s.weight_file_name,
+                                "folder_path" => s.weight_folder,
+                                _ => s.weight_first_line,
+                            };
+                        }
+                    })?;
+                }
+                let idf = of_documents.idf(in_doc.iter().filter(|n| **n > 0.0).count() as u64);
+                let share = if word.extra { s.retry_word_weight } else { 1.0 };
+                let d_scores = in_doc
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, n)| **n > 0.0)
+                    .map(|(d, &n)| (d as u32, share * idf * of_documents.count(n, d_words[d])))
+                    .collect();
+                if word.extra {
+                    return Ok((d_scores, Vec::new()));
+                }
+                let weight = if word.bigram { s.weight_bigrams } else { 1.0 };
+                let idf = of_passages.idf(found.iter().map(|&(p, _)| p_places[p as usize] as u64).sum());
+                let p_scores = found
+                    .iter()
+                    .map(|&(p, n)| (p, idf * of_passages.count(weight * n as f64, p_words[p as usize])))
+                    .collect();
+                Ok((d_scores, p_scores))
+            })
+            .collect::<Result<_>>()?;
+        let mut of_doc = vec![0.0; self.docs.len()];
+        let mut of_passage = vec![0.0; self.p_words.len()];
+        for (d_scores, p_scores) in scores {
+            for (d, v) in d_scores {
+                of_doc[d as usize] += v;
+            }
+            for (p, v) in p_scores {
+                of_passage[p as usize] += v;
             }
         }
-        for id in &ids {
-            if let Some(v) = known.get(id) {
-                lex.insert(*id, *v);
-            }
-        }
-        let mut cos: HashMap<i64, f64> = HashMap::new();
-        {
-            let mut st = self.db.prepare_cached("SELECT passage_id, vector FROM passage_vector WHERE passage_id BETWEEN ?1 AND ?2")?;
-            let mut rows = st.query(params![d.first_p, d.last_p])?;
-            while let Some(r) = rows.next()? {
-                let v: Vec<u8> = r.get(1)?;
-                cos.insert(r.get(0)?, cosine_bytes(qv, &v) as f64);
-            }
-        }
-        Ok(order_passages(&ids, &lex, &cos, &self.settings.passage_order, self.settings.passage_order_constant))
+        Ok((of_doc, of_passage))
     }
 
+    /// The best score among a document's passages, for every document that holds one of them.
+    fn best_of_documents(&self, scored: impl Iterator<Item = (u32, f64)>) -> HashMap<usize, f64> {
+        let mut best: HashMap<usize, f64> = HashMap::new();
+        for (p, v) in scored {
+            for &d in self.texts.row(p as usize).iter().flat_map(|&t| self.copies.row(t as usize)) {
+                let e = best.entry(d as usize).or_insert(v);
+                *e = e.max(v);
+            }
+        }
+        best
+    }
+
+    /// The question's cosine with each passage, read side by side.
+    fn cosines(&self, qv: &[f32], passages: &[u32]) -> Result<Vec<f64>> {
+        let pool = &self.pool;
+        let parts: Vec<Vec<f64>> = passages
+            .par_chunks(128)
+            .map(|chunk| -> Result<Vec<f64>> {
+                let db = pool[rayon::current_thread_index().unwrap_or(0)].lock().unwrap();
+                let mut st = db.prepare_cached("SELECT vector FROM passage_vector WHERE passage_id = ?1")?;
+                chunk
+                    .iter()
+                    .map(|&p| Ok(st.query_row([p as i64 + 1], |r| Ok(cosine_bytes(qv, r.get_ref(0)?.as_blob()?) as f64))?))
+                    .collect()
+            })
+            .collect::<Result<_>>()?;
+        Ok(parts.concat())
+    }
+
+    /// A document's passages, best first, by their place in it (ADR-005 step 6, ADR-012). A passage
+    /// the document repeats stands once, at its first place.
+    fn passage_order(&self, di: usize, qv: &[f32], lex: &[f64]) -> Result<Vec<usize>> {
+        let ids = self.passages.row(self.docs[di].text);
+        let mut seen = HashSet::new();
+        let at: Vec<usize> = (0..ids.len()).filter(|&i| seen.insert(ids[i])).collect();
+        if at.len() == 1 {
+            return Ok(at);
+        }
+        let own: Vec<u32> = at.iter().map(|&i| ids[i]).collect();
+        let cos = self.cosines(qv, &own)?;
+        let lex: Vec<f64> = own.iter().map(|&p| lex.get(p as usize).copied().unwrap_or(0.0)).collect();
+        let order = order_passages(&lex, &cos, &self.settings.passage_order, self.settings.passage_order_constant);
+        Ok(order.into_iter().map(|k| at[k]).collect())
+    }
 
     /// A document's passages, best first, for a question (diagnostics; same order as step 7).
     pub fn passage_ranking(&mut self, question: &str, doc_id: i64) -> Result<Vec<i64>> {
         let (u, g) = self.question_terms(question)?;
         let qv = self.model.embed(question)?;
         let di = *self.doc_ix.get(&doc_id).context("unknown document")?;
-        self.passage_order(di, &qv, &passage_query(&u, &g), &HashMap::new())
+        let words: Vec<Word> = u
+            .iter()
+            .map(|form| Word { form, bigram: false, extra: false })
+            .chain(g.iter().map(|form| Word { form, bigram: true, extra: false }))
+            .collect();
+        let (_, lex) = self.word_scores(&words)?;
+        let ids = self.passages.row(self.docs[di].text);
+        Ok(self.passage_order(di, &qv, &lex)?.into_iter().map(|at| ids[at] as i64 + 1).collect())
     }
 
     /// A document's passages as (passage_id, first character, end character) of its text.
     pub fn passage_spans(&self, doc_id: i64) -> Result<Vec<(i64, usize, usize)>> {
-        let mut st = self.db.prepare_cached("SELECT p.passage_id, t.text FROM passage p JOIN passage_text t ON t.passage_id = p.passage_id WHERE p.doc_id = ?1 ORDER BY p.start_byte")?;
-        let rows: Vec<(i64, String)> = st.query_map([doc_id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+        let di = *self.doc_ix.get(&doc_id).context("unknown document")?;
         let mut at = 0;
-        Ok(rows
-            .into_iter()
-            .map(|(id, t)| {
-                let n = t.chars().count();
-                at += n;
-                (id, at - n, at)
+        self.passages
+            .row(self.docs[di].text)
+            .iter()
+            .map(|&p| {
+                let id = p as i64 + 1;
+                let start = at;
+                at += self.passage_text(id)?.chars().count();
+                Ok((id, start, at))
             })
-            .collect())
+            .collect()
     }
 
     fn question_terms(&self, question: &str) -> Result<(Vec<String>, Vec<String>)> {
@@ -527,52 +691,104 @@ impl Reader {
     }
 }
 
-fn passage_query(u: &[String], g: &[String]) -> String {
-    let mut q = Vec::new();
-    if !u.is_empty() {
-        q.push(format!("{{body}} : ({})", fts_or(u)));
+/// A word of the question: its form, whether it is looked up among the bigrams, and whether the
+/// retry added it (documents only, at a lower weight).
+struct Word<'a> {
+    form: &'a str,
+    bigram: bool,
+    extra: bool,
+}
+
+/// The terms of FTS5's `bm25()`: https://www.sqlite.org/fts5.html#the_bm25_function
+struct Bm25 {
+    rows: f64,
+    average: f64,
+}
+
+impl Bm25 {
+    fn new(rows: u64, words: u64) -> Bm25 {
+        Bm25 { rows: rows as f64, average: words as f64 / rows.max(1) as f64 }
     }
-    if !g.is_empty() {
-        q.push(format!("{{body_bigrams}} : ({})", fts_or(g)));
+
+    fn idf(&self, found: u64) -> f64 {
+        let v = ((self.rows - found as f64 + 0.5) / (found as f64 + 0.5)).ln();
+        if v > 0.0 { v } else { 1e-6 }
     }
-    q.join(" OR ")
+
+    fn count(&self, n: f64, words: u32) -> f64 {
+        n * 2.2 / (n + 1.2 * (0.25 + 0.75 * words as f64 / self.average))
+    }
+}
+
+/// Every place of a word in a word index: row id and column, in row order.
+fn each_word(db: &Connection, table: &str, word: &str, mut take: impl FnMut(i64, &str)) -> Result<()> {
+    let mut st = db.prepare_cached(&format!("SELECT doc, col FROM temp.{table} WHERE term = ?1"))?;
+    let mut rows = st.query([word])?;
+    while let Some(r) = rows.next()? {
+        take(r.get(0)?, r.get_ref(1)?.as_str()?);
+    }
+    Ok(())
+}
+
+/// The words of every row of a word index, all columns together.
+fn each_length(db: &Connection, index: &str, mut take: impl FnMut(i64, u32)) -> Result<()> {
+    let mut st = db.prepare(&format!("SELECT id, sz FROM {index}_docsize"))?;
+    let mut rows = st.query([])?;
+    while let Some(r) = rows.next()? {
+        // one SQLite varint per column: seven bits a byte, high bit set on all but the last
+        let (mut sum, mut n) = (0, 0u32);
+        for &b in r.get_ref(1)?.as_blob()? {
+            n = n << 7 | (b & 0x7f) as u32;
+            if b < 0x80 {
+                sum += n;
+                n = 0;
+            }
+        }
+        take(r.get(0)?, sum);
+    }
+    Ok(())
+}
+
+/// Keeps the first `k` in the given order, themselves in no order.
+fn keep_first<T>(v: &mut Vec<T>, k: usize, order: impl FnMut(&T, &T) -> std::cmp::Ordering) {
+    if k < v.len() {
+        v.select_nth_unstable_by(k, order);
+        v.truncate(k);
+    }
 }
 
 fn ms(t: Instant) -> f64 {
     t.elapsed().as_secs_f64() * 1000.0
 }
 
-/// Orders a document's passages, best first (ADR-005 step 6 and ADR-012).
+/// Orders passages, best first (ADR-005 step 6 and ADR-012), given the word score (0 without a
+/// match) and cosine of each.
 /// "fused": 1/(c + rank by word score), when a word matched, plus 1/(c + rank by cosine);
 /// "meaning": cosine first, word score on ties; "words": word score first, cosine on ties.
-pub fn order_passages(ids: &[i64], lex: &HashMap<i64, f64>, cos: &HashMap<i64, f64>, mode: &str, c: f64) -> Vec<i64> {
-    let get = |m: &HashMap<i64, f64>, id: &i64| m.get(id).copied().unwrap_or(0.0);
-    let mut v = ids.to_vec();
+pub fn order_passages(lex: &[f64], cos: &[f64], mode: &str, c: f64) -> Vec<usize> {
+    let mut v: Vec<usize> = (0..lex.len()).collect();
     match mode {
-        "meaning" => v.sort_by(|a, b| get(cos, b).total_cmp(&get(cos, a)).then(get(lex, b).total_cmp(&get(lex, a))).then(a.cmp(b))),
-        "words" => v.sort_by(|a, b| get(lex, b).total_cmp(&get(lex, a)).then(get(cos, b).total_cmp(&get(cos, a))).then(a.cmp(b))),
+        "meaning" => v.sort_by(|&a, &b| cos[b].total_cmp(&cos[a]).then(lex[b].total_cmp(&lex[a]))),
+        "words" => v.sort_by(|&a, &b| lex[b].total_cmp(&lex[a]).then(cos[b].total_cmp(&cos[a]))),
         _ => {
-            let rank = |m: &HashMap<i64, f64>| -> HashMap<i64, usize> {
-                let mut v: Vec<i64> = ids.to_vec();
-                v.sort_by(|a, b| get(m, b).total_cmp(&get(m, a)).then(a.cmp(b)));
-                v.into_iter().enumerate().map(|(r, id)| (id, r)).collect()
-            };
-            let (rl, rc) = (rank(lex), rank(cos));
-            let score = |id: &i64| {
-                let l = if get(lex, id) > 0.0 { 1.0 / (c + rl[id] as f64) } else { 0.0 };
-                l + 1.0 / (c + rc[id] as f64)
-            };
-            v.sort_by(|a, b| score(b).total_cmp(&score(a)).then(a.cmp(b)));
+            let mut score = vec![0.0; lex.len()];
+            for (list, only_found) in [(lex, true), (cos, false)] {
+                v.sort_by(|&a, &b| list[b].total_cmp(&list[a]).then(a.cmp(&b)));
+                for (rank, &i) in v.iter().enumerate().filter(|&(_, &i)| !only_found || list[i] > 0.0) {
+                    score[i] += 1.0 / (c + rank as f64);
+                }
+            }
+            v.sort_by(|&a, &b| score[b].total_cmp(&score[a]).then(a.cmp(&b)));
         }
     }
     v
 }
 
-/// The passages handed over for one document: its best `take` passages, each with `neighbours`
-/// passages before and after it inside the document, in text order.
-pub fn choose(order: &[i64], take: usize, neighbours: usize, first: i64, last: i64) -> Vec<i64> {
-    let n = neighbours as i64;
-    let mut out: Vec<i64> = order.iter().take(take).flat_map(|&p| (p - n).max(first)..=(p + n).min(last)).collect();
+/// The passages handed over for one document of `n` passages: its best `take`, each with
+/// `neighbours` passages before and after it, in text order.
+pub fn choose(order: &[usize], take: usize, neighbours: usize, n: usize) -> Vec<usize> {
+    let mut out: Vec<usize> =
+        order.iter().take(take).flat_map(|&p| p.saturating_sub(neighbours)..(p + neighbours + 1).min(n)).collect();
     out.sort_unstable();
     out.dedup();
     out
@@ -582,25 +798,25 @@ pub fn choose(order: &[i64], take: usize, neighbours: usize, first: i64, last: i
 mod tests {
     use super::*;
 
-    fn m(v: &[(i64, f64)]) -> HashMap<i64, f64> {
-        v.iter().copied().collect()
-    }
-
     #[test]
     fn orders_by_meaning_or_words_or_both() {
-        let ids = [1, 2, 3];
-        let lex = m(&[(1, 5.0), (3, 1.0)]);
-        let cos = m(&[(1, 0.2), (2, 0.9), (3, 0.5)]);
-        assert_eq!(order_passages(&ids, &lex, &cos, "meaning", 10.0), [2, 3, 1]);
-        assert_eq!(order_passages(&ids, &lex, &cos, "words", 10.0), [1, 3, 2]);
-        // fused: 1 = 1/10 + 1/12, 2 = 1/10, 3 = 1/11 + 1/11
-        assert_eq!(order_passages(&ids, &lex, &cos, "fused", 10.0), [1, 3, 2]);
+        let (lex, cos) = ([5.0, 0.0, 1.0], [0.2, 0.9, 0.5]);
+        assert_eq!(order_passages(&lex, &cos, "meaning", 10.0), [1, 2, 0]);
+        assert_eq!(order_passages(&lex, &cos, "words", 10.0), [0, 2, 1]);
+        // fused: 0 = 1/10 + 1/12, 1 = 1/10, 2 = 1/11 + 1/11
+        assert_eq!(order_passages(&lex, &cos, "fused", 10.0), [0, 2, 1]);
     }
 
     #[test]
     fn choose_adds_neighbours_inside_the_document() {
-        assert_eq!(choose(&[5, 9, 7], 1, 0, 1, 9), [5]);
-        assert_eq!(choose(&[5, 9, 7], 2, 1, 1, 9), [4, 5, 6, 8, 9]);
-        assert_eq!(choose(&[1], 1, 2, 1, 2), [1, 2]);
+        assert_eq!(choose(&[4, 8, 6], 1, 0, 9), [4]);
+        assert_eq!(choose(&[4, 8, 6], 2, 1, 9), [3, 4, 5, 7, 8]);
+        assert_eq!(choose(&[0], 1, 2, 2), [0, 1]);
+    }
+
+    #[test]
+    fn lists_keep_rows_and_order() {
+        let l = Lists::new(3, [(2, 7), (0, 5), (2, 6)].into_iter());
+        assert_eq!((l.row(0), l.row(1), l.row(2)), (&[5][..], &[][..], &[7, 6][..]));
     }
 }
