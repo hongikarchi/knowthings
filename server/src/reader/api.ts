@@ -1,9 +1,9 @@
 import { join } from 'node:path';
-import { badInput, notFound } from '../shared/contracts.ts';
+import { badInput, noServer, notFound } from '../shared/contracts.ts';
 import { questionId, questionLog, type Question } from '../shared/log.ts';
 import { openFile } from '../shared/open.ts';
 import { read, save } from '../shared/settings.ts';
-import type { Call } from '../shared/core.ts';
+import type { Call, Progress } from '../shared/core.ts';
 import type { Handler } from '../shared/http.ts';
 import { database } from './database.ts';
 import { diagnostics } from './diagnostics.ts';
@@ -39,11 +39,32 @@ export function readerApi(home: string, call: Call) {
     quitting = true;
     return true;
   }
+  let retry: NodeJS.Timeout | undefined;
+  let wait = 60000;
+  // Only a lost connection is tried again before the hourly refresh.
+  function copy(progress?: Progress) {
+    return db.update(locate, progress).then(
+      (state) => {
+        clearTimeout(retry);
+        wait = 60000;
+        return state;
+      },
+      (e) => {
+        clearTimeout(retry);
+        if (e === noServer)
+          retry = setTimeout(() => {
+            wait = Math.min(wait * 2, 3600000);
+            refresh();
+          }, wait).unref();
+        throw e;
+      },
+    );
+  }
   function refresh() {
     if (quitting) return;
     void report.sync();
     if (!settings.person || !settings.database_folder) return;
-    void db.update(locate).catch(() => {});
+    void copy().catch(() => {});
     void log.sync().catch(report.error);
   }
   const handle: Handler = async (op, input, progress) => {
@@ -81,7 +102,7 @@ export function readerApi(home: string, call: Call) {
       case 'get_database':
         return db.state();
       case 'copy_database':
-        return db.update(locate, progress);
+        return copy(progress);
       case 'open_file':
         return openFile(call, input, await locate());
       case 'list_questions':
