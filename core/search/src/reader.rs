@@ -815,6 +815,40 @@ mod tests {
     }
 
     #[test]
+    fn word_scores_are_those_of_fts5() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(common::layout::DATABASE_SQL).unwrap();
+        db.execute_batch("CREATE VIRTUAL TABLE temp.passage_words USING fts5vocab(main, passage_index, instance)").unwrap();
+        let long = "etc ".repeat(200);
+        let rows = [("door stair door", "do st"), ("stair", "st st"), ("c++ hall", "ha"), (&long, "etc"), ("roof", ""), ("wall", "")];
+        for (body, bigrams) in rows {
+            db.execute("INSERT INTO passage_index (body, body_bigrams) VALUES (?, ?)", [body, bigrams]).unwrap();
+        }
+        let mut length = vec![0; rows.len()];
+        each_length(&db, "passage_index", |id, n| length[id as usize - 1] = n).unwrap();
+        assert_eq!(length, [5, 3, 3, 201, 1, 1]);
+        let bm25 = Bm25::new(rows.len() as u64, length.iter().map(|&n| n as u64).sum());
+        for (word, column, weight) in [("door", "body", 1.0), ("stair", "body", 1.0), ("c++", "body", 1.0), ("st", "body_bigrams", 0.5)] {
+            let mut count = vec![0.0; rows.len()];
+            each_word(&db, "passage_words", word, |id, c| count[id as usize - 1] += if c == column { weight } else { 0.0 }).unwrap();
+            let idf = bm25.idf(count.iter().filter(|n| **n > 0.0).count() as u64);
+            let mut st = db
+                .prepare("SELECT rowid, -bm25(passage_index, 1.0, 0.5) FROM passage_index WHERE passage_index MATCH ? ORDER BY rowid")
+                .unwrap();
+            let expected: Vec<(i64, f64)> = st
+                .query_map([format!("{{{column}}} : \"{word}\"")], |r| Ok((r.get(0)?, r.get(1)?)))
+                .unwrap()
+                .collect::<rusqlite::Result<_>>()
+                .unwrap();
+            assert_eq!(expected.len(), count.iter().filter(|n| **n > 0.0).count());
+            for (id, score) in expected {
+                let own = idf * bm25.count(count[id as usize - 1], length[id as usize - 1]);
+                assert!((own - score).abs() < 1e-9, "{word} in {id}: {own} against {score}");
+            }
+        }
+    }
+
+    #[test]
     fn lists_keep_rows_and_order() {
         let l = Lists::new(3, [(2, 7), (0, 5), (2, 6)].into_iter());
         assert_eq!((l.row(0), l.row(1), l.row(2)), (&[5][..], &[][..], &[7, 6][..]));

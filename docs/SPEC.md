@@ -50,7 +50,17 @@ A passage is stored, indexed and embedded once, however many files hold it, and 
 
 ### Changing the layout
 
-A reader opens only the layout it knows. It refuses another one, deletes that copy and goes on with the database it has. It tries again every hour and takes the whole file each time, so a database in a new layout is never put behind the pointer that readers of the old layout follow. The keeper refuses a working database of another layout. The converter ([core guide](../core/README.md#keeper-child)) moves a layout 1 database to layout 2 once, without reading the archive again.
+Each layout has its own pointer in the publication folder, `current-<layout_version>.json`, and a reader follows only the pointer of the layout it knows. Layout 1, which came before this rule, has `current.json`. It keeps naming the last layout 1 database, so 0.9.x readers go on searching that one.
+
+A new layout reaches the office in this order:
+
+1. The working database is moved to the new layout. For layout 2 the converter does it once, without reading the archive again ([core guide](../core/README.md#converting-a-layout-1-database)). The keeper refuses a working database of another layout.
+2. The keeper publishes it behind the new pointer. No reader in use follows that one yet.
+3. The reader that knows the new layout is released.
+
+A reader that has just been updated holds only a database of the old layout, which it cannot open. It searches again when its first copy of the new one is complete. A reader that is handed another layout refuses it and goes on with the database it has.
+
+Old files and packs stay in the folder until no reader of the old layout is left. The question logs and diagnostics are shared by all layouts.
 
 ## Taking the database
 
@@ -62,8 +72,8 @@ waiting records local when offline and say only that the office network is neede
 
 The keeper checkpoints completed batches locally, including their file stamps. A restart lists the folders again and finishes the remaining changes. For the handover database, which has placeholder stamps (ADR-011), it adopts real stamps for existing readable files no newer than the handover and retries deferred reads. Files outside the configured folders are left alone. Scanning a whole share excludes its recycle bin. A move needs matching content when a previous fingerprint exists. New projects get folder aliases and no generated card. The keeper reports their count in its local log. The spreadsheet setting is reserved until the sheet is identified.
 
-- The builder writes every version under a new file name in one folder on the file server, then atomically replaces the pointer `current.json` ([schema](../contracts/current.schema.json)). It never changes a file it has published. The meaning model file is published the same way, once.
-- Keep the whole files and pointer compatible with 0.9.0 and 0.9.1. Before switching, also publish `<name>.blocks.json` for each file (or backfill the current pair without changing the pointer). Each manifest has `sha256`, `size`, and `blocks` in file order. Each block is `[sha256, packId, offset, length]` for 65,536 uncompressed bytes (last may be shorter), stored as one zstd frame at that byte range in sibling `pack-<packId>.zst`. IDs are decimal strings. Hashes are lowercase SHA-256 of uncompressed bytes. Reuse existing blocks and append new ones in a new immutable pack. Retain packs while any published manifest references them, including past versions a reader might still have in flight. See [ADR-018](adr/ADR-018-copy-by-blocks.md).
+- The builder writes every version under a new file name in one folder on the file server, then atomically replaces the pointer of its layout, `current-2.json` ([schema](../contracts/current.schema.json)). It never changes a file it has published. The meaning model file is published the same way, once.
+- Keep the whole files beside the blocks. Before switching, also publish `<name>.blocks.json` for each file (or backfill the current pair without changing the pointer). Each manifest has `sha256`, `size`, and `blocks` in file order. Each block is `[sha256, packId, offset, length]` for 65,536 uncompressed bytes (last may be shorter), stored as one zstd frame at that byte range in sibling `pack-<packId>.zst`. IDs are decimal strings. Hashes are lowercase SHA-256 of uncompressed bytes. Reuse existing blocks and append new ones in a new immutable pack. Retain packs while any published manifest references them, including past versions a reader might still have in flight. See [ADR-018](adr/ADR-018-copy-by-blocks.md).
 - Reuse verified local blocks, including interrupted work, and fetch only missing ranges. Check the reconstructed file against the pointer before switching. Missing or invalid sidecars and failed checks fall back to the whole file. A disconnect preserves progress, and so does a stop between the last byte and the switch. Show progress per file by bytes to receive this attempt, with estimated minutes left at first start and in settings. Copy diagnostics count received bytes and elapsed seconds.
 - When the file server cannot be reached or a copy is cut off, try again after one minute, doubling the wait up to an hour. A failed check, a version the core cannot open and a full disk wait for the hourly refresh or the person.
 - Before receiving a file, check that what is missing of it fits on the disk. If it does not, or the disk fills up on the way, say that space is short (`no_space`), not that the network is missing, and leave no part behind that fills the disk.

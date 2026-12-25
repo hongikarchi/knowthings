@@ -5,7 +5,7 @@ use std::process::{Child, ChildStdout, Command, Stdio};
 use std::sync::Mutex;
 
 use anyhow::Result;
-use common::layout::stable_id;
+use common::layout::{POINTER, stable_id};
 use ingest::{delta, extract, index, walk};
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
@@ -151,7 +151,7 @@ fn stop_before_publication_then_restart() -> Result<()> {
     client.send("b", "stop", json!({"target_id":"a"}))?;
     assert_eq!(client.terminal()?["result"]["state"], "stopped");
     assert_eq!(client.line()?["id"], "b");
-    assert!(!root.join("out/current.json").exists());
+    assert!(!root.join("out").join(POINTER).exists());
     drop(client);
     let mut client = Client::start(root)?;
     client.send("c", "update_database", json!({"dry_run":true}))?;
@@ -256,7 +256,7 @@ fn resume_with_real_models_and_publish_only_checked_work() -> Result<()> {
     assert_eq!(client.terminal()?["result"]["state"], "stopped");
     assert_eq!(client.line()?["result"], json!({}));
     drop(client);
-    assert!(!root.join("out/current.json").exists());
+    assert!(!root.join("out").join(POINTER).exists());
     let mut client = Client::start(root)?;
     client.send("resume", "update_database", json!({}))?;
     assert_eq!(client.line()?["progress"]["added"], json!([]));
@@ -278,7 +278,7 @@ fn resume_with_real_models_and_publish_only_checked_work() -> Result<()> {
     )?;
     let candidates = client.line()?;
     assert!(candidates["result"]["documents"].as_array().is_some_and(|a| !a.is_empty()), "{candidates}");
-    let old = fs::read(root.join("out/current.json"))?;
+    let old = fs::read(root.join("out").join(POINTER))?;
     fs::rename(archive.join("b"), archive.join("moved"))?;
     fs::write(archive.join("a"), "a changed document")?;
     fs::remove_file(archive.join("c"))?;
@@ -287,7 +287,7 @@ fn resume_with_real_models_and_publish_only_checked_work() -> Result<()> {
     assert_eq!(plan["progress"]["moved"].as_array().unwrap().len(), 1);
     let result = client.terminal()?;
     assert_eq!(result["result"]["state"], "done", "{result}");
-    assert_ne!(fs::read(root.join("out/current.json"))?, old);
+    assert_ne!(fs::read(root.join("out").join(POINTER))?, old);
     client.send("info2", "get_archive", json!({}))?;
     assert_eq!(client.line()?["result"]["partial"], json!(["archive/2505-Garden/moved"]));
     Ok(())

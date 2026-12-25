@@ -23,7 +23,7 @@ impl Settings {
         if self.publish_folder.as_os_str().is_empty() {
             return Ok(None);
         }
-        let current = self.publish_folder.join("current.json");
+        let current = self.publish_folder.join(common::layout::POINTER);
         if !current.try_exists()? {
             return Ok(None);
         }

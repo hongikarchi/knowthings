@@ -46,7 +46,7 @@ pub fn convert(working: &Path, cache: &Path, kiwi: &Path, out: &Path) -> Result<
         }
     }
     let mut db = Connection::open(&parts[0])?;
-    db.execute_batch("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; PRAGMA cache_size=-1000000;")?;
+    db.execute_batch("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; PRAGMA cache_size=-300000; PRAGMA foreign_keys=OFF;")?;
     db.execute_batch(DATABASE_SQL)?;
     db.execute("ATTACH DATABASE ?1 AS local", [parts[1].to_string_lossy()])?;
     for (name, path) in [("old", working), ("old_local", cache)] {
@@ -54,23 +54,8 @@ pub fn convert(working: &Path, cache: &Path, kiwi: &Path, out: &Path) -> Result<
         let path = path.replace('%', "%25").replace('?', "%3f").replace('#', "%23");
         db.execute(&format!("ATTACH DATABASE ?1 AS {name}"), [format!("file:///{path}?mode=ro")])?;
     }
-    db.execute_batch("PRAGMA local.journal_mode=OFF; PRAGMA local.synchronous=OFF;")?;
+    db.execute_batch("PRAGMA local.journal_mode=OFF; PRAGMA local.synchronous=OFF; PRAGMA local.cache_size=-300000;")?;
     db.execute_batch(LOCAL_SQL)?;
-    let tx = db.transaction()?;
-    for table in ["meta", "project", "project_alias", "card", "file"] {
-        tx.execute_batch(&format!("INSERT INTO main.{table} SELECT * FROM old.{table}"))?;
-    }
-    if tx.table_exists(Some("old"), "partial_file")? {
-        tx.execute_batch("INSERT INTO main.partial_file SELECT * FROM old.partial_file")?;
-    }
-    if tx.table_exists(Some("old_local"), "fingerprint")? {
-        tx.execute_batch("INSERT INTO local.fingerprint SELECT * FROM old_local.fingerprint")?;
-    }
-    tx.commit()?;
-    // A gigabyte of cached pages in the process's heap leaves the analyzer's threads waiting for one
-    // another at a tenth of their speed.
-    db.execute_batch("PRAGMA main.cache_size=-300000; PRAGMA local.cache_size=-300000; PRAGMA shrink_memory;")?;
-
     let last: i64 = old.query_row("SELECT coalesce(max(passage_id),0) FROM passage", [], |r| r.get(0))?;
     let mut new_id = vec![0u32; last as usize + 1];
     let mut next = 1i64;
@@ -106,6 +91,19 @@ pub fn convert(working: &Path, cache: &Path, kiwi: &Path, out: &Path) -> Result<
             }
         }
     }
+    // Copied after the text: a million rows before it leave the process's heap in pieces, and the
+    // analyzer's threads then wait for one another at a tenth of their speed.
+    let tx = db.transaction()?;
+    for table in ["meta", "project", "project_alias", "card", "file"] {
+        tx.execute_batch(&format!("INSERT INTO main.{table} SELECT * FROM old.{table}"))?;
+    }
+    if tx.table_exists(Some("old"), "partial_file")? {
+        tx.execute_batch("INSERT INTO main.partial_file SELECT * FROM old.partial_file")?;
+    }
+    if tx.table_exists(Some("old_local"), "fingerprint")? {
+        tx.execute_batch("INSERT INTO local.fingerprint SELECT * FROM old_local.fingerprint")?;
+    }
+    tx.commit()?;
     let lost: i64 =
         db.query_row("SELECT (SELECT count(*) FROM old.document)-(SELECT count(*) FROM main.document)", [], |r| r.get(0))?;
     ensure!(lost == 0, "{lost} documents have no text");
@@ -149,6 +147,7 @@ pub fn convert(working: &Path, cache: &Path, kiwi: &Path, out: &Path) -> Result<
     tx.execute("UPDATE meta SET value=? WHERE key='layout_version'", [common::layout::LAYOUT_VERSION])?;
     tx.execute("UPDATE meta SET value=(SELECT count(*) FROM passage) WHERE key='count_passages'", [])?;
     tx.commit()?;
+    ensure!(db.query_row("SELECT NOT EXISTS(SELECT 1 FROM pragma_foreign_key_check)", [], |r| r.get::<_, bool>(0))?, "a row names one that is missing");
     drop(old);
     db.close().map_err(|(_, e)| e)?;
     // The cache first: without a working database beside it, a rerun starts over.
@@ -166,7 +165,7 @@ fn write(db: &mut Connection, analyzer: &Analyzer, batch: Vec<Old>, next: &mut i
     {
         let mut find = tx.prepare_cached("SELECT 1 FROM local.text_key WHERE hash=?")?;
         let mut row = tx.prepare_cached(
-            "SELECT f.path, d.part, d.project_id, d.date, d.date_precision, d.kind, d.pages FROM old.document d JOIN main.file f USING(file_id) WHERE doc_id=?",
+            "SELECT f.path, d.part, d.project_id, d.date, d.date_precision, d.kind, d.pages FROM old.document d JOIN old.file f USING(file_id) WHERE doc_id=?",
         )?;
         let mut facts = Vec::with_capacity(batch.len());
         for old in batch {
@@ -217,4 +216,83 @@ struct Facts {
     precision: Option<&'static str>,
     kind: String,
     pages: Option<i64>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Needs Kiwi: set KNOWTHINGS_KIWI_DIR to a folder with `kiwi.dll` and `model/`.
+    #[test]
+    fn layout_1_keeps_its_text_vectors_and_facts() -> Result<()> {
+        let Some(kiwi) = std::env::var_os("KNOWTHINGS_KIWI_DIR") else {
+            eprintln!("skipped: KNOWTHINGS_KIWI_DIR not set");
+            return Ok(());
+        };
+        let scratch = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.scratch");
+        std::fs::create_dir_all(&scratch)?;
+        let dir = tempfile::tempdir_in(scratch)?;
+        let (working, cache, out) = (dir.path().join("old.sqlite"), dir.path().join("cache.sqlite"), dir.path().join("new"));
+        Connection::open(&cache)?.execute_batch("CREATE TABLE fingerprint(file_id INTEGER PRIMARY KEY, hash BLOB)")?;
+        let old = Connection::open(&working)?;
+        old.execute_batch(
+            "CREATE TABLE meta(key, value);
+            CREATE TABLE project(project_id INTEGER PRIMARY KEY, folder_name, name, start_month, period, use, size, client_kind);
+            CREATE TABLE project_alias(alias, alias_written, project_id, source);
+            CREATE TABLE card(card_id INTEGER PRIMARY KEY, project_id, field, text);
+            CREATE TABLE card_source(card_id, doc_id);
+            CREATE TABLE file(file_id INTEGER PRIMARY KEY, project_id, path, folder, name, extension, size_bytes, modified_at, state, reason, date, date_precision);
+            CREATE TABLE document(doc_id INTEGER PRIMARY KEY, file_id, part, project_id, date, date_precision, kind, pages, char_count, byte_count, copy_group, version_group);
+            CREATE TABLE passage(passage_id INTEGER PRIMARY KEY, doc_id, project_id, date, start_byte, byte_length);
+            CREATE TABLE passage_text(passage_id INTEGER PRIMARY KEY, text);
+            CREATE TABLE passage_vector(passage_id INTEGER PRIMARY KEY, vector);
+            CREATE TABLE passage_bits(first_passage_id INTEGER PRIMARY KEY, bits);
+            INSERT INTO meta VALUES('layout_version','1'),('count_passages','3');
+            INSERT INTO project(project_id,folder_name,name) VALUES(1,'2401 Hall','Hall');",
+        )?;
+        let [a, b] = ['a', 'b'].map(|c| format!("{}\n", c.to_string().repeat(400)));
+        // Two files share a passage, whose vector only the second one has.
+        let mut passage = 0;
+        let mut bits = Vec::new();
+        for (path, passages) in [("s/one.txt", vec![&a]), ("s/two.txt", vec![&b, &a])] {
+            let id = common::layout::stable_id(path);
+            old.execute(
+                "INSERT INTO file VALUES(?1,1,?2,'s',substr(?2,3),'txt',1,'','read',NULL,'2024-01-10','day')",
+                params![id, path],
+            )?;
+            old.execute("INSERT INTO document VALUES(?1,?1,NULL,1,'2024-01-10','day','txt',NULL,0,0,?1,NULL)", [id])?;
+            for text in passages {
+                passage += 1;
+                old.execute("INSERT INTO passage VALUES(?,?,1,'2024-01-10',0,0)", [passage, id])?;
+                old.execute("INSERT INTO passage_text VALUES(?,?)", params![passage, text])?;
+                if passage > 1 {
+                    old.execute("INSERT INTO passage_vector VALUES(?,?)", params![passage, vec![passage as u8]])?;
+                }
+                bits.extend([passage as u8; BITS_BYTES]);
+            }
+        }
+        old.execute("INSERT INTO passage_bits VALUES(1,?)", [bits])?;
+        drop(old);
+
+        convert(&working, &cache, Path::new(&kiwi), &out)?;
+        let new = Connection::open(out.join("working.sqlite"))?;
+        let rows: Vec<(String, String, Vec<u8>)> = new
+            .prepare(
+                "SELECT f.path, p.text, v.vector FROM file f JOIN document USING(file_id) JOIN passage_place USING(text_id)
+                JOIN passage p USING(passage_id) JOIN passage_vector v USING(passage_id) ORDER BY f.path, start_byte",
+            )?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let row = |path: &str, text: &String, vector: u8| (path.to_owned(), text.clone(), vec![vector]);
+        assert_eq!(rows, [row("s/one.txt", &a, 3), row("s/two.txt", &b, 2), row("s/two.txt", &a, 3)]);
+        let (version, passages, bits): (String, String, Vec<u8>) = new.query_row(
+            "SELECT (SELECT value FROM meta WHERE key='layout_version'), (SELECT value FROM meta WHERE key='count_passages'), bits FROM passage_bits",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )?;
+        assert_eq!((version.as_str(), passages.as_str()), ("2", "2"));
+        assert_eq!(bits, [[3; BITS_BYTES], [2; BITS_BYTES]].concat());
+        assert!(convert(&working, &cache, Path::new(&kiwi), &out).is_err(), "a finished database is never replaced");
+        Ok(())
+    }
 }

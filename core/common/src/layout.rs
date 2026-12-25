@@ -4,6 +4,8 @@ use sha2::{Digest, Sha256};
 
 pub const DATABASE_SQL: &str = include_str!("../../../contracts/database.sql");
 pub const LAYOUT_VERSION: &str = "2";
+/// The file in the publication folder that names the newest database of this layout.
+pub const POINTER: &str = "current-2.json";
 
 /// A stable id between 1 and 2^53 - 1 from a text (a file's path, a project's folder).
 pub fn stable_id(text: &str) -> i64 {
@@ -15,11 +17,6 @@ pub fn stable_id(text: &str) -> i64 {
 /// Normalizes a name for `project_alias.alias`: lower case, no spaces or punctuation.
 pub fn normalize_alias(s: &str) -> String {
     s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
-}
-
-/// The quoted term list of a word-index query: each term in double quotes, joined by OR.
-pub fn fts_or(terms: &[String]) -> String {
-    terms.iter().map(|t| format!("\"{}\"", t.replace('"', "\"\""))).collect::<Vec<_>>().join(" OR ")
 }
 
 #[cfg(test)]
@@ -40,8 +37,10 @@ mod tests {
     }
 
     #[test]
-    fn fts_or_quotes_terms() {
-        assert_eq!(fts_or(&["a".into(), "b\"c".into()]), "\"a\" OR \"b\"\"c\"");
+    fn the_pointer_is_named_after_the_layout() {
+        assert_eq!(POINTER, format!("current-{LAYOUT_VERSION}.json"));
+        assert!(include_str!("../../../contracts/current.schema.json").contains(&format!("\"title\": \"{POINTER}\"")));
+        assert!(DATABASE_SQL.contains(&format!("'layout_version',          -- '{LAYOUT_VERSION}'")));
     }
 
     #[test]

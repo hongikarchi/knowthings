@@ -431,3 +431,114 @@ pub fn finish(db: &mut Connection, root: &Path, day: &str, analyzer: &Analyzer) 
     );
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A passage of its own: a line long enough to be cut at its end.
+    fn line(c: char) -> String {
+        format!("{}\n", c.to_string().repeat(400))
+    }
+
+    fn put(db: &Connection, path: &str, text: &str, next: &mut i64) -> Result<()> {
+        let id = stable_id(path);
+        db.execute("INSERT INTO file VALUES(?,NULL,?,'a','b','txt',1,'','read',NULL,NULL,NULL)", params![id, path])?;
+        let passages = crate::passages::passages(text);
+        let words = vec!["word".to_owned(); passages.len()];
+        let doc = DocOut {
+            doc_id: id,
+            bundle_id: String::new(),
+            file_id: id,
+            project_id: None,
+            part: None,
+            date: None,
+            prec: None,
+            kind: "txt".into(),
+            pages: None,
+            text: text.to_owned(),
+            passages,
+            idx_name: String::new(),
+            idx_folder: String::new(),
+            idx_head: String::new(),
+            p_body: words.clone(),
+            p_grams: words,
+            copy_key: copy_key(text),
+            version_key: None,
+        };
+        insert_doc(db, &doc, next)?;
+        Ok(())
+    }
+
+    fn count(db: &Connection, of: &str) -> i64 {
+        db.query_row(&format!("SELECT count(*) FROM {of}"), [], |r| r.get(0)).unwrap()
+    }
+
+    fn read(db: &Connection, path: &str) -> String {
+        let text = db.query_row("SELECT text_id FROM document WHERE doc_id=?", [stable_id(path)], |r| r.get::<_, i64>(0));
+        db.query_row(TEXT, [text.unwrap()], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn a_passage_is_stored_once_and_goes_with_its_last_place() -> Result<()> {
+        let scratch = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.scratch");
+        std::fs::create_dir_all(&scratch)?;
+        let dir = tempfile::tempdir_in(scratch)?;
+        let mut db = open(dir.path(), false)?;
+        assert_eq!(db.query_row("PRAGMA main.page_size", [], |r| r.get::<_, i64>(0))?, 16384);
+
+        let [a, b, c] = ['a', 'b', 'c'].map(line);
+        let mut next = 1;
+        let tx = db.transaction()?;
+        put(&tx, "one", &format!("{a}{b}{a}"), &mut next)?;
+        put(&tx, "same", &format!("{a}{b}{a}"), &mut next)?;
+        put(&tx, "other", &format!("{b}{c}"), &mut next)?;
+        let mut bits = Bits::default();
+        for id in 1..next {
+            tx.execute("INSERT INTO passage_vector VALUES(?,x'01')", [id])?;
+            bits.set(&tx, id, &[id as u8; BITS_BYTES])?;
+        }
+        bits.save(&tx)?;
+        tx.commit()?;
+        assert_eq!([count(&db, "passage"), count(&db, "document_text"), count(&db, "passage_place")], [3, 2, 5]);
+        assert_eq!(read(&db, "same"), format!("{a}{b}{a}"));
+
+        // One of two copies goes: nothing else does.
+        let tx = db.transaction()?;
+        let mut bits = Bits::default();
+        remove(&tx, "one", &mut bits)?;
+        bits.save(&tx)?;
+        tx.commit()?;
+        assert_eq!([count(&db, "passage"), count(&db, "document_text")], [3, 2]);
+
+        // An edited text keeps the vector of a passage no other text holds.
+        let tx = db.transaction()?;
+        let mut bits = Bits::default();
+        remove(&tx, "other", &mut bits)?;
+        put(&tx, "other", &format!("{c}{b}"), &mut next)?;
+        bits.save(&tx)?;
+        tx.commit()?;
+        assert_eq!([count(&db, "passage"), count(&db, "passage_vector"), next], [3, 3, 4]);
+        assert_eq!(read(&db, "other"), format!("{c}{b}"));
+
+        // The last place goes: so does the passage, with its words, vector and bits.
+        let tx = db.transaction()?;
+        let mut bits = Bits::default();
+        remove(&tx, "same", &mut bits)?;
+        bits.save(&tx)?;
+        tx.commit()?;
+        for table in ["passage", "passage_index", "passage_vector", "local.passage_key"] {
+            assert_eq!(count(&db, table), 2, "{table}");
+        }
+        let left: Vec<u8> = db.query_row("SELECT bits FROM passage_bits", [], |r| r.get(0))?;
+        assert_eq!(left, [[0; BITS_BYTES], [2; BITS_BYTES], [3; BITS_BYTES]].concat());
+
+        // Lookups lost with the cache are made again.
+        drop(db);
+        std::fs::remove_file(dir.path().join("cache.sqlite"))?;
+        let db = open(dir.path(), false)?;
+        put(&db, "back", &format!("{c}{b}"), &mut next)?;
+        assert_eq!([count(&db, "passage"), count(&db, "document_text"), next], [2, 1, 4]);
+        Ok(())
+    }
+}
