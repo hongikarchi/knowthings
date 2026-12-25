@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::Instant;
 
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use common::analyzer::Analyzer;
 use common::layout::DATABASE_SQL;
 use common::vectors::BITS_BYTES;
@@ -107,6 +107,8 @@ pub fn convert(working: &Path, cache: &Path, kiwi: &Path, out: &Path) -> Result<
     let lost: i64 =
         db.query_row("SELECT (SELECT count(*) FROM old.document)-(SELECT count(*) FROM main.document)", [], |r| r.get(0))?;
     ensure!(lost == 0, "{lost} documents have no text");
+    names(&old, &mut db)?;
+    eprintln!("names: {:.0} s", start.elapsed().as_secs_f64());
     db.execute_batch(
         "INSERT INTO main.card_source SELECT * FROM old.card_source;
         INSERT INTO passage_index(passage_index) VALUES('optimize');
@@ -153,6 +155,48 @@ pub fn convert(working: &Path, cache: &Path, kiwi: &Path, out: &Path) -> Result<
     // The cache first: without a working database beside it, a rerun starts over.
     std::fs::rename(&parts[1], &local)?;
     std::fs::rename(&parts[0], &new)?;
+    Ok(())
+}
+
+/// Gives every document the words of its name, folder and first line that the old index holds. The
+/// first documents (ADR-011) had them from fields the database does not keep, so writing them anew
+/// would change what a search finds.
+pub fn names(old: &Connection, db: &mut Connection) -> Result<()> {
+    const COLUMNS: [&str; 3] = ["file_name", "folder_path", "first_line"];
+    old.execute_batch("CREATE VIRTUAL TABLE temp.words USING fts5vocab(main, document_index, instance)")?;
+    let mut terms: Vec<String> = Vec::new();
+    // (document, column, place in the column, term)
+    let mut places: Vec<(i64, u8, u32, u32)> = Vec::new();
+    let mut st = old.prepare("SELECT col, doc, offset, term FROM temp.words WHERE col NOT IN ('body','body_bigrams')")?;
+    let mut rows = st.query([])?;
+    while let Some(r) = rows.next()? {
+        let column = r.get_ref(0)?.as_str()?;
+        let column = COLUMNS.iter().position(|c| *c == column).context("unknown column")? as u8;
+        let term = r.get_ref(3)?.as_str()?;
+        if terms.last().is_none_or(|t| t != term) {
+            terms.push(term.to_owned());
+        }
+        places.push((r.get(1)?, column, r.get(2)?, terms.len() as u32 - 1));
+    }
+    places.par_sort_unstable();
+    let tx = db.transaction()?;
+    tx.execute("INSERT INTO document_index(document_index) VALUES('delete-all')", [])?;
+    {
+        let mut put = tx.prepare("INSERT INTO document_index(rowid,file_name,folder_path,first_line) VALUES(?,?,?,?)")?;
+        let mut docs = tx.prepare("SELECT doc_id FROM document ORDER BY doc_id")?;
+        let mut docs = docs.query([])?;
+        let mut left = places.as_slice();
+        while let Some(r) = docs.next()? {
+            let id: i64 = r.get(0)?;
+            let (own, rest) = left.split_at(left.partition_point(|p| p.0 <= id));
+            left = rest;
+            let [name, folder, head] = [0, 1, 2].map(|c| {
+                own.iter().filter(|p| p.1 == c).map(|p| terms[p.3 as usize].as_str()).collect::<Vec<_>>().join(" ")
+            });
+            put.execute(params![id, name, folder, head])?;
+        }
+    }
+    tx.commit()?;
     Ok(())
 }
 
@@ -247,6 +291,7 @@ mod tests {
             CREATE TABLE passage_text(passage_id INTEGER PRIMARY KEY, text);
             CREATE TABLE passage_vector(passage_id INTEGER PRIMARY KEY, vector);
             CREATE TABLE passage_bits(first_passage_id INTEGER PRIMARY KEY, bits);
+            CREATE VIRTUAL TABLE document_index USING fts5(file_name, folder_path, first_line, body, body_bigrams, content='', contentless_delete=1);
             INSERT INTO meta VALUES('layout_version','1'),('count_passages','3');
             INSERT INTO project(project_id,folder_name,name) VALUES(1,'2401 Hall','Hall');",
         )?;
@@ -261,6 +306,7 @@ mod tests {
                 params![id, path],
             )?;
             old.execute("INSERT INTO document VALUES(?1,?1,NULL,1,'2024-01-10','day','txt',NULL,0,0,?1,NULL)", [id])?;
+            old.execute("INSERT INTO document_index(rowid,file_name,folder_path,first_line,body) VALUES(?,'n m n','f','kept','body')", [id])?;
             for text in passages {
                 passage += 1;
                 old.execute("INSERT INTO passage VALUES(?,?,1,'2024-01-10',0,0)", [passage, id])?;
@@ -292,6 +338,13 @@ mod tests {
         )?;
         assert_eq!((version.as_str(), passages.as_str()), ("2", "2"));
         assert_eq!(bits, [[3; BITS_BYTES], [2; BITS_BYTES]].concat());
+        new.execute_batch("CREATE VIRTUAL TABLE temp.words USING fts5vocab(main, document_index, instance)")?;
+        let words: String = new.query_row(
+            "SELECT group_concat(term, ' ' ORDER BY col, offset) FROM temp.words WHERE doc=?",
+            [common::layout::stable_id("s/one.txt")],
+            |r| r.get(0),
+        )?;
+        assert_eq!(words, "n m n kept f");
         assert!(convert(&working, &cache, Path::new(&kiwi), &out).is_err(), "a finished database is never replaced");
         Ok(())
     }
