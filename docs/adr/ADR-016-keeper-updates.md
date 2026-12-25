@@ -15,6 +15,11 @@ Store partial reads in an additive relation so older readers can still read layo
 The existing reason field is null on a successful read. The keeper needs to distinguish
 a partial success from a failure without discarding text. See [SPEC](../SPEC.md#the-database).
 
+Read an `error` once more and then leave it (#66). A fault outside the file, such as a removed
+program folder, is over by the next update, while a truly broken file would cost up to its whole
+time limit in every update. The second failure is a row without a hash in the local fingerprint
+cache, so the published layout does not change. Losing the cache costs one more reading.
+
 ## Measurements
 
 On the ADR-011 PC, using copies only, with other workloads on the same PC:
@@ -38,6 +43,17 @@ study's rate, overlapping transfers. Allow 16–48 hours for OCR. At the sample'
 17 passages per successful file, a scenario of 200,000 reads adds about 15–23 hours for
 vectors at the observed end-to-end rates. Overlap, the number of already indexed files,
 the size of drawings and the share's actual speed could change this considerably.
+
+## Files with the same content
+
+The archive holds many byte-identical copies, and reading a PDF costs far more than hashing it.
+The keeper therefore looks for the content before it reads a file (`core/ingest/src/reuse.rs`).
+A hash of all bytes decides. Type and size only pick the files worth hashing, so photographs and
+models are still never opened. The keeper's cache records which files were read whole, their hash
+and the version of the extractors. Raising that version ends the reuse of older texts. Fingerprints
+from before this record count as version 1, because the extractors had not changed since the first
+of them, except those of mails, which left no trace of an attachment that could not be read. A page
+whose text recognition failed left no trace either. Those older readings stay sources.
 
 ## Limits
 

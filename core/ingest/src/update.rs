@@ -1,10 +1,12 @@
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Instant;
 
 use anyhow::{Context, Result, ensure};
 use common::analyzer::Analyzer;
-use ingest::{delta, extract, index, publish, walk};
+use common::layout::stable_id;
+use ingest::{delta, extract, index, publish, reuse, walk};
 use rayon::prelude::*;
 use rusqlite::{Connection, params};
 use serde::Serialize;
@@ -120,8 +122,15 @@ pub fn run(
             if let Err(failure) = outcome
                 && !stopped
             {
-                ingest::log_failure(job.run.step, &failure.context("update failed"));
-                let err = error("core_failed");
+                let failure = failure.context("update failed");
+                ingest::log_failure(job.run.step, &failure);
+                let err = match failure.downcast_ref::<extract::Broken>() {
+                    Some(broken) => json!({"code":"core_failed","message":format!(
+                        "{} 읽는 프로그램이 작동하지 않아 멈췄습니다. 관리 프로그램 폴더를 다시 준비한 뒤 이어서 업데이트하세요.",
+                        if broken.drawing { "도면을" } else { "문서를" }
+                    )}),
+                    None => error("core_failed"),
+                };
                 if job.run.step.is_empty() {
                     send(json!({"id":id,"error":err}));
                     return None;
@@ -217,25 +226,40 @@ impl Job<'_> {
         tx.commit()?;
         self.run.files_done += edits;
         self.progress("read");
-        let paths = plan.added.into_iter().chain(plan.changed).chain(plan.retry).collect();
+        let paths: Vec<_> = plan.added.into_iter().chain(plan.changed).chain(plan.retry).collect();
+        reuse::open(&mut db)?;
+        let known = reuse::Known::load(&db, &scan, &paths)?;
+        // What could repeat another file to read comes after it.
+        let mut seen = HashSet::new();
+        let (first, later): (Vec<_>, Vec<_>) =
+            paths.into_iter().partition(|path| seen.insert(reuse::key(path, &scan.files[path])));
         let script =
             std::env::var_os("KNOWTHINGS_EXTRACT").map(PathBuf::from).unwrap_or_else(|| "extract/src/main.ts".into());
         let mut batch = Vec::new();
         let mut bytes = 0;
         let t = Instant::now();
         let mut next = db.query_row("SELECT coalesce(max(passage_id),0)+1 FROM passage", [], |r| r.get(0))?;
-        extract::run(&scan, paths, &script, self.gate, |path, out| {
-            bytes += out.documents.iter().map(|d| d.text.len()).sum::<usize>();
-            batch.push((path, out));
-            if batch.len() >= 64 || bytes >= 4_000_000 {
-                self.batch(&mut db, &scan, &analyzer, std::mem::take(&mut batch), &mut next)?;
-                bytes = 0;
-            }
-            Ok(())
-        })?;
-        if !batch.is_empty() {
-            self.batch(&mut db, &scan, &analyzer, batch, &mut next)?;
+        let mut copies = 0;
+        for paths in [first, later] {
+            extract::run(&scan, paths, &script, self.gate, &known, |path, mut out| {
+                if let Some(hash) = &out.hash {
+                    let (extension, _) = reuse::key(&path, &scan.files[&path]);
+                    out = reuse::by_content(&db, &extension, hash)?.context("no text for a known content")?;
+                    copies += 1;
+                }
+                bytes += out.documents.iter().map(|d| d.text.len()).sum::<usize>();
+                batch.push((path, out));
+                if batch.len() >= 64 || bytes >= 4_000_000 {
+                    self.batch(&mut db, &scan, &analyzer, &known, std::mem::take(&mut batch), &mut next)?;
+                    eprintln!("read {} files, {copies} of them copies", self.run.read);
+                    bytes = 0;
+                }
+                Ok(())
+            })?;
+            self.batch(&mut db, &scan, &analyzer, &known, std::mem::take(&mut batch), &mut next)?;
+            bytes = 0;
         }
+        eprintln!("copies: {copies}");
         eprintln!("read and indexed {} in {:.2}s", self.run.read, t.elapsed().as_secs_f64());
         let missing: usize =
             db.query_row("SELECT (SELECT count(*) FROM passage)-(SELECT count(*) FROM passage_vector)", [], |r| {
@@ -268,6 +292,7 @@ impl Job<'_> {
         db: &mut Connection,
         scan: &walk::Scan,
         analyzer: &Analyzer,
+        known: &reuse::Known,
         batch: Vec<(String, extract::Output)>,
         next: &mut i64,
     ) -> Result<()> {
@@ -275,37 +300,60 @@ impl Job<'_> {
             .into_par_iter()
             .map(|(path, mut out)| {
                 ensure!(!*self.gate.lock().unwrap(), "stopped");
+                let copy = out.hash.is_some();
+                let whole = out.whole();
                 let prepared = (|| -> Result<_> {
                     let docs = index::prepare(analyzer, &path, &scan.files[&path], &mut out).context("analyse text")?;
-                    let hash = if docs.is_empty() { None } else {
-                        Some(delta::digest(&scan.original(&path), self.gate).context("fingerprint file")?)
+                    let hash = match out.hash.take() {
+                        None if !docs.is_empty() => {
+                            Some(delta::digest(&scan.original(&path), self.gate).context("fingerprint file")?)
+                        }
+                        hash => hash,
                     };
-                    Ok((docs, hash))
+                    // A file saved between its reading and its hash would pass a text on under the wrong content.
+                    let whole = whole && (copy || scan.unchanged(&path));
+                    Ok((docs, hash, whole))
                 })();
-                let (docs, hash) = match prepared {
+                let (docs, hash, whole) = match prepared {
                     Ok(value) => value,
                     Err(err) => {
                         ensure!(!*self.gate.lock().unwrap(), "stopped");
                         ingest::log_failure("read", &err.context(path.clone()));
                         out = extract::Output::failed();
-                        (vec![], None)
+                        (vec![], None, false)
                     }
                 };
-                Ok((path, out, docs, hash))
+                ensure!(out.reason.as_deref() != Some("error") || scan.answers(&path), "archive folder unavailable");
+                Ok((path, out, docs, hash, whole))
             })
             .collect::<Result<Vec<_>>>()?;
         let tx = db.transaction()?;
         let mut bits = index::Bits::default();
         let mut committed = Vec::with_capacity(prepared.len());
-        for (path, out, docs, hash) in prepared {
+        for (path, out, docs, hash, whole) in prepared {
             ensure!(!*self.gate.lock().unwrap(), "stopped");
+            let e = &scan.files[&path];
+            let file = stable_id(&path);
+            let again: bool = out.reason.as_deref() == Some("error")
+                && tx
+                    .prepare_cached("SELECT EXISTS(SELECT 1 FROM file WHERE file_id=? AND reason='error' AND size_bytes=? AND modified_at=?)")?
+                    .query_row(params![file, e.size, e.modified], |r| r.get(0))?;
             index::remove(&tx, &path, &mut bits)?;
-            index::insert(&tx, &path, &scan.files[&path], &out, docs, hash, next).with_context(|| path.clone())?;
-            committed.push((path, out));
+            let whole = hash.clone().filter(|_| whole);
+            index::insert(&tx, &path, e, &out, docs, hash, next).with_context(|| path.clone())?;
+            reuse::note(&tx, file, whole.as_deref())?;
+            if again {
+                // No hash: the second failure in a row, not to be read again (delta.rs).
+                tx.execute("INSERT INTO local.fingerprint VALUES(?,NULL)", [file])?;
+            }
+            committed.push((path, out, whole));
         }
         bits.save(&tx)?;
         tx.commit()?;
-        for (path, out) in committed {
+        for (path, out, whole) in committed {
+            if let Some(hash) = whole {
+                known.add(reuse::key(&path, &scan.files[&path]), hash);
+            }
             self.run.files_done += 1;
             if let Some(why) = out.reason {
                 if matches!(why.as_str(), "error" | "empty" | "too_large") {

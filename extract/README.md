@@ -14,6 +14,9 @@ $env:EXTRACT_DWG = (Resolve-Path extract-dwg/src/ExtractDwg/bin/Debug/net8.0/Ext
 `ExtractDwg.exe`를 실행 경로에 둡니다. [입출력 규약](../contracts/extract.schema.json)에 맞춰
 한 줄에 파일 하나씩 보내고, 작업이 끝나면 입력을 닫습니다.
 
+같은 파일에서 다른 글이 나올 수 있게 프로그램, 라이브러리나 설정을 바꾸면
+[reuse.rs](../core/ingest/src/reuse.rs)의 `READER`를 1 올립니다. 그래야 이전 버전으로 읽은 글을 복사본에 다시 쓰지 않습니다.
+
 글자 인식 모델은 처음 쓸 때 내려받습니다. 이미 설치된 모델만 쓰려면
 `$env:KORDOC_OFFLINE = '1'`을 설정합니다. 그래픽 카드를 먼저 시도하고 사용할 수 없으면 중앙 처리 장치로 읽습니다.
 [이미지 선택 기준](src/document.ts)과 [각 프로그램의 검사 명령](../structure.json)을 참고하세요.

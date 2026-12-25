@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 use anyhow::Result;
 use common::layout::stable_id;
-use ingest::{delta, extract, index, walk};
+use ingest::{delta, extract, index, reuse, walk};
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 
@@ -16,10 +16,10 @@ import {readFileSync} from 'node:fs';
 for await (const line of createInterface({input:process.stdin})) {
   const {id,path}=JSON.parse(line);
   const text=readFileSync(path,'utf8');
-  const broken=text==='broken';
-  const flags=['partial','broken_korean'].includes(text)?[text]:[];
-  const documents=broken ? [] : [{name:null,kind:'txt',text,pages:null,flags}];
-  console.log(JSON.stringify({id,state:broken?'not_read':'read',reason:broken?'error':null,date:null,documents}));
+  const reason=text==='broken' ? 'error' : text ? null : 'empty';
+  const flags=['partial','broken_korean','ocr_failed','ocr_low_confidence'].includes(text)?[text]:[];
+  const documents=reason ? [] : [{name:null,kind:'txt',text,pages:null,flags}];
+  console.log(JSON.stringify({id,state:reason?'not_read':'read',reason,date:null,documents}));
 }"#;
 
 fn scratch() -> Result<tempfile::TempDir> {
@@ -44,7 +44,7 @@ fn changed_moved_removed_and_same_size_impostor() -> Result<()> {
     let db = index::open(dir.path(), false)?;
     let plan = delta::compare(&db, &scan, false, &gate)?;
     assert_eq!(plan.added.len(), 7);
-    extract::run(&scan, plan.added, &script, &gate, |path, out| {
+    extract::run(&scan, plan.added, &script, &gate, &reuse::Known::default(), |path, out| {
         let e = &scan.files[&path];
         let id = stable_id(&path);
         assert_eq!(out.reason.is_some(), path.ends_with("broken") || path.ends_with("broken_korean"));
@@ -74,6 +74,38 @@ fn changed_moved_removed_and_same_size_impostor() -> Result<()> {
     assert_eq!(plan.moved[0].from, "archive/one");
     assert_eq!(plan.moved[0].to, "archive/moved");
     assert_eq!(plan.removed.into_iter().collect::<Vec<_>>(), ["archive/three"]);
+    Ok(())
+}
+
+#[test]
+fn an_unchanged_error_is_read_once_more() -> Result<()> {
+    let dir = scratch()?;
+    let archive = dir.path().join("archive");
+    fs::create_dir(&archive)?;
+    let gate = Mutex::new(false);
+    let db = index::open(dir.path(), false)?;
+    let folders = std::slice::from_ref(&archive);
+    for name in ["empty", "first", "second", "second_changed"] {
+        fs::write(archive.join(name), name)?;
+        let path = format!("archive/{name}");
+        let id = stable_id(&path);
+        let scan = walk::scan(folders, &gate)?;
+        let e = &scan.files[&path];
+        let reason = if name == "empty" { "empty" } else { "error" };
+        db.execute(
+            "INSERT INTO file(file_id,path,name,folder,extension,size_bytes,modified_at,state,reason)
+             VALUES(?,?,?,'archive','',?,?,'not_read',?)",
+            params![id, path, name, e.size, e.modified, reason],
+        )?;
+        if name.starts_with("second") {
+            db.execute("INSERT INTO local.fingerprint VALUES(?,NULL)", [id])?;
+        }
+    }
+    fs::write(archive.join("second_changed"), "now longer than before")?;
+    let plan = delta::compare(&db, &walk::scan(folders, &gate)?, true, &gate)?;
+    assert_eq!(plan.retry, ["archive/first"]);
+    assert_eq!(plan.changed, ["archive/second_changed"]);
+    assert_eq!(plan.count(), 2);
     Ok(())
 }
 
@@ -223,26 +255,22 @@ fn seed_keeps_existing_text_and_retries_deferred_files() -> Result<()> {
 }
 
 #[cfg(feature = "gpu")]
-#[test]
-fn resume_with_real_models_and_publish_only_checked_work() -> Result<()> {
-    let Some(source) = std::env::var_os("KNOWTHINGS_TEST_MODELS") else { return Ok(()) };
-    let dir = scratch()?;
-    let root = dir.path();
+fn link_models(source: &Path, root: &Path) -> Result<()> {
     for folder in ["kiwi", "kiwi/model", "model", "model/fp32"] {
         fs::create_dir(root.join(folder))?;
-        for file in fs::read_dir(Path::new(&source).join(folder))? {
+        for file in fs::read_dir(source.join(folder))? {
             let file = file?;
             if file.file_type()?.is_file() {
                 fs::hard_link(file.path(), root.join(folder).join(file.file_name()))?;
             }
         }
     }
-    let archive = root.join("archive/2505-Garden");
-    fs::create_dir_all(&archive)?;
-    fs::write(root.join("fake.mjs"), EXTRACT)?;
-    for (name, text) in [("a", "first"), ("b", "partial"), ("c", "broken_korean"), ("d", "broken")] {
-        fs::write(archive.join(name), text)?;
-    }
+    Ok(())
+}
+
+// Reads the files and stops before the vectors.
+#[cfg(feature = "gpu")]
+fn read_until_index(root: &Path) -> Result<()> {
     let mut client = Client::start(root)?;
     client.send("run", "update_database", json!({}))?;
     loop {
@@ -256,10 +284,85 @@ fn resume_with_real_models_and_publish_only_checked_work() -> Result<()> {
     assert_eq!(client.terminal()?["result"]["state"], "stopped");
     assert_eq!(client.line()?["result"], json!({}));
     drop(client);
+    Ok(())
+}
+
+#[cfg(feature = "gpu")]
+#[test]
+fn the_same_content_is_extracted_once_unless_incomplete() -> Result<()> {
+    let Some(source) = std::env::var_os("KNOWTHINGS_TEST_MODELS") else { return Ok(()) };
+    let dir = scratch()?;
+    let root = dir.path();
+    link_models(Path::new(&source), root)?;
+    let archive = root.join("archive");
+    fs::create_dir(&archive)?;
+    let note = "import {appendFileSync} from 'node:fs';
+        const note=path=>appendFileSync(process.env.KNOWTHINGS_HOME+'/asked',path.replaceAll('\\\\','/').split('/').pop()+'\\n');";
+    let script = EXTRACT.replace("const text=", "note(path);\n  const text=");
+    fs::write(root.join("fake.mjs"), format!("{note}{script}"))?;
+    let asked = || -> Result<Vec<String>> {
+        let text = fs::read_to_string(root.join("asked"))?;
+        let mut names: Vec<_> = text.lines().filter(|s| s.ends_with(".pdf")).map(str::to_owned).collect();
+        names.sort();
+        Ok(names)
+    };
+    // Two copies with an impostor of the same size, then two copies of each flag.
+    for (name, text) in [
+        ("a.pdf", "same text"),
+        ("b.pdf", "same text"),
+        ("c.pdf", "SAME TEXT"),
+        ("d.pdf", "partial"),
+        ("e.pdf", "partial"),
+        ("g.pdf", "ocr_failed"),
+        ("h.pdf", "ocr_failed"),
+        ("i.pdf", "ocr_low_confidence"),
+        ("j.pdf", "ocr_low_confidence"),
+    ] {
+        fs::write(archive.join(name), text)?;
+    }
+    read_until_index(root)?;
+    let first = asked()?;
+    assert_eq!(first, ["a.pdf", "c.pdf", "d.pdf", "e.pdf", "g.pdf", "h.pdf", "i.pdf"]);
+    // The next update takes it from the database.
+    fs::write(archive.join("f.pdf"), "same text")?;
+    read_until_index(root)?;
+    assert_eq!(asked()?, first);
+    let db = index::open(root, true)?;
+    for name in ["a.pdf", "b.pdf", "f.pdf"] {
+        let id = stable_id(&format!("archive/{name}"));
+        let (path, text, hash): (String, String, Vec<u8>) = db.query_row(
+            "SELECT path,text,hash FROM file JOIN document USING(file_id) JOIN passage USING(doc_id)
+             JOIN passage_text USING(passage_id) JOIN fingerprint USING(file_id) WHERE file_id=?",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )?;
+        assert_eq!((path, text.as_str()), (format!("archive/{name}"), "same text"));
+        assert_eq!(hash, delta::digest(&archive.join(name), &Mutex::new(false))?);
+    }
+    assert_eq!(db.query_row("SELECT count(*) FROM partial_file", [], |r| r.get::<_, i64>(0))?, 2);
+    Ok(())
+}
+
+#[cfg(feature = "gpu")]
+#[test]
+fn resume_with_real_models_and_publish_only_checked_work() -> Result<()> {
+    let Some(source) = std::env::var_os("KNOWTHINGS_TEST_MODELS") else { return Ok(()) };
+    let dir = scratch()?;
+    let root = dir.path();
+    link_models(Path::new(&source), root)?;
+    let archive = root.join("archive/2505-Garden");
+    fs::create_dir_all(&archive)?;
+    fs::write(root.join("fake.mjs"), EXTRACT)?;
+    for (name, text) in [("a", "first"), ("b", "partial"), ("c", "broken_korean"), ("d", "broken")] {
+        fs::write(archive.join(name), text)?;
+    }
+    read_until_index(root)?;
     assert!(!root.join("out/current.json").exists());
     let mut client = Client::start(root)?;
     client.send("resume", "update_database", json!({}))?;
-    assert_eq!(client.line()?["progress"]["added"], json!([]));
+    let plan = client.line()?;
+    assert_eq!(plan["progress"]["added"], json!([]));
+    assert_eq!(plan["progress"]["retry"], json!(["archive/2505-Garden/c", "archive/2505-Garden/d"]));
     let result = client.terminal()?;
     assert_eq!(result["result"]["state"], "done", "{result}");
     assert_eq!(result["result"]["read"], 0);
@@ -285,6 +388,7 @@ fn resume_with_real_models_and_publish_only_checked_work() -> Result<()> {
     client.send("next", "update_database", json!({}))?;
     let plan = client.line()?;
     assert_eq!(plan["progress"]["moved"].as_array().unwrap().len(), 1);
+    assert_eq!(plan["progress"]["retry"], json!([]));
     let result = client.terminal()?;
     assert_eq!(result["result"]["state"], "done", "{result}");
     assert_ne!(fs::read(root.join("out/current.json"))?, old);

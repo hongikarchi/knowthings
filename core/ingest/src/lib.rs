@@ -11,6 +11,7 @@ pub mod walk;
 pub mod delta;
 pub mod index;
 pub mod extract;
+pub mod reuse;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

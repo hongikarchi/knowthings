@@ -262,7 +262,7 @@ export function Preview({ changes }: { changes: UpdateDatabaseOutput }) {
   const groups = [
     { label: '새 파일', paths: changes.added, total: changes.added_count },
     { label: '바뀐 파일', paths: changes.changed },
-    { label: '읽기를 미뤄 둔 파일', paths: changes.retry ?? [] },
+    { label: '다시 읽을 파일', paths: changes.retry ?? [] },
     { label: '옮긴 파일', paths: changes.moved.map((m) => `${m.from} → ${m.to}`) },
     { label: '지워진 파일', paths: changes.removed },
   ];
