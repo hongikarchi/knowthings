@@ -116,7 +116,27 @@ What is read instead, for the 26: 53% are documents that today's data does not h
 - In 6 the project was recognised, and it now holds 4 to 21 times as many documents. They fill the word list (100 places) and the meaning list, and the answer falls from about place 10 to 30 or out of one list.
 - In 10 the project was not recognised (8) or holds under ten documents (2). Documents of other projects on the same subject stand in front.
 
-A remedy in the ranking is studied after this change; it needs no change of the layout.
+### Remedies tried
+
+None of them needs a change of the layout, and none is part of this change. Each was computed from the recorded lists of every question; the computation gives the real reader's order and reading exactly. The rule in code above judges both sides. A remedy was chosen on the tuning half (181 questions) and confirmed on the judging half (180).
+
+Three sets of questions:
+
+- **All documents:** the 361 questions, 307 with their answer read.
+- **Today's documents alone:** the 366 questions of the published data, 331. It holds no drawings.
+- **Drawings:** 120 questions that look for a drawing of a project by a title in it or by its file name, 91 with a right drawing read. They were made in code without AI, and each says that it wants a drawing, so they are the easy kind.
+
+| Won and lost questions, 95% interval in points | All documents | Today's documents alone | Drawings |
+|---|---|---|---|
+| Drawings weigh half in the fusion, a shared passage written out once | +4 -0 (+0.3 to +2.2) | +2 -0 | **+0 -31** (-34.2 to -18.3) |
+| The same, but full weight when the question has a word for drawings | +3 -0 (0.0 to +1.9) | +2 -0 | +2 -1 |
+| A shared passage written out once, nothing else | +0 -0 | +2 -0 (0.0 to +1.4) | +2 -0 (0.0 to +4.2) |
+| Reading budget 40,000 characters | +10 -0 (+1.4 to +4.4) | +7 -0 (+0.5 to +3.6) | +7 -0 (+1.7 to +10.0) |
+| Reading budget 40,000, a shared passage written out once | +11 -0 (+1.4 to +5.0) | +8 -0 (+0.8 to +3.8) | +10 -0 (+4.2 to +13.3) |
+
+- **Drawings keep their weight.** Half weight was the best change of the ranking on the tuning half (+2 -0) and held on the judging half (+2 -0), but it loses a third of the drawings that are found now. Sparing the questions with a word for drawings rests on a list of words, and a question about what a drawing shows need not have one.
+- **One question won at most, or a loss, on the tuning half:** the newest version in front, a cap per folder, longer lists, another fusion constant, other weights for words, a list of the recognised project's documents, fewer passages of the first documents, and leaving out nearly identical passages.
+- **The reading budget is the one clear gain.** It makes up for about half of the 20 questions that the full archive loses. SPEC lets it change only after answers from the AI on the judging half ("Settings of the search"), because a longer reading takes longer and may be read less well; ADR-011 chose 30,000 on the published data that way. Until that is run on the full archive, 30,000 stays.
 
 ### Speed
 
