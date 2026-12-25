@@ -1,0 +1,110 @@
+# ADR-020 The reader keeps packed parts and answers while they arrive
+
+Status: proposed for #68, 2026-12-26. Measured with throwaway programs; nothing here is built. The user decides.
+
+#67 proposes how the keeper stores a repeated passage once (its ADR-019, layout 2). This record is about what a reader's PC receives, made from that database. The keeper's database stays as #67 has it.
+
+## Context
+
+- A new PC copies the whole database before it can answer. The published data takes 4.1 GB in layout 1 and arrived as 2.5 GB in 5.5 minutes. The full archive (502,753 documents, 4,855,457 distinct passages) takes 12.4 GB in layout 2.
+- The published SQLite file cannot simply be read on the file server: opening it took 272 s and the first question 660 s, in 105,743 small reads.
+- The server gives one PC between under 1 and 11.6 MB/s, and one small read takes 6 to 144 ms at the median, depending on the hour.
+- The repository is public: this record holds counts, sizes and times only.
+
+## Options
+
+For the full archive:
+
+| Option | On the PC | First answer after install | Verdict |
+|---|---|---|---|
+| Today's way, layout 2 | 12.4 GB | 11 to 33 minutes (calculated) | what the user wants to leave |
+| a. Nearly everything read from the server | 0.4 GB | about a minute | every question needs the office network and is as slow as the server |
+| **b with c. Smaller data, answering from the server until it has arrived** | **3.0 GB** | **about a minute** | **proposed** |
+| c alone. Smaller data, copied first | 3.0 GB | 4 to 11 minutes (calculated) | possible as a first release |
+| d. Only a person's projects | not measured | not measured | the ten largest of 461 projects hold 53% of the data, and searching all projects is what the product is for |
+| e. One office PC that answers for all | almost nothing | not measured | decided against in ADR-002: it must always run, and everyone stops when it does |
+
+## Decision (proposed)
+
+1. **A PC holds parts, not one SQLite database.** Short vectors, word lists, dictionary, packed text, and a small SQLite catalogue of projects, files and documents. The publisher makes them from the working database. The catalogue keeps only names for files that were not read.
+2. **The fine vectors stay with the keeper.** On the PC a passage has 2 bits per dimension, measured from the mean of all vectors (258 bytes instead of 1,024). Nothing is scored again with finer numbers. 1 bit would save another 0.6 GB but finds less (below). Learned codes of the same 256 bytes gain nothing and need training.
+3. **Text is packed in blocks of 64 KB.** The unpacked text is byte for byte the original, so quotes are checked as today.
+4. **A first part of 18 MB comes first.** It holds what every question needs: which passages make up which document, lengths, and where each block of the dictionary starts. With it a reader can find everything else on the server.
+5. **Until the short vectors have arrived, the reader asks the server only for passages near the question.** For this the server keeps the vectors a second time, at 1 bit, ordered in 8,192 groups. A question reads the nearest 128 groups (11.8 MB). This copy never goes to a PC.
+6. **A question runs on one version from start to end.** A published part is never changed or deleted while a program may read it. The reader follows the pointer between questions only.
+7. **The meaning model leaves the database copy.** Its word table is kept beside it at 8 bits. That gave the same vector on 41 of 41 questions and takes 397 MB on the PC. It is downloaded from the release page (335 MB), not from the file server.
+8. **No answers by words alone.** A question asked before the model is ready waits for it. Only if that takes longer than 10 to 15 seconds does the reader answer by words, say so, and search again by itself.
+9. **The parts have their own pointer** (SPEC "Changing the layout"), so a 0.9.x reader never receives them.
+
+## Quality
+
+Search only, no AI calls. A question counts when the document that answers it is among what the AI reads. The same questions are compared in pairs; intervals are 95%, from resampling them. The throwaway search gave the same result as the real reader on 183 of 183 questions in layout 1 and as #67's reader on 366 of 366 in layout 2.
+
+**Full archive, every passage with its vector, 361 made questions:**
+
+| What the PC holds per passage | PC in total | Found | Lost, won | Difference | Drawings left out |
+|---|---|---|---|---|---|
+| Fine vectors (today's way) | 12.4 GB | 294 (81.4%) | – | – | 300 |
+| **2 bit** | **3.0 GB** | **301 (83.4%)** | **2, 9** | **+0.3 to +3.9 points** | **304** |
+| Learned codes, 256 bytes | 3.0 GB | 294 | 3, 3 | -1.4 to +1.4 | 298 |
+| 1 bit | 2.3 GB | 288 | 12, 6 | -3.9 to +0.6 | 296 |
+| Learned codes, 128 bytes | 2.3 GB | 284 | 15, 5 | -5.3 to -0.3 | 293 |
+| Words only | 1.7 GB | 261 | 39, 6 | -12.7 to -5.8 | 265 |
+| From the server, 128 groups (decision 5) | first part and model | 287 | 16, 9 | -4.7 to +0.8 | not measured |
+| From the server, 64 groups | first part and model | 285 | 19, 10 | -5.5 to +0.6 | not measured |
+
+- 2 bit is not worse than the fine vectors. The gain is no reason to expect more: several forms were compared on the same questions, and without drawings the interval includes zero (-0.6 to +3.0).
+- On the published data alone (366 questions, 844,804 passages) all short forms looked equal: fine 325, 2 bit 327, 1 bit 326, words only 284. Only the larger archive tells them apart.
+- **The larger archive itself costs more than any choice here.** With only today's documents switched on in the same file, #67 finds 321 of the 361; with all of them today's way finds 294. Leaving drawings out brings back 6 of those 27. This is not solved by this record.
+
+## Size
+
+Full archive, measured:
+
+| Part | MB on the PC | of it for passages that stand only in drawings |
+|---|---|---|
+| Short vectors, 2 bit | 1,253 | 331 |
+| Text, packed | 590 | 140 |
+| Word lists | 445 | 128 |
+| Model | 397 | – |
+| Catalogue | 188 | not measured |
+| Dictionary | 54 | not measured |
+| First part | 18 | not measured |
+| **Together** | **about 2,950** | **about 600** |
+
+A PC receives 2.4 GB from the server. Three hundred more documents cost about 20 MB instead of 87 MB (calculated).
+
+## Time
+
+| What | Time | How it was measured |
+|---|---|---|
+| Install to first answer | 40 to 70 s | added up: download 10 to 16 s, unpacking 2 s, model 4 to 30 s (calculated), first search 2 to 4 s, AI about 7 s (ADR-011), name screen 5 to 10 s (assumed) |
+| First part, one PC | 1.6 s | real server at 11.5 MB/s, files of the real size |
+| Search while copying, one PC | 1.5 to 2.4 s, median 2.2 | same; 128 groups of the final vectors, 14 to 25 MB per question, 16 questions |
+| The same, three PCs that start in the same second | first part 4.9 s, first search 4.9 to 5.0 s, later ones 2.3 to 9.2 s | same |
+| The same, ten PCs | first part 15.6 s, first search 12 to 37 s, later ones 15 to 24 s | same |
+| Start to first list of documents, slow PC | 8.1 to 12.4 s | published data, 4 cores of a fast PC, no GPU, nothing in memory, four runs |
+| Going through all vectors and word lists after the copy | 0.13 s with 4 threads, 0.42 s with 1 | full size, quiet PC, medians. Busy at 100%: 0.27 and 0.60 s. Embedding the question (0.1 s) and reading the texts come on top |
+| Whole copy, one PC | 4 to 11 minutes | calculated for 11.5 and 3.8 MB/s |
+
+The ten PCs were played by one PC over its one connection. Reading 64 groups instead of 128 brings the first search of ten PCs down to 10 to 18 s and one PC's to 1.3 to 2.3 s, and finds 285 instead of 287. If many PCs start together often, that is the setting to try first.
+
+Publishing while a program reads was tried on a Windows share: 11,719 reads of the old version, none wrong, and the new pointer took effect within 0.1 s. Replacing the pointer was refused five times for a moment, so a publisher has to retry.
+
+## Open
+
+| Not known yet | Waits for |
+|---|---|
+| Quality of questions about drawings. 1,284,722 passages stand only in drawings, and none of the made questions asks about one | about 100 drawing questions, planned in #71 |
+| Search time while copying in office hours. The runs above were at 06:25 on a Saturday, when the server gave its full 11.5 MB/s | a working day |
+| Search time at full size on a real office PC with a slow disk (1.25 GB is read once after a restart) | an office PC |
+| The office server's own behaviour when a part is replaced, a PC sleeps or the network drops | the first build |
+| The installer's own steps and the sign-in check of the AI program | the first build |
+
+## Consequences
+
+- The core reads its own formats beside SQLite. `core/search/src/reader.rs` changes most. The working database, the extraction and the checks of an answer stay.
+- The server holds the parts and the grouped vectors beside the working database, about 3 GB for a full version.
+- A PC that has finished its copy answers without the office network. One that has not cannot.
+- Decision 5 can come in a second release. Until then the first answer comes after the copy.
+- Before the switch, the harness compares the built search with today's on the same questions, as here.
