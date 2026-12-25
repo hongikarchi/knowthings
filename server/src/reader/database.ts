@@ -1,9 +1,10 @@
 import { createReadStream, createWriteStream } from 'node:fs';
-import { access, mkdir, readFile, rename, rm, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { once } from 'node:events';
+import { access, mkdir, readdir, readFile, rename, rm, stat, statfs } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import type { Call, Progress } from '../shared/core.ts';
-import { coreFailed, noServer, validPointer } from '../shared/contracts.ts';
+import { coreFailed, noServer, noSpace, validPointer } from '../shared/contracts.ts';
 import { read, save } from '../shared/settings.ts';
 import type { diagnostics } from './diagnostics.ts';
 import { digest, rebuild } from './blocks.ts';
@@ -41,6 +42,13 @@ async function copy(
 ) {
   const path = join(source, file.name);
   const size = (await stat(path)).size;
+  const held = () =>
+    stat(tmp).then(
+      (s) => s.size,
+      () => 0,
+    );
+  const disk = await statfs(dirname(tmp));
+  if (disk.bavail * disk.bsize < size - (await held())) throw noSpace;
   let bytes = 0;
   let last = 0;
   let start = performance.now();
@@ -67,18 +75,14 @@ async function copy(
   const result = await rebuild(source, path, file.sha256, size, tmp, previous, received);
   if (result === 'verified') return bytes;
   // Legacy publication: try a saved prefix once. Only the whole hash can validate it.
-  let offset =
-    result === 'legacy'
-      ? await stat(tmp).then(
-          (s) => s.size,
-          () => 0,
-        )
-      : 0;
+  let offset = result === 'legacy' ? await held() : 0;
   if (offset > size) offset = 0;
   for (;;) {
     if (!offset || offset < size) {
       received(0, size - offset);
       const stream = createReadStream(path, { start: offset, highWaterMark: 1024 * 1024 });
+      // Open the source before the pipeline empties the part: the share may be gone.
+      await once(stream, 'open');
       stream.on('data', (chunk) => received(chunk.length, size - offset - stream.bytesRead));
       await pipeline(stream, createWriteStream(tmp, { flags: offset ? 'a' : 'w' }));
     }
@@ -134,7 +138,6 @@ export function database(home: string, call: Call, metrics?: ReturnType<typeof d
     await mkdir(join(home, 'copies'), { recursive: true });
     copying = v.database.name;
     const staged = new Map<string, string>();
-    const added: string[] = [];
     const current = versions.find((p) => p.database.name === active.database_version);
     try {
       for (const [what, file] of [
@@ -155,10 +158,16 @@ export function database(home: string, call: Call, metrics?: ReturnType<typeof d
         if (!present) {
           const start = performance.now();
           const tmp = join(home, 'copies', '.' + what + '.part');
+          // A stop before the manifest was saved left the finished file under its own name.
+          await rename(local(file), tmp).catch(() => {});
           const previous =
             current && local(what === 'documents' ? current.database : current.model);
-          const bytes = await copy(folder, file, previous, tmp, report).catch((e) => {
-            throw e.code === 'no_server' ? e : noServer;
+          const bytes = await copy(folder, file, previous, tmp, report).catch(async (e) => {
+            if (e.code === 'ENOSPC') {
+              await rm(tmp, { force: true }).catch(() => {});
+              throw noSpace;
+            }
+            throw e === noSpace || e.code === 'no_server' ? e : noServer;
           });
           metrics?.copy(!versions.length, what, bytes, (performance.now() - start) / 1000);
           staged.set(local(file), tmp);
@@ -166,10 +175,7 @@ export function database(home: string, call: Call, metrics?: ReturnType<typeof d
         report(100);
       }
       // Keep both parts resumable until the model and database are ready.
-      for (const [dest, tmp] of staged) {
-        await rename(tmp, dest);
-        added.push(dest);
-      }
+      for (const [dest, tmp] of staged) await rename(tmp, dest);
       const next = await open(v);
       if (next.database_version !== v.database.name) throw coreFailed;
       const previous = versions.find(
@@ -177,16 +183,17 @@ export function database(home: string, call: Call, metrics?: ReturnType<typeof d
       );
       versions = previous ? [v, previous] : [v];
       active = next;
-      added.length = 0;
+      staged.clear();
       save(manifest, versions);
-      for (const f of known) {
-        if (!versions.some((p) => p.database.name === f.name || p.model.name === f.name))
-          await rm(local(f), { force: true }).catch(() => {});
-      }
+      // Also what an earlier switch could not delete, or left behind when it was cut off.
+      const kept = new Set(versions.flatMap((p) => [p.database.name, p.model.name]));
+      for (const name of await readdir(join(home, 'copies')))
+        if (!kept.has(name)) await rm(join(home, 'copies', name), { force: true }).catch(() => {});
     } finally {
       copying = null;
       progress = null;
-      for (const path of added) await rm(path, { force: true }).catch(() => {});
+      // The next try checks these again instead of receiving them again.
+      for (const [dest, tmp] of staged) await rename(dest, tmp).catch(() => {});
     }
     return state();
   }
