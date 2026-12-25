@@ -20,7 +20,7 @@ const KINDS: [&str; 10] = ["hwp", "hwpx", "pdf", "doc", "docx", "xls", "xlsx", "
 
 // The fingerprint changes or goes with its file. A row here counts only while both agree.
 const WHOLE: &str = "local.whole w JOIN local.fingerprint f ON f.file_id=w.file_id AND f.hash=w.hash
-    JOIN file ON file.file_id=w.file_id WHERE w.reader=?";
+    JOIN file ON file.file_id=w.file_id WHERE state='read' AND w.reader=?";
 
 pub fn open(db: &mut Connection) -> Result<()> {
     if db.table_exists(Some("local"), "whole")? {
@@ -185,7 +185,13 @@ mod tests {
         assert!(copies(&db, &[read.into(), "archive/copy.PDF".into()])?.is_empty());
 
         let id = stable_id(read);
-        for undo in ["UPDATE local.whole SET reader=reader+1", "UPDATE local.fingerprint SET hash=x'00'"] {
+        for undo in [
+            "UPDATE local.whole SET reader=reader+1",
+            "UPDATE local.fingerprint SET hash=x'00'",
+            // A file marked to be read again.
+            "DELETE FROM local.fingerprint",
+            "UPDATE file SET state='not_read',reason='error'",
+        ] {
             let tx = db.unchecked_transaction()?;
             tx.execute_batch(undo)?;
             assert!(copies(&db, &to_read)?.is_empty(), "{undo}");
@@ -210,11 +216,11 @@ mod tests {
     }
 
     #[test]
-    fn earlier_partial_readings_and_mails_are_not_sources() -> Result<()> {
+    fn earlier_failed_or_partial_readings_and_mails_are_not_sources() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let archive = dir.path().join("archive");
         fs::create_dir(&archive)?;
-        for name in ["whole.pdf", "partial.pdf", "mail.eml"] {
+        for name in ["whole.pdf", "partial.pdf", "failed.pdf", "mail.eml"] {
             fs::write(archive.join(name), name)?;
         }
         let scan = walk::scan(std::slice::from_ref(&archive), &Mutex::new(false))?;
@@ -223,6 +229,7 @@ mod tests {
             store(&db, &scan, path, ["a", "b"])?;
         }
         db.execute("INSERT INTO partial_file VALUES(?)", [stable_id("archive/partial.pdf")])?;
+        db.execute("UPDATE file SET state='not_read',reason='error' WHERE name='archive/failed.pdf'", [])?;
         open(&mut db)?;
         let sources: Vec<i64> =
             db.prepare("SELECT file_id FROM local.whole")?.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
