@@ -84,7 +84,9 @@ try {
     } catch {
       result = unread('error')
     }
-    if (!process.stdout.write(JSON.stringify({ id, ...result }) + '\n')) await once(process.stdout, 'drain')
+    // A character cut in half would make the whole line invalid for the keeper.
+    const reply = JSON.stringify({ id, ...result }, (_, value) => typeof value === 'string' ? value.toWellFormed() : value)
+    if (!process.stdout.write(reply + '\n')) await once(process.stdout, 'drain')
   }
 } finally {
   reader?.kill()
