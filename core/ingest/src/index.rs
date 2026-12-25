@@ -28,7 +28,7 @@ pub fn text_key(text: &str) -> [u8; 16] {
     Sha256::digest(text)[..16].try_into().unwrap()
 }
 
-const TEXT: &str = "SELECT group_concat(p.text,'' ORDER BY start_byte) FROM passage_place JOIN passage p USING(passage_id) WHERE text_id=?";
+pub(crate) const TEXT: &str = "SELECT group_concat(p.text,'' ORDER BY start_byte) FROM passage_place JOIN passage p USING(passage_id) WHERE text_id=?";
 
 pub fn open(build: &Path, preview: bool) -> Result<Connection> {
     let path = build.join("working.sqlite");

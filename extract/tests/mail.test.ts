@@ -41,3 +41,19 @@ test('invalid date does not become today and empty mail has no documents', async
   const result = await readMail(Buffer.from('Date: invalid\r\n\r\n'), async () => [], () => {})
   assert.deepEqual(result, { date: null, documents: [] })
 })
+
+test('a mail without text marks its unreadable attachment on the first readable one', async () => {
+  const data = Buffer.from([
+    'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=part', '',
+    ...['bad.pdf', 'good.pdf'].flatMap(name => [
+      '--part', 'Content-Type: application/pdf', `Content-Disposition: attachment; filename="${name}"`,
+      'Content-Transfer-Encoding: base64', '', 'YWJj',
+    ]),
+    '--part--', '',
+  ].join('\r\n'))
+  const { documents } = await readMail(data, async (file, bytes) => {
+    if (file === 'bad.pdf') throw new Error()
+    return [{ name: null, kind: 'pdf', text: bytes.toString(), pages: 1, flags: [] }]
+  }, () => {})
+  assert.deepEqual(documents.map(d => [d.name, d.flags]), [['good.pdf', ['attachment_error']]])
+})

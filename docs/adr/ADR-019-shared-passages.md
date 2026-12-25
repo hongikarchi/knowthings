@@ -136,7 +136,8 @@ Three sets of questions:
 
 - **Drawings keep their weight.** Half weight was the best change of the ranking on the tuning half (+2 -0) and held on the judging half (+2 -0), but it loses a third of the drawings that are found now. Sparing the questions with a word for drawings rests on a list of words, and a question about what a drawing shows need not have one.
 - **One question won at most, or a loss, on the tuning half:** the newest version in front, a cap per folder, longer lists, another fusion constant, other weights for words, a list of the recognised project's documents, fewer passages of the first documents, and leaving out nearly identical passages.
-- **The reading budget is the one clear gain.** It makes up for about half of the 20 questions that the full archive loses. SPEC lets it change only after answers from the AI on the judging half ("Settings of the search"), because a longer reading takes longer and may be read less well; ADR-011 chose 30,000 on the published data that way. Until that is run on the full archive, 30,000 stays.
+- **The reading budget is the one clear gain.** It makes up for about half of the 20 questions that the full archive loses. SPEC lets it change only after answers from the AI on the judging half ("Settings of the search"), because a longer reading takes longer and may be read less well; ADR-011 chose 30,000 on the published data that way. The test of 30,000 against 40,000 (about 460 calls) runs once, on the final data and search: after the second reading of the 39,015 failed files (#66) and after the user's choice on #68, which may shorten the vectors. The user is asked before it starts. Until then 30,000 stays.
+- **The ranking stays as it is** (2026-12-26).
 
 ### Speed
 

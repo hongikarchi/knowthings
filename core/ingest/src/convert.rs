@@ -14,7 +14,7 @@ use rayon::prelude::*;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::index::{Bits, LOCAL_SQL, groups, head, text_key};
-use crate::{DocOut, insert_doc, prepare_doc};
+use crate::{DocOut, insert_doc, prepare_doc, reuse};
 
 /// Characters of text analysed side by side before each write.
 const BATCH_BYTES: usize = 32_000_000;
@@ -102,6 +102,11 @@ pub fn convert(working: &Path, cache: &Path, kiwi: &Path, out: &Path) -> Result<
     }
     if tx.table_exists(Some("old_local"), "fingerprint")? {
         tx.execute_batch("INSERT INTO local.fingerprint SELECT * FROM old_local.fingerprint")?;
+    }
+    // Without it the next update would take every fingerprint for a whole reading.
+    if tx.table_exists(Some("old_local"), "whole")? {
+        tx.execute_batch(reuse::TABLE)?;
+        tx.execute_batch("INSERT INTO local.whole SELECT file_id,hash,reader FROM old_local.whole")?;
     }
     tx.commit()?;
     let lost: i64 =
@@ -277,7 +282,12 @@ mod tests {
         std::fs::create_dir_all(&scratch)?;
         let dir = tempfile::tempdir_in(scratch)?;
         let (working, cache, out) = (dir.path().join("old.sqlite"), dir.path().join("cache.sqlite"), dir.path().join("new"));
-        Connection::open(&cache)?.execute_batch("CREATE TABLE fingerprint(file_id INTEGER PRIMARY KEY, hash BLOB)")?;
+        Connection::open(&cache)?.execute_batch(
+            "CREATE TABLE fingerprint(file_id INTEGER PRIMARY KEY, hash BLOB);
+            CREATE TABLE whole(file_id INTEGER PRIMARY KEY, hash BLOB NOT NULL, reader INTEGER NOT NULL);
+            INSERT INTO fingerprint VALUES(1,x'01'),(2,x'02'),(3,NULL);
+            INSERT INTO whole VALUES(1,x'01',4);",
+        )?;
         let old = Connection::open(&working)?;
         old.execute_batch(
             "CREATE TABLE meta(key, value);
@@ -345,6 +355,14 @@ mod tests {
             |r| r.get(0),
         )?;
         assert_eq!(words, "n m n kept f");
+        // The second file was not read whole, and the converted cache still says so.
+        let cache_rows: String = Connection::open(out.join("cache.sqlite"))?.query_row(
+            "SELECT group_concat(concat_ws(' ', file_id, quote(f.hash), quote(w.hash), quote(reader)), ', ' ORDER BY file_id)
+            FROM fingerprint f LEFT JOIN whole w USING(file_id)",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(cache_rows, "1 X'01' X'01' 4, 2 X'02' NULL NULL, 3 NULL NULL NULL");
         assert!(convert(&working, &cache, Path::new(&kiwi), &out).is_err(), "a finished database is never replaced");
         Ok(())
     }

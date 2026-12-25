@@ -46,3 +46,5 @@ Work is tracked in GitHub issues (`hongikarchi/knowthings`), written in easy Kor
 ## Environment
 
 To build, configure and run the [reader](server/README.md#시작과-종료) or [keeper](server/README.md#관리-프로그램) on this PC, follow the server guide. Use separate local settings folders. For the core alone see [core/README.md](core/README.md), and for the sample screens see [web/README.md](web/README.md).
+
+Big jobs on this PC (archive reads, embedding, builds, measuring) use at most half of the cores (affinity `0x3FF` of 20) at priority below normal, set on the parent process so that its children inherit it and checked on the running process. Only one such job runs at a time over all knowthings agents.

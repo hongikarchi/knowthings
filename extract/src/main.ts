@@ -2,7 +2,7 @@ import { type ChildProcess, execFile, fork } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { on, once } from 'node:events'
 import limits from '../../contracts/extract-limits.json' with { type: 'json' }
-import { addPage, type Document, unread } from './document.ts'
+import { addPage, type Document, toLine, unread } from './document.ts'
 
 function drawing(data: Buffer, signal: AbortSignal, progress: () => void) {
   return new Promise<object | false>(resolve => {
@@ -84,7 +84,7 @@ try {
     } catch {
       result = unread('error')
     }
-    if (!process.stdout.write(JSON.stringify({ id, ...result }) + '\n')) await once(process.stdout, 'drain')
+    if (!process.stdout.write(toLine({ id, ...result }))) await once(process.stdout, 'drain')
   }
 } finally {
   reader?.kill()

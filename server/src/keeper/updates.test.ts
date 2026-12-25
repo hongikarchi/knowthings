@@ -23,11 +23,14 @@ test('resume counts once across attempts and restarts, only for the same folders
   const previous = {
     state: 'stopped',
     step: 'read',
-    files_done: 6,
-    files_to_do: 10,
+    files_done: 7,
+    files_to_do: 11,
     read: 4,
     partial: ['a.txt'],
-    failed: [{ path: 'b.txt', why: 'empty' }],
+    failed: [
+      { path: 'b.txt', why: 'empty' },
+      { path: 'again.txt', why: 'error' },
+    ],
     seconds_left: 0,
   };
   save(join(home, 'update.json'), previous);
@@ -37,7 +40,7 @@ test('resume counts once across attempts and restarts, only for the same folders
     if (op === 'configure' || input.dry_run) return {} as T;
     job = Promise.withResolvers();
     send = progress!;
-    send({ dry_run: false });
+    send({ dry_run: false, retry: ['again.txt'] });
     return job.promise as Promise<T>;
   };
   let api = keeperApi(home, call);
@@ -46,7 +49,7 @@ test('resume counts once across attempts and restarts, only for the same folders
   await use('update_database', { dry_run: true });
   assert.deepEqual(await current(), previous);
   await use('update_database');
-  assert.equal((await current()).files_done, 6);
+  assert.equal((await current()).files_done, 7);
   const snapshot = {
     state: 'running',
     step: 'read',
@@ -65,7 +68,7 @@ test('resume counts once across attempts and restarts, only for the same folders
     files_to_do: 11,
     read: 5,
     partial: ['a.txt', 'c.txt'],
-    failed: [...previous.failed, ...snapshot.failed],
+    failed: [previous.failed[0], ...snapshot.failed],
   };
   assert.deepEqual(await current(), total);
   job!.reject(coreFailed);
