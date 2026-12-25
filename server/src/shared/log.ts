@@ -3,7 +3,7 @@ import { appendFile, mkdir, readFile, readdir, access } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
-import { validLog, badInput, notFound, noServer } from './contracts.ts';
+import { validLog, badInput, notFound, noServer, pointerFile } from './contracts.ts';
 
 const pc = hostname();
 let counter = 0;
@@ -125,7 +125,7 @@ export function questionLog(home: string, folder: string, locate = async () => f
     const source = await locate();
     if (!source) throw noServer;
     const office = join(source, 'questions');
-    await access(join(source, 'current.json'));
+    await access(join(source, pointerFile));
     await mkdir(office, { recursive: true });
     const target = join(office, file);
     const known = new Set((await rows(target)).map((r) => JSON.stringify(r)));

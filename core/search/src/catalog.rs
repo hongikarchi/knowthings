@@ -85,14 +85,24 @@ fn copies(db: &Connection, doc_id: i64) -> Result<Value> {
 
 pub fn document_text(db: &Connection, doc_id: i64) -> Result<String> {
     db.query_row(
-        "SELECT (SELECT coalesce(group_concat(t.text,'' ORDER BY p.start_byte),'')
-         FROM passage p JOIN passage_text t USING(passage_id) WHERE p.doc_id=d.doc_id)
+        "SELECT (SELECT coalesce(group_concat(p.text,'' ORDER BY start_byte),'')
+         FROM passage_place JOIN passage p USING(passage_id) WHERE text_id=d.text_id)
          FROM document d WHERE d.doc_id=?1",
         [doc_id],
         |r| r.get(0),
     )
     .optional()?
     .context("not_found")
+}
+
+/// Where a document first holds a passage, in bytes of its text.
+pub fn start_byte(db: &Connection, doc_id: i64, passage_id: i64) -> Result<usize> {
+    Ok(db
+        .prepare_cached(
+            "SELECT min(start_byte) FROM passage_place
+            WHERE passage_id=?2 AND text_id=(SELECT text_id FROM document WHERE doc_id=?1)",
+        )?
+        .query_row([doc_id, passage_id], |r| r.get(0))?)
 }
 
 fn document(db: &Connection, version: &str, doc_id: i64, input: &Value) -> Result<Value> {
@@ -103,7 +113,7 @@ fn document(db: &Connection, version: &str, doc_id: i64, input: &Value) -> Resul
     let mut details = one(
         db,
         "SELECT json_object('folder',folder,'pages',pages,'char_count',char_count,'byte_count',byte_count)
-        FROM document JOIN file USING(file_id) WHERE doc_id=?1",
+        FROM document JOIN file USING(file_id) JOIN document_text USING(text_id) WHERE doc_id=?1",
         [doc_id],
     )?;
     let root = archive_root(db)?.replace('/', "\\");
@@ -243,13 +253,11 @@ pub fn ranked(db: &Connection, version: &str, result: &SearchResult, read_up_to:
         let passages = group
             .iter()
             .map(|p| {
-                one(
-                    db,
-                    "SELECT json_object(
-            'start_byte',start_byte,'byte_length',byte_length,'text',text)
-            FROM passage JOIN passage_text USING(passage_id) WHERE passage_id=?1",
-                    [p.passage_id],
-                )
+                let text: String = db
+                    .prepare_cached("SELECT text FROM passage WHERE passage_id=?1")?
+                    .query_row([p.passage_id], |r| r.get(0))?;
+                let start = start_byte(db, id, p.passage_id)?;
+                Ok(json!({"start_byte": start, "byte_length": text.len(), "text": text}))
             })
             .collect::<Result<Vec<_>>>()?;
         doc["passages"] = Value::Array(passages);
@@ -287,11 +295,12 @@ mod tests {
             (11,1,'A/a.txt','A','a.txt','txt',9,'2025-02-01T00:00:00Z','read',NULL,NULL,NULL),
             (12,1,'A/b.txt','A','b.txt','txt',9,'2025-02-01T00:00:00Z','read',NULL,NULL,NULL),
             (13,1,'A/c.txt','A','c.txt','txt',0,'2025-02-01T00:00:00Z','not_read','empty',NULL,NULL);
+          INSERT INTO document_text VALUES(1,3,9);
           INSERT INTO document VALUES
-            (11,11,NULL,1,NULL,NULL,'txt',NULL,3,9,11,1),
-            (12,12,NULL,1,NULL,NULL,'txt',NULL,3,9,11,1);
-          INSERT INTO passage VALUES(1,11,1,NULL,0,3),(2,11,1,NULL,3,6),(3,12,1,NULL,0,9);
-          INSERT INTO passage_text VALUES(1,'별'),(2,'별별'),(3,'별별별');
+            (11,11,NULL,1,NULL,NULL,'txt',NULL,1,11,1),
+            (12,12,NULL,1,NULL,NULL,'txt',NULL,1,11,1);
+          INSERT INTO passage VALUES(1,'별'),(2,'별별');
+          INSERT INTO passage_place VALUES(1,0,1),(1,3,2);
           INSERT INTO card VALUES(1,1,'모양','별');
           INSERT INTO card_source VALUES(1,11);",
         )?;

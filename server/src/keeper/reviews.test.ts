@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { notFound, schema, validLog } from '../shared/contracts.ts';
+import { notFound, pointerFile, schema, validLog } from '../shared/contracts.ts';
 import type { Call } from '../shared/core.ts';
 import { questionLog } from '../shared/log.ts';
 import { reviews } from './reviews.ts';
@@ -29,7 +29,7 @@ test('review bad answers across PCs in order and append each decision once', asy
   const list = () => use('list_bad_answers');
   await assert.rejects(list(), { code: 'no_server' });
   await mkdir(folder);
-  await writeFile(join(folder, 'current.json'), '{}');
+  await writeFile(join(folder, pointerFile), '{}');
   assert.deepEqual(await list(), { entries: [] });
   await mkdir(dir);
   for (const [pc, hour, rating] of [

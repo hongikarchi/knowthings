@@ -1,7 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "current.schema.json",
-  "description": "current.json, UTF-8 in the publication folder. Both names are immutable siblings of the pointer. The database file name is database_version. Keep both names locally and check SHA-256 before opening a copy.",
+  "title": "current-2.json",
+  "description": "The pointer of a layout: its file name is the title, current-<layout_version>.json, UTF-8 in the publication folder. Both names are immutable siblings of the pointer. The database file name is database_version. Keep both names locally and check SHA-256 before opening a copy.",
   "type": "object",
   "required": ["database", "model"],
   "additionalProperties": false,

@@ -1,5 +1,5 @@
 //! Working rows and the private fingerprint cache commit together. No cache is shipped.
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::Instant;
@@ -14,7 +14,21 @@ use sha2::{Digest, Sha256};
 
 use crate::extract::Output;
 use crate::walk::Entry;
-use crate::{DocOut, insert_doc, prepare_doc};
+use crate::{DocOut, doc_id, insert_doc, name_words, prepare_doc};
+
+/// The keeper's lookups by content, beside the working database and never shipped.
+pub const LOCAL_SQL: &str = "
+    CREATE TABLE IF NOT EXISTS local.fingerprint(file_id INTEGER PRIMARY KEY, hash BLOB);
+    CREATE TABLE IF NOT EXISTS local.keys(doc_id INTEGER PRIMARY KEY, copy BLOB, version TEXT);
+    CREATE TABLE IF NOT EXISTS local.text_key(text_id INTEGER PRIMARY KEY, hash BLOB NOT NULL UNIQUE);
+    CREATE TABLE IF NOT EXISTS local.passage_key(passage_id INTEGER PRIMARY KEY, hash BLOB NOT NULL UNIQUE);";
+
+/// What makes two stored texts one: their exact bytes (ADR-019).
+pub fn text_key(text: &str) -> [u8; 16] {
+    Sha256::digest(text)[..16].try_into().unwrap()
+}
+
+pub(crate) const TEXT: &str = "SELECT group_concat(p.text,'' ORDER BY start_byte) FROM passage_place JOIN passage p USING(passage_id) WHERE text_id=?";
 
 pub fn open(build: &Path, preview: bool) -> Result<Connection> {
     let path = build.join("working.sqlite");
@@ -46,22 +60,33 @@ pub fn open(build: &Path, preview: bool) -> Result<Connection> {
         db.execute_batch("CREATE TEMP TABLE fingerprint(file_id INTEGER PRIMARY KEY, hash BLOB)")?;
     } else {
         db.execute("ATTACH DATABASE ?1 AS local", [cache.to_string_lossy()])?;
-        db.execute_batch(
-            "CREATE TABLE IF NOT EXISTS local.fingerprint(file_id INTEGER PRIMARY KEY, hash BLOB);
-            CREATE TABLE IF NOT EXISTS local.keys(doc_id INTEGER PRIMARY KEY, copy BLOB, version TEXT);",
-        )?;
+        db.execute_batch(LOCAL_SQL)?;
     }
     let version: Option<String> =
         db.query_row("SELECT value FROM meta WHERE key='layout_version'", [], |r| r.get(0)).optional()?;
     ensure!(version.as_deref().is_none_or(|v| v == LAYOUT_VERSION), "unsupported layout");
-    if !preview && !db.table_exists(None, "partial_file")? {
-        let layout = Connection::open_in_memory()?;
-        layout.execute_batch(DATABASE_SQL)?;
-        let ddl: String =
-            layout.query_row("SELECT sql FROM sqlite_schema WHERE name='partial_file'", [], |r| r.get(0))?;
-        db.execute_batch(&ddl)?;
+    if !preview {
+        content_keys(&mut db)?;
     }
     Ok(db)
+}
+
+// A database seeded from a publication has no lookups yet. Compute them once, locally.
+fn content_keys(db: &mut Connection) -> Result<()> {
+    let tx = db.transaction()?;
+    for (table, texts) in [
+        ("passage_key", "SELECT passage_id,text FROM passage WHERE passage_id NOT IN (SELECT passage_id FROM local.passage_key)".to_owned()),
+        ("text_key", format!("SELECT text_id,({}) FROM document_text t WHERE text_id NOT IN (SELECT text_id FROM local.text_key)", TEXT.replace('?', "t.text_id"))),
+    ] {
+        let mut save = tx.prepare(&format!("INSERT INTO local.{table} VALUES(?,?)"))?;
+        let mut st = tx.prepare(&texts)?;
+        let mut rows = st.query([])?;
+        while let Some(r) = rows.next()? {
+            save.execute(params![r.get::<_, i64>(0)?, text_key(r.get_ref(1)?.as_str()?)])?;
+        }
+    }
+    tx.commit()?;
+    Ok(())
 }
 
 pub fn version(name: &str, project: Option<i64>) -> Option<String> {
@@ -78,16 +103,16 @@ pub fn copy_key(text: &str) -> [u8; 32] {
 pub fn groups(db: &mut Connection, gate: &Mutex<bool>) -> Result<()> {
     let tx = db.transaction()?;
     let mut docs = tx.prepare(
-        "SELECT doc_id,name,d.project_id FROM document d JOIN file USING(file_id)
+        "SELECT doc_id,name,d.project_id,text_id FROM document d JOIN file USING(file_id)
         LEFT JOIN local.keys k USING(doc_id) WHERE k.copy IS NULL",
     )?;
-    let mut text=tx.prepare("SELECT group_concat(text,'' ORDER BY start_byte) FROM passage JOIN passage_text USING(passage_id) WHERE doc_id=?")?;
+    let mut text = tx.prepare(TEXT)?;
     let mut save = tx.prepare("INSERT INTO local.keys VALUES(?,?,?)")?;
     let mut rows = docs.query([])?;
     while let Some(r) = rows.next()? {
         ensure!(!*gate.lock().unwrap(), "stopped");
         let id: i64 = r.get(0)?;
-        let body: String = text.query_row([id], |r| r.get(0))?;
+        let body: String = text.query_row([r.get::<_, i64>(3)?], |r| r.get(0))?;
         save.execute(params![id, copy_key(&body), version(r.get_ref(1)?.as_str()?, r.get(2)?)])?;
     }
     drop(rows);
@@ -105,14 +130,20 @@ pub fn groups(db: &mut Connection, gate: &Mutex<bool>) -> Result<()> {
 }
 
 const BLOCK: i64 = BITS_BLOCK_PASSAGES as i64;
+/// What a batch still has to settle before it commits: changed bit blocks, and the passages that
+/// lost a place. A passage goes only when the whole batch left it nowhere, so an edited or moved
+/// text keeps the vectors of the passages it still holds.
 #[derive(Default)]
-pub struct Bits(BTreeMap<i64, Vec<u8>>);
+pub struct Bits {
+    blocks: BTreeMap<i64, Vec<u8>>,
+    loose: BTreeSet<i64>,
+}
 
 impl Bits {
-    fn set(&mut self, db: &Connection, id: i64, bits: &[u8]) -> Result<()> {
+    pub(crate) fn set(&mut self, db: &Connection, id: i64, bits: &[u8]) -> Result<()> {
         let first = (id - 1) / BLOCK * BLOCK + 1;
         let at = (id - first) as usize * BITS_BYTES;
-        let data = match self.0.entry(first) {
+        let data = match self.blocks.entry(first) {
             std::collections::btree_map::Entry::Occupied(e) => e.into_mut(),
             std::collections::btree_map::Entry::Vacant(e) => e.insert(
                 db.prepare_cached("SELECT bits FROM passage_bits WHERE first_passage_id=?")?
@@ -126,8 +157,22 @@ impl Bits {
         Ok(())
     }
 
-    pub fn save(self, db: &Connection) -> Result<()> {
-        if self.0.is_empty() {
+    pub fn save(mut self, db: &Connection) -> Result<()> {
+        for id in std::mem::take(&mut self.loose) {
+            if db.prepare_cached("SELECT 1 FROM passage_place WHERE passage_id=?")?.exists([id])? {
+                continue;
+            }
+            self.set(db, id, &[0; BITS_BYTES])?;
+            for sql in [
+                "DELETE FROM passage_index WHERE rowid=?",
+                "DELETE FROM passage_vector WHERE passage_id=?",
+                "DELETE FROM local.passage_key WHERE passage_id=?",
+                "DELETE FROM passage WHERE passage_id=?",
+            ] {
+                db.prepare_cached(sql)?.execute([id])?;
+            }
+        }
+        if self.blocks.is_empty() {
             return Ok(());
         }
         let max: i64 = db.query_row("SELECT coalesce(max(passage_id),0) FROM passage", [], |r| r.get(0))?;
@@ -138,7 +183,7 @@ impl Bits {
             params![((max - 1) % BLOCK + 1) * BITS_BYTES as i64, (max - 1) / BLOCK * BLOCK + 1],
         )?;
         let mut put = db.prepare("INSERT OR REPLACE INTO passage_bits VALUES(?,?)")?;
-        for (first, mut data) in self.0 {
+        for (first, mut data) in self.blocks {
             if first <= max {
                 data.truncate((max - first + 1) as usize * BITS_BYTES);
                 put.execute(params![first, data])?;
@@ -151,27 +196,30 @@ impl Bits {
 pub fn remove(db: &Connection, path: &str, bits: &mut Bits) -> Result<()> {
     let file = stable_id(path);
     let docs = db
-        .prepare_cached("SELECT doc_id FROM document WHERE file_id=?")?
-        .query_map([file], |r| r.get::<_, i64>(0))?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    for id in docs {
-        for p in db
-            .prepare_cached("SELECT passage_id FROM passage WHERE doc_id=?")?
-            .query_map([id], |r| r.get::<_, i64>(0))?
-        {
-            bits.set(db, p?, &[0; BITS_BYTES])?;
-        }
+        .prepare_cached("SELECT doc_id,text_id FROM document WHERE file_id=?")?
+        .query_map([file], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<Vec<(i64, i64)>>>()?;
+    for (id, text) in docs {
         for sql in [
-            "DELETE FROM passage_index WHERE rowid IN (SELECT passage_id FROM passage WHERE doc_id=?)",
-            "DELETE FROM passage_text WHERE passage_id IN (SELECT passage_id FROM passage WHERE doc_id=?)",
-            "DELETE FROM passage_vector WHERE passage_id IN (SELECT passage_id FROM passage WHERE doc_id=?)",
-            "DELETE FROM passage WHERE doc_id=?",
             "DELETE FROM document_index WHERE rowid=?",
             "DELETE FROM card_source WHERE doc_id=?",
             "DELETE FROM local.keys WHERE doc_id=?",
             "DELETE FROM document WHERE doc_id=?",
         ] {
             db.prepare_cached(sql)?.execute([id])?;
+        }
+        if db.prepare_cached("SELECT 1 FROM document WHERE text_id=?")?.exists([text])? {
+            continue;
+        }
+        for p in db.prepare_cached("SELECT passage_id FROM passage_place WHERE text_id=?")?.query_map([text], |r| r.get(0))? {
+            bits.loose.insert(p?);
+        }
+        for sql in [
+            "DELETE FROM passage_place WHERE text_id=?",
+            "DELETE FROM local.text_key WHERE text_id=?",
+            "DELETE FROM document_text WHERE text_id=?",
+        ] {
+            db.prepare_cached(sql)?.execute([text])?;
         }
     }
     db.prepare_cached("DELETE FROM local.fingerprint WHERE file_id=?")?.execute([file])?;
@@ -183,18 +231,21 @@ fn project(e: &Entry) -> Option<i64> {
     e.project.as_ref().map(|p| stable_id(&format!("project/{p}")))
 }
 
+pub(crate) fn head(text: &str) -> String {
+    text.lines().next().unwrap_or_default().chars().take(1500).collect()
+}
+
 pub fn prepare(analyzer: &Analyzer, path: &str, e: &Entry, out: &mut Output) -> Result<Vec<DocOut>> {
     let (folder, name) = path.rsplit_once('/').unwrap();
     out.documents
         .drain(..)
         .map(|d| {
-            let head: String = d.text.lines().next().unwrap_or_default().chars().take(1500).collect();
             prepare_doc(
                 analyzer,
                 path,
                 name,
                 folder,
-                &head,
+                &head(&d.text),
                 project(e),
                 d.name,
                 out.date.clone(),
@@ -203,6 +254,7 @@ pub fn prepare(analyzer: &Analyzer, path: &str, e: &Entry, out: &mut Output) -> 
                 d.pages,
                 d.text,
                 String::new(),
+                false,
             )
         })
         .collect()
@@ -263,39 +315,27 @@ pub fn relocate(db: &Connection, from: &str, to: &str, e: &Entry, analyzer: &Ana
         params![file, project(e), to, folder, name, ext, e.modified, old],
     )?;
     db.execute("UPDATE local.fingerprint SET file_id=? WHERE file_id=?", params![file, old])?;
-    let mut st = db.prepare("SELECT doc_id,part FROM document WHERE file_id=?")?;
+    let mut st = db.prepare("SELECT doc_id,part,text_id FROM document WHERE file_id=?")?;
     let docs = st
-        .query_map([old], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?)))?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    for (id, part) in docs {
-        let text:String=db.query_row("SELECT group_concat(text,'' ORDER BY start_byte) FROM passage JOIN passage_text USING(passage_id) WHERE doc_id=?",[id],|r|r.get(0))?;
-        let head: String = text.lines().next().unwrap_or_default().chars().take(1500).collect();
-        let d = prepare_doc(
-            analyzer,
-            to,
-            name,
-            folder,
-            &head,
-            project(e),
-            part,
-            None,
-            None,
-            String::new(),
-            None,
-            text,
-            String::new(),
-        )?;
+        .query_map([old], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<rusqlite::Result<Vec<(i64, Option<String>, i64)>>>()?;
+    for (old_id, part, text) in docs {
+        let text: String = db.query_row(TEXT, [text], |r| r.get(0))?;
+        let id = doc_id(to, part.as_deref());
         db.execute(
             "UPDATE document SET doc_id=?,file_id=?,project_id=? WHERE doc_id=?",
-            params![d.doc_id, file, d.project_id, id],
+            params![id, file, project(e), old_id],
         )?;
-        db.execute("UPDATE card_source SET doc_id=? WHERE doc_id=?", params![d.doc_id, id])?;
-        db.execute("UPDATE passage SET doc_id=?,project_id=? WHERE doc_id=?", params![d.doc_id, d.project_id, id])?;
-        db.execute("UPDATE local.keys SET doc_id=?,version=? WHERE doc_id=?", params![d.doc_id, d.version_key, id])?;
-        db.execute("DELETE FROM document_index WHERE rowid=?", [id])?;
+        db.execute("UPDATE card_source SET doc_id=? WHERE doc_id=?", params![id, old_id])?;
         db.execute(
-            "INSERT INTO document_index(rowid,file_name,folder_path,first_line,body,body_bigrams) VALUES(?,?,?,?,?,?)",
-            params![d.doc_id, d.idx_name, d.idx_folder, d.idx_head, d.idx_body, d.idx_grams],
+            "UPDATE local.keys SET doc_id=?,version=? WHERE doc_id=?",
+            params![id, version(name, project(e)), old_id],
+        )?;
+        db.execute("DELETE FROM document_index WHERE rowid=?", [old_id])?;
+        let [idx_name, idx_folder, idx_head] = name_words(analyzer, name, folder, &head(&text))?;
+        db.execute(
+            "INSERT INTO document_index(rowid,file_name,folder_path,first_line) VALUES(?,?,?,?)",
+            params![id, idx_name, idx_folder, idx_head],
         )?;
     }
     Ok(())
@@ -310,7 +350,7 @@ pub fn vectors(db: &mut Connection, build: &Path, gate: &Mutex<bool>, mut progre
         ensure!(!*gate.lock().unwrap(), "stopped");
         let rows: Vec<(i64, String)> = db
             .prepare_cached(
-                "SELECT t.passage_id,text FROM passage_text t
+                "SELECT t.passage_id,text FROM passage t
             LEFT JOIN passage_vector v USING(passage_id) WHERE t.passage_id>? AND v.passage_id IS NULL
             ORDER BY t.passage_id LIMIT 512",
             )?
@@ -373,16 +413,132 @@ pub fn finish(db: &mut Connection, root: &Path, day: &str, analyzer: &Analyzer) 
         ('count_documents',(SELECT count(*) FROM document)),('count_passages',(SELECT count(*) FROM passage))",
     )?;
     tx.commit()?;
-    let ok:bool=db.query_row("SELECT NOT EXISTS(SELECT 1 FROM pragma_foreign_key_check)
+    let ok: bool = db.query_row(
+        "SELECT NOT EXISTS(SELECT 1 FROM pragma_foreign_key_check)
         AND (SELECT count(*) FROM document_index)=(SELECT count(*) FROM document)
+        AND (SELECT count(DISTINCT text_id) FROM document)=(SELECT count(*) FROM document_text)
+        AND (SELECT count(DISTINCT text_id) FROM passage_place)=(SELECT count(*) FROM document_text WHERE byte_count>0)
+        AND (SELECT count(DISTINCT passage_id) FROM passage_place)=(SELECT count(*) FROM passage)
         AND (SELECT count(*) FROM passage_index)=(SELECT count(*) FROM passage)
-        AND (SELECT count(*) FROM passage_text)=(SELECT count(*) FROM passage_vector)
-        AND (SELECT count(*) FROM passage_text)=(SELECT count(*) FROM passage)
+        AND (SELECT count(*) FROM passage_vector)=(SELECT count(*) FROM passage)
         AND (SELECT coalesce(sum(length(bits)),0) FROM passage_bits)=(SELECT coalesce(max(passage_id),0)*? FROM passage)",
-        [BITS_BYTES],|r|r.get(0))?;
+        [BITS_BYTES],
+        |r| r.get(0),
+    )?;
     ensure!(
         ok && db.query_row("PRAGMA main.quick_check(1)", [], |r| r.get::<_, String>(0))? == "ok",
         "database failed verification"
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A passage of its own: a line long enough to be cut at its end.
+    fn line(c: char) -> String {
+        format!("{}\n", c.to_string().repeat(400))
+    }
+
+    fn put(db: &Connection, path: &str, text: &str, next: &mut i64) -> Result<()> {
+        let id = stable_id(path);
+        db.execute("INSERT INTO file VALUES(?,NULL,?,'a','b','txt',1,'','read',NULL,NULL,NULL)", params![id, path])?;
+        let passages = crate::passages::passages(text);
+        let words = vec!["word".to_owned(); passages.len()];
+        let doc = DocOut {
+            doc_id: id,
+            bundle_id: String::new(),
+            file_id: id,
+            project_id: None,
+            part: None,
+            date: None,
+            prec: None,
+            kind: "txt".into(),
+            pages: None,
+            text: text.to_owned(),
+            passages,
+            idx_name: String::new(),
+            idx_folder: String::new(),
+            idx_head: String::new(),
+            p_body: words.clone(),
+            p_grams: words,
+            copy_key: copy_key(text),
+            version_key: None,
+        };
+        insert_doc(db, &doc, next)?;
+        Ok(())
+    }
+
+    fn count(db: &Connection, of: &str) -> i64 {
+        db.query_row(&format!("SELECT count(*) FROM {of}"), [], |r| r.get(0)).unwrap()
+    }
+
+    fn read(db: &Connection, path: &str) -> String {
+        let text = db.query_row("SELECT text_id FROM document WHERE doc_id=?", [stable_id(path)], |r| r.get::<_, i64>(0));
+        db.query_row(TEXT, [text.unwrap()], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn a_passage_is_stored_once_and_goes_with_its_last_place() -> Result<()> {
+        let scratch = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.scratch");
+        std::fs::create_dir_all(&scratch)?;
+        let dir = tempfile::tempdir_in(scratch)?;
+        let mut db = open(dir.path(), false)?;
+        assert_eq!(db.query_row("PRAGMA main.page_size", [], |r| r.get::<_, i64>(0))?, 16384);
+
+        let [a, b, c] = ['a', 'b', 'c'].map(line);
+        let mut next = 1;
+        let tx = db.transaction()?;
+        put(&tx, "one", &format!("{a}{b}{a}"), &mut next)?;
+        put(&tx, "same", &format!("{a}{b}{a}"), &mut next)?;
+        put(&tx, "other", &format!("{b}{c}"), &mut next)?;
+        let mut bits = Bits::default();
+        for id in 1..next {
+            tx.execute("INSERT INTO passage_vector VALUES(?,x'01')", [id])?;
+            bits.set(&tx, id, &[id as u8; BITS_BYTES])?;
+        }
+        bits.save(&tx)?;
+        tx.commit()?;
+        assert_eq!([count(&db, "passage"), count(&db, "document_text"), count(&db, "passage_place")], [3, 2, 5]);
+        assert_eq!(read(&db, "same"), format!("{a}{b}{a}"));
+
+        // One of two copies goes: nothing else does.
+        let tx = db.transaction()?;
+        let mut bits = Bits::default();
+        remove(&tx, "one", &mut bits)?;
+        bits.save(&tx)?;
+        tx.commit()?;
+        assert_eq!([count(&db, "passage"), count(&db, "document_text")], [3, 2]);
+
+        // An edited text keeps the vector of a passage no other text holds.
+        let tx = db.transaction()?;
+        let mut bits = Bits::default();
+        remove(&tx, "other", &mut bits)?;
+        put(&tx, "other", &format!("{c}{b}"), &mut next)?;
+        bits.save(&tx)?;
+        tx.commit()?;
+        assert_eq!([count(&db, "passage"), count(&db, "passage_vector"), next], [3, 3, 4]);
+        assert_eq!(read(&db, "other"), format!("{c}{b}"));
+
+        // The last place goes: so does the passage, with its words, vector and bits.
+        let tx = db.transaction()?;
+        let mut bits = Bits::default();
+        remove(&tx, "same", &mut bits)?;
+        bits.save(&tx)?;
+        tx.commit()?;
+        for table in ["passage", "passage_index", "passage_vector", "local.passage_key"] {
+            assert_eq!(count(&db, table), 2, "{table}");
+        }
+        let left: Vec<u8> = db.query_row("SELECT bits FROM passage_bits", [], |r| r.get(0))?;
+        assert_eq!(left, [[0; BITS_BYTES], [2; BITS_BYTES], [3; BITS_BYTES]].concat());
+
+        // Lookups lost with the cache are made again.
+        drop(db);
+        std::fs::remove_file(dir.path().join("cache.sqlite"))?;
+        let db = open(dir.path(), false)?;
+        put(&db, "back", &format!("{c}{b}"), &mut next)?;
+        assert_eq!([count(&db, "passage"), count(&db, "document_text"), next], [2, 1, 4]);
+        Ok(())
+    }
 }

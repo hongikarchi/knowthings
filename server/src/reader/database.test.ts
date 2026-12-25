@@ -5,6 +5,7 @@ import { basename, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { mkdtemp, writeFile, readdir, rm } from 'node:fs/promises';
 import { database } from './database.ts';
+import { pointerFile } from '../shared/contracts.ts';
 import type { Call } from '../shared/core.ts';
 
 test('copy verifies both hashes, serves old state through the switch and keeps just one predecessor', async (t) => {
@@ -28,7 +29,7 @@ test('copy verifies both hashes, serves old state through the switch and keeps j
   }
   async function publish(name: string, model = 'model', contents = model) {
     const target = { database: await file(name), model: await file(model, contents) };
-    await writeFile(join(root, 'current.json'), JSON.stringify(target));
+    await writeFile(join(root, pointerFile), JSON.stringify(target));
   }
   const db = database(root, call);
   await publish('v1');

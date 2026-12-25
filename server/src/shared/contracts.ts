@@ -20,7 +20,7 @@ export const reader = load('reader.openapi.json');
 export const admin = isSea() ? undefined : load('admin.openapi.json');
 load('diagnostics.schema.json');
 load('question-log.schema.json');
-load('current.schema.json');
+export const pointerFile: string = load('current.schema.json').title;
 load('core.schema.json');
 
 export const schema = <T = unknown>(ref: string) => ajv.compile<T>({ $ref: ref });

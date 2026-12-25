@@ -3,7 +3,7 @@ import { appendFileSync, mkdirSync, readdirSync, statfsSync } from 'node:fs';
 import { access, appendFile, mkdir, readFile } from 'node:fs/promises';
 import { cpus, hostname, release, totalmem } from 'node:os';
 import { join } from 'node:path';
-import { reader, schema } from '../shared/contracts.ts';
+import { pointerFile, reader, schema } from '../shared/contracts.ts';
 import type { Handler } from '../shared/http.ts';
 import { day } from '../shared/log.ts';
 import { programs } from './connection.ts';
@@ -87,7 +87,7 @@ export function diagnostics(home: string, folder: () => string | Promise<string>
       for (const file of waiting) {
         waiting.delete(file);
         try {
-          await access(join(source, 'current.json'));
+          await access(join(source, pointerFile));
           await mkdir(remote, { recursive: true });
           const path = join(remote, file);
           const known = new Set(await lines(path));

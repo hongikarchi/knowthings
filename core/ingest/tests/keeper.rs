@@ -5,7 +5,7 @@ use std::process::{Child, ChildStdout, Command, Stdio};
 use std::sync::Mutex;
 
 use anyhow::Result;
-use common::layout::stable_id;
+use common::layout::{POINTER, stable_id};
 use ingest::{delta, extract, index, reuse, walk};
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
@@ -183,7 +183,7 @@ fn stop_before_publication_then_restart() -> Result<()> {
     client.send("b", "stop", json!({"target_id":"a"}))?;
     assert_eq!(client.terminal()?["result"]["state"], "stopped");
     assert_eq!(client.line()?["id"], "b");
-    assert!(!root.join("out/current.json").exists());
+    assert!(!root.join("out").join(POINTER).exists());
     drop(client);
     let mut client = Client::start(root)?;
     client.send("c", "update_database", json!({"dry_run":true}))?;
@@ -331,8 +331,8 @@ fn the_same_content_is_extracted_once_unless_incomplete() -> Result<()> {
     for name in ["a.pdf", "b.pdf", "f.pdf"] {
         let id = stable_id(&format!("archive/{name}"));
         let (path, text, hash): (String, String, Vec<u8>) = db.query_row(
-            "SELECT path,text,hash FROM file JOIN document USING(file_id) JOIN passage USING(doc_id)
-             JOIN passage_text USING(passage_id) JOIN fingerprint USING(file_id) WHERE file_id=?",
+            "SELECT path,text,hash FROM file JOIN document USING(file_id) JOIN passage_place USING(text_id)
+             JOIN passage USING(passage_id) JOIN fingerprint USING(file_id) WHERE file_id=?",
             [id],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )?;
@@ -357,7 +357,7 @@ fn resume_with_real_models_and_publish_only_checked_work() -> Result<()> {
         fs::write(archive.join(name), text)?;
     }
     read_until_index(root)?;
-    assert!(!root.join("out/current.json").exists());
+    assert!(!root.join("out").join(POINTER).exists());
     let mut client = Client::start(root)?;
     client.send("resume", "update_database", json!({}))?;
     let plan = client.line()?;
@@ -381,7 +381,7 @@ fn resume_with_real_models_and_publish_only_checked_work() -> Result<()> {
     )?;
     let candidates = client.line()?;
     assert!(candidates["result"]["documents"].as_array().is_some_and(|a| !a.is_empty()), "{candidates}");
-    let old = fs::read(root.join("out/current.json"))?;
+    let old = fs::read(root.join("out").join(POINTER))?;
     fs::rename(archive.join("b"), archive.join("moved"))?;
     fs::write(archive.join("a"), "a changed document")?;
     fs::remove_file(archive.join("c"))?;
@@ -391,7 +391,7 @@ fn resume_with_real_models_and_publish_only_checked_work() -> Result<()> {
     assert_eq!(plan["progress"]["retry"], json!([]));
     let result = client.terminal()?;
     assert_eq!(result["result"]["state"], "done", "{result}");
-    assert_ne!(fs::read(root.join("out/current.json"))?, old);
+    assert_ne!(fs::read(root.join("out").join(POINTER))?, old);
     client.send("info2", "get_archive", json!({}))?;
     assert_eq!(client.line()?["result"]["partial"], json!(["archive/2505-Garden/moved"]));
     Ok(())
