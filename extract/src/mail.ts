@@ -55,5 +55,7 @@ export async function readMail(
     }
   }
   if (!documents.length && flags.length) throw new Error('No readable attachments')
+  // Without a body the flag goes with the first attachment.
+  if (!text) documents[0]?.flags.push(...flags)
   return { date, documents }
 }

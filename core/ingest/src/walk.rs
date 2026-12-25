@@ -32,6 +32,13 @@ impl Scan {
         server.join(prefix).is_dir()
     }
 
+    /// Whether the file still has the size and time of the listing.
+    pub fn unchanged(&self, key: &str) -> bool {
+        let e = &self.files[key];
+        std::fs::metadata(self.original(key))
+            .is_ok_and(|m| m.len() == e.size && m.modified().is_ok_and(|at| stamp(at) == e.modified))
+    }
+
     fn source(&self, key: &str) -> &(String, PathBuf) {
         self.sources.iter().find(|(prefix, _)| key.starts_with(prefix)).unwrap()
     }
@@ -41,6 +48,10 @@ pub struct Entry {
     pub size: u64,
     pub modified: String,
     pub project: Option<String>,
+}
+
+fn stamp(at: std::time::SystemTime) -> String {
+    DateTime::<Utc>::from(at).to_rfc3339()
 }
 
 fn slash(path: &Path) -> Result<String> {
@@ -194,7 +205,7 @@ fn visit(root: &Path, folder: &str, result: &Mutex<Scan>, gate: &Mutex<bool>, to
                 path,
                 Entry {
                     size: meta.len(),
-                    modified: DateTime::<Utc>::from(meta.modified()?).to_rfc3339(),
+                    modified: stamp(meta.modified()?),
                     project: project.map(str::to_owned),
                 },
             ));
