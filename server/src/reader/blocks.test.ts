@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { hash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import fs from 'node:fs';
+import fsp, { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -15,8 +17,11 @@ async function fixture(t: TestContext) {
   const folder = await mkdtemp(join(tmpdir(), 'blocks-'));
   t.after(() => rm(folder, { recursive: true, force: true }));
   const metrics = diagnostics(folder, () => '');
-  const call: Call = async <T>(_op: string, files: any) =>
-    ({ database_version: basename(files.database_file) }) as T;
+  const core = { fails: false };
+  const call: Call = async <T>(_op: string, files: any) => {
+    if (core.fails) throw { code: 'core_failed' };
+    return { database_version: basename(files.database_file) } as T;
+  };
   const reader = () => database(folder, call, metrics);
   const model = { name: 'model', sha256: sha(Buffer.from('model')) };
   await writeFile(join(folder, model.name), 'model');
@@ -46,7 +51,7 @@ async function fixture(t: TestContext) {
       .map((s) => JSON.parse(s).event);
     return rows.filter((e) => e.what === 'documents').map((e) => e.bytes);
   }
-  return { folder, reader, publish, pack, received };
+  return { folder, reader, publish, pack, received, core };
 }
 
 test('first, changed and skipped versions use only missing frames, even after moving blocks', async (t) => {
@@ -129,6 +134,69 @@ test('failed model copy preserves the finished database for the next start', asy
   await writeFile(join(folder, 'model'), 'model');
   await reader().update(folder);
   assert.deepEqual(await received(), [meta + frame, meta]);
+});
+
+test('a share that disappears mid-copy costs no received frame', async (t) => {
+  const { folder, reader, publish, received, pack } = await fixture(t);
+  const { data, meta, frame } = await publish('v1', [1, 2, 3]);
+  const away = [join(folder, 'v1'), pack(2), pack(3)];
+  let reads = 0;
+  const gone = reader().update(folder, (p) => {
+    if (p.what === 'documents' && p.percent && ++reads === 2)
+      for (const f of away) fs.renameSync(f, f + '.away');
+  });
+  await assert.rejects(gone, { code: 'no_server' });
+  for (const f of away) await rename(f + '.away', f);
+  await rm(pack(1));
+  await reader().update(folder);
+  assert.deepEqual(await received(), [meta + 2 * frame]);
+  assert.deepEqual(await readFile(join(folder, 'copies', 'v1')), data);
+});
+
+test('a switch that fails or is cut off receives no frame again and leaves no file behind', async (t) => {
+  const { folder, reader, publish, received, core } = await fixture(t);
+  const { meta, frame } = await publish('v1', [1]);
+  core.fails = true;
+  await assert.rejects(reader().update(folder), { code: 'core_failed' });
+  core.fails = false;
+  await reader().update(folder);
+  // Killed after the files got their names, before the manifest was saved.
+  await rm(join(folder, 'versions.json'));
+  await reader().update(folder);
+  assert.deepEqual(await received(), [meta + frame, meta, meta]);
+  await rm(join(folder, 'versions.json'));
+  await publish('v2', [2]);
+  await reader().update(folder);
+  assert.deepEqual((await readdir(join(folder, 'copies'))).sort(), ['model', 'v2']);
+});
+
+test('a full disk is named, before receiving when it can be known, and gets its space back', async (t) => {
+  const { folder, reader, publish, received } = await fixture(t);
+  const { data } = await publish('v1', [1, 2]);
+  let free = data.length - 1;
+  t.mock.method(fsp, 'statfs', async () => ({ bsize: 1, bavail: free }));
+  syncBuiltinESMExports();
+  t.after(() => {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  });
+  const full = { code: 'no_space', message: /공간/ };
+  const progress: unknown[] = [];
+  await assert.rejects(
+    reader().update(folder, (p) => progress.push(p.percent)),
+    full,
+  );
+  assert.deepEqual(progress, [0]);
+  free = data.length;
+  await assert.rejects(
+    reader().update(folder, (p) => {
+      if (p.percent) throw Object.assign(new Error(), { code: 'ENOSPC' });
+    }),
+    full,
+  );
+  assert.deepEqual(await readdir(join(folder, 'copies')), []);
+  await reader().update(folder);
+  assert.equal((await received()).length, 1);
 });
 
 test('minutes left follow the outstanding compressed bytes and disappear on completion', async (t) => {

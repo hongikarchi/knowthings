@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
+import { hash } from 'node:crypto';
+import { basename, join } from 'node:path';
 import {
   appendFile,
   mkdir,
@@ -167,5 +168,54 @@ test('guard manual and automatic copies from folder lookup through exit', async 
   api.refresh();
   assert.equal(api.prepareQuit(), true);
   await assert.rejects(use('copy_database'), { code: 'request_running' });
+  await api.syncDiagnostics();
+});
+
+test('a lost connection is tried again after 1, 2, 4 minutes; a bad file is not', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'retry-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const opened: string[] = [];
+  const call: Call = async <T>(_op: string, input: any) => {
+    const database_version = basename(input.database_file);
+    opened.push(database_version);
+    return { database_version } as T;
+  };
+  const api = readerApi(home, call);
+  const use = (op: string, input: unknown = {}) => api.handle(op, input, () => {});
+  const file = (name: string, sha256 = hash('sha256', name)) => ({ name, sha256 });
+  async function publish(name: string, sha256?: string) {
+    await writeFile(join(home, name), name);
+    await writeFile(join(home, 'model'), 'model');
+    await writeFile(
+      join(home, 'current.json'),
+      JSON.stringify({ database: file(name, sha256), model: file('model') }),
+    );
+  }
+  // Failed tries, as the diagnostics count them.
+  const tries = async () => (await api.diagnostics()).split('"kind":"error"').length - 1;
+  async function until(done: () => Promise<boolean>, ms = 5000) {
+    for (const end = Date.now() + ms; Date.now() < end && !(await done());)
+      await new Promise((r) => setImmediate(r));
+  }
+  await use('update_settings', { person: '예시', database_folder: home });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await assert.rejects(use('copy_database'), { code: 'no_server' });
+  for (const [failed, minutes] of [1, 2].entries()) {
+    t.mock.timers.tick(minutes * 60000 - 1);
+    await until(async () => false, 50);
+    assert.equal(await tries(), failed + 1);
+    t.mock.timers.tick(1);
+    await until(async () => (await tries()) === failed + 2);
+    assert.equal(await tries(), failed + 2);
+  }
+  await publish('v1');
+  t.mock.timers.tick(4 * 60000);
+  await until(async () => opened.length === 1);
+  assert.deepEqual(opened, ['v1']);
+  await publish('v2', '0'.repeat(64));
+  await assert.rejects(use('copy_database'), { code: 'no_server', message: /원본/ });
+  t.mock.timers.tick(3600000);
+  await until(async () => false, 50);
+  assert.equal(await tries(), 4);
   await api.syncDiagnostics();
 });
