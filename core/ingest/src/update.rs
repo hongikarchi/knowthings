@@ -4,6 +4,7 @@ use std::time::Instant;
 
 use anyhow::{Context, Result, ensure};
 use common::analyzer::Analyzer;
+use common::layout::stable_id;
 use ingest::{delta, extract, index, publish, walk};
 use rayon::prelude::*;
 use rusqlite::{Connection, params};
@@ -120,8 +121,15 @@ pub fn run(
             if let Err(failure) = outcome
                 && !stopped
             {
-                ingest::log_failure(job.run.step, &failure.context("update failed"));
-                let err = error("core_failed");
+                let failure = failure.context("update failed");
+                ingest::log_failure(job.run.step, &failure);
+                let err = match failure.downcast_ref::<extract::Broken>() {
+                    Some(broken) => json!({"code":"core_failed","message":format!(
+                        "{} 읽는 프로그램이 작동하지 않아 멈췄습니다. 관리 프로그램 폴더를 다시 준비한 뒤 이어서 업데이트하세요.",
+                        if broken.drawing { "도면을" } else { "문서를" }
+                    )}),
+                    None => error("core_failed"),
+                };
                 if job.run.step.is_empty() {
                     send(json!({"id":id,"error":err}));
                     return None;
@@ -291,6 +299,7 @@ impl Job<'_> {
                         (vec![], None)
                     }
                 };
+                ensure!(out.reason.as_deref() != Some("error") || scan.answers(&path), "archive folder unavailable");
                 Ok((path, out, docs, hash))
             })
             .collect::<Result<Vec<_>>>()?;
@@ -299,8 +308,18 @@ impl Job<'_> {
         let mut committed = Vec::with_capacity(prepared.len());
         for (path, out, docs, hash) in prepared {
             ensure!(!*self.gate.lock().unwrap(), "stopped");
+            let e = &scan.files[&path];
+            let file = stable_id(&path);
+            let again: bool = out.reason.as_deref() == Some("error")
+                && tx
+                    .prepare_cached("SELECT EXISTS(SELECT 1 FROM file WHERE file_id=? AND reason='error' AND size_bytes=? AND modified_at=?)")?
+                    .query_row(params![file, e.size, e.modified], |r| r.get(0))?;
             index::remove(&tx, &path, &mut bits)?;
-            index::insert(&tx, &path, &scan.files[&path], &out, docs, hash, next).with_context(|| path.clone())?;
+            index::insert(&tx, &path, e, &out, docs, hash, next).with_context(|| path.clone())?;
+            if again {
+                // No hash: the second failure in a row, not to be read again (delta.rs).
+                tx.execute("INSERT INTO local.fingerprint VALUES(?,NULL)", [file])?;
+            }
             committed.push((path, out));
         }
         bits.save(&tx)?;

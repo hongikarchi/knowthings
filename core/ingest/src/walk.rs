@@ -23,8 +23,17 @@ pub struct Scan {
 
 impl Scan {
     pub fn original(&self, key: &str) -> PathBuf {
-        let (_, server) = self.sources.iter().find(|(prefix, _)| key.starts_with(prefix)).unwrap();
-        server.join(key)
+        self.source(key).1.join(key)
+    }
+
+    /// Whether the archive folder that holds this file still answers.
+    pub fn answers(&self, key: &str) -> bool {
+        let (prefix, server) = self.source(key);
+        server.join(prefix).is_dir()
+    }
+
+    fn source(&self, key: &str) -> &(String, PathBuf) {
+        self.sources.iter().find(|(prefix, _)| key.starts_with(prefix)).unwrap()
     }
 }
 

@@ -22,7 +22,7 @@ test('inaccessible folders are reported even if the rest did not change', () => 
 
 test('deferred files alone are work to do, even without edits', () => {
   const html = renderToStaticMarkup(<Preview changes={{ ...plan, retry: ['sample.pdf'] }} />);
-  expect(html).toContain('읽기를 미뤄 둔 파일 1개');
+  expect(html).toContain('다시 읽을 파일 1개');
   expect(html).toContain('sample.pdf');
   expect(html).not.toContain('바뀐 파일');
   expect(renderToStaticMarkup(<Preview changes={plan} />)).toContain('바뀐 파일이 없습니다.');
