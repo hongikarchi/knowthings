@@ -39,14 +39,25 @@ Claude Code가 답하지 못하면 Codex를 사용합니다. 대화를 이어 �
 | 항목 | 지정할 경로 |
 |---|---|
 | `KNOWTHINGS_BUILD` | [모델과 작업 자료](../core/README.md#what-it-needs)를 둘 쓰기 가능한 로컬 폴더입니다. 자료실마다 따로 둡니다. |
-| `EXTRACT_DWG` | [도면 읽기 프로그램](../extract/README.md)의 전체 경로입니다. |
+| `EXTRACT_DWG` | 도면 읽기 프로그램의 전체 경로입니다. 아래에서 복사한 뒤 지정합니다. |
 | `KNOWTHINGS_HOME` | 관리 설정과 마지막 결과를 따로 둘 때만 지정합니다. 기본값은 `%LOCALAPPDATA%\knowthings\keeper`입니다. 직원용 프로그램과 같은 폴더를 쓰지 마세요. |
 
-처음에는 화면을 빌드하고 서버를 시작하세요. 다음부터는 두 번째 줄만 실행하세요.
+화면과 도면 읽기 프로그램을 빌드하고, 실행에 필요한 파일을 원래 저장소의 `data\keeper\program`에 복사하세요. 업데이트는 며칠씩 걸릴 수 있으므로 작업용 폴더(worktree)에서 바로 실행하지 마세요. 도중에 그 폴더가 정리되면 문서를 읽을 수 없습니다. 새 버전으로 바꿀 때는 관리 프로그램을 끄고 같은 명령을 다시 실행하세요.
 
 ```powershell
 npm.cmd --prefix web run build:keeper
-npm.cmd --prefix server run keeper
+dotnet build extract-dwg/src/ExtractDwg -c Release
+$program = '<원래 저장소의 전체 경로>\data\keeper\program'
+foreach ($part in 'contracts', 'server', 'extract', 'web\dist\keeper', 'extract-dwg\src\ExtractDwg\bin\Release\net8.0') { robocopy $part "$program\$part" /MIR /NFL /NDL }
+robocopy core\target-gpu\release "$program\core\target-gpu\release" ingest.exe search.exe *.dll
+```
+
+복사한 폴더에서 시작하세요. 다음부터는 `KNOWTHINGS_BUILD`, `KNOWTHINGS_HOME`, `$program`을 지정한 뒤 아래 명령만 실행하면 됩니다.
+
+```powershell
+$env:EXTRACT_DWG = "$program\extract-dwg\src\ExtractDwg\bin\Release\net8.0\ExtractDwg.exe"
+Set-Location $program
+node --max-old-space-size=8192 server/src/keeper/main.ts
 ```
 
 [알것 관리 열기](http://127.0.0.1:47191). **설정**에서 읽을 폴더를 한 줄에 하나씩 적고, 직원들이 자료를 받아 갈 **알것 자료 폴더**를 지정하세요. 경로는 모두 전체 경로로 적으세요. 작업 폴더와 게시할 폴더는 읽을 폴더 밖에 따로 둡니다. 엑셀 파일은 지금은 경로만 저장합니다.
