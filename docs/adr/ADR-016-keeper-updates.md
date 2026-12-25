@@ -15,6 +15,11 @@ Store partial reads in an additive relation so older readers can still read layo
 The existing reason field is null on a successful read. The keeper needs to distinguish
 a partial success from a failure without discarding text. See [SPEC](../SPEC.md#the-database).
 
+Read an `error` once more and then leave it (#66). A fault outside the file, such as a removed
+program folder, is over by the next update, while a truly broken file would cost up to its whole
+time limit in every update. The second failure is a row without a hash in the local fingerprint
+cache, so the published layout does not change. Losing the cache costs one more reading.
+
 ## Measurements
 
 On the ADR-011 PC, using copies only, with other workloads on the same PC:

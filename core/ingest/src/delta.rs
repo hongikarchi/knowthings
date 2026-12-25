@@ -58,8 +58,11 @@ pub fn compare(db: &Connection, scan: &Scan, dry_run: bool, gate: &Mutex<bool>) 
     let mut plan = Plan { dry_run, skipped_folders: scan.skipped.len(), ..Plan::default() };
     let mut added: BTreeSet<_> = scan.files.keys().map(String::as_str).collect();
     let mut missing = HashMap::<u64, HashMap<Vec<u8>, Vec<String>>>::new();
-    let mut stmt =
-        db.prepare("SELECT path,size_bytes,modified_at,state,hash FROM file LEFT JOIN fingerprint USING(file_id)")?;
+    // A failed file with a row in the cache has failed twice (update.rs). Leave it until it changes.
+    let mut stmt = db.prepare(
+        "SELECT path,size_bytes,modified_at,state,hash,reason IS 'error' AND f.file_id IS NULL
+         FROM file LEFT JOIN fingerprint f USING(file_id)",
+    )?;
     let mut rows = stmt.query([])?;
     while let Some(row) = rows.next()? {
         let path = row.get_ref(0)?.as_str()?;
@@ -78,6 +81,9 @@ pub fn compare(db: &Connection, scan: &Scan, dry_run: bool, gate: &Mutex<bool>) 
         }
         let e = &scan.files[path];
         if e.size == size && e.modified == modified {
+            if row.get(5)? {
+                plan.retry.push(path.into());
+            }
             continue;
         }
         // ADR-011 used the corpus time and zero bytes as placeholders.

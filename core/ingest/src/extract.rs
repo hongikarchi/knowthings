@@ -5,7 +5,7 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::{Mutex, mpsc::sync_channel};
 use std::time::{Duration, Instant};
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, anyhow, ensure};
 use common::layout::stable_id;
 use serde::Deserialize;
 use serde_json::json;
@@ -92,13 +92,29 @@ impl Drop for Process {
     }
 }
 
-struct Worker {
+/// The extractor itself does not work, so the files it failed on are not to blame.
+#[derive(Debug, Clone, Copy)]
+pub struct Broken {
+    pub drawing: bool,
+}
+
+impl std::fmt::Display for Broken {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "the {} extractor does not work", if self.drawing { "drawing" } else { "document" })
+    }
+}
+
+const SILENT_IN_A_ROW: usize = 20;
+
+struct Worker<'a> {
+    slot: &'a Mutex<Option<Process>>,
+    timeout: Duration,
     stdin: ChildStdin,
     lines: BufReader<ChildStdout>,
 }
 
-impl Worker {
-    fn start(command: &mut Command, slot: &Mutex<Option<Process>>) -> Result<Self> {
+impl<'a> Worker<'a> {
+    fn start(command: &mut Command, slot: &'a Mutex<Option<Process>>, timeout: Duration) -> Result<Self> {
         #[cfg(windows)]
         let job = processes::new()?;
         let mut child = command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
@@ -113,10 +129,24 @@ impl Worker {
         #[cfg(windows)]
         processes::add(&process.job, &process.child)?;
         *slot.lock().unwrap() = Some(process);
-        Ok(Self { stdin, lines })
+        Ok(Self { slot, timeout, stdin, lines })
+    }
+
+    // Both extractors start their parser for an empty drawing, then answer "empty".
+    fn check(&mut self, probe: &Path) -> Result<()> {
+        ensure!(self.read(probe, 0)?.reason.as_deref() == Some("empty"), "extractor failed on an empty file");
+        Ok(())
     }
 
     fn read(&mut self, path: &Path, id: i64) -> Result<Output> {
+        let deadline = Instant::now() + self.timeout;
+        self.slot.lock().unwrap().as_mut().unwrap().deadline = Some(deadline);
+        let result = self.request(path, id);
+        self.slot.lock().unwrap().as_mut().unwrap().deadline = None;
+        result.map_err(|err| if Instant::now() >= deadline { err.context("extractor timeout") } else { err })
+    }
+
+    fn request(&mut self, path: &Path, id: i64) -> Result<Output> {
         let stdin = &mut self.stdin;
         writeln!(stdin, "{}", json!({"path":path,"id":id}))?;
         stdin.flush()?;
@@ -171,48 +201,58 @@ fn run_workers(
         paths.into_iter().partition(|p| Path::new(p).extension().is_some_and(|e| e.eq_ignore_ascii_case("dwg")));
     let groups = [(true, Mutex::new(drawings.into_iter())), (false, Mutex::new(others.into_iter()))];
     let slots = groups.each_ref().map(|_| std::array::from_fn::<_, 4, _>(|_| Mutex::new(None::<Process>)));
+    // Close it. The drawing extractor shares a file for reading only.
+    let probe = tempfile::Builder::new().suffix(".dwg").tempfile()?.into_temp_path();
+    let probe = probe.as_ref();
     std::thread::scope(|scope| {
         let (send, recv) = sync_channel(8);
         for ((drawing, jobs), pool) in groups.iter().zip(&slots) {
             for slot in pool {
                 let send = send.clone();
                 scope.spawn(move || {
+                    let start = || {
+                        let mut command = if *drawing {
+                            Command::new(
+                                std::env::var_os("EXTRACT_DWG")
+                                    .map(PathBuf::from)
+                                    .unwrap_or_else(|| "ExtractDwg.exe".into()),
+                            )
+                        } else {
+                            ensure!(script.is_file(), "missing document extractor");
+                            let mut node = Command::new("node");
+                            node.arg(script);
+                            node
+                        };
+                        let mut worker = Worker::start(&mut command, slot, timeout)?;
+                        ensure!(!*gate.lock().unwrap(), "stopped");
+                        worker.check(probe)?;
+                        Ok(worker)
+                    };
+                    let broken = Broken { drawing: *drawing };
                     let mut worker = None;
                     while !*gate.lock().unwrap() {
                         let Some(path) = jobs.lock().unwrap().next() else { break };
                         let result = (|| {
                             if worker.is_none() {
-                                let mut command = if *drawing {
-                                    Command::new(
-                                        std::env::var_os("EXTRACT_DWG")
-                                            .map(PathBuf::from)
-                                            .unwrap_or_else(|| "ExtractDwg.exe".into()),
-                                    )
-                                } else {
-                                    ensure!(script.is_file(), "missing document extractor");
-                                    let mut node = Command::new("node");
-                                    node.arg(script);
-                                    node
-                                };
-                                worker = Some(Worker::start(&mut command, slot).context("start extractor")?);
+                                worker = Some(start().context(broken)?);
                             }
-                            let deadline = Instant::now() + timeout;
-                            slot.lock().unwrap().as_mut().unwrap().deadline = Some(deadline);
-                            ensure!(!*gate.lock().unwrap(), "stopped");
-                            let result = worker.as_mut().unwrap().read(&scan.original(&path), stable_id(&path));
-                            slot.lock().unwrap().as_mut().unwrap().deadline = None;
-                            let output = match result {
-                                Ok(out) => out,
+                            let output = match worker.as_mut().unwrap().read(&scan.original(&path), stable_id(&path)) {
+                                Ok(out) => {
+                                    // The supervisor can outlive a parser that no longer starts.
+                                    if out.reason.as_deref() == Some("error") {
+                                        worker.as_mut().unwrap().check(probe).context(broken)?;
+                                    }
+                                    Some(out)
+                                }
                                 Err(err) => {
-                                    worker = None;
                                     slot.lock().unwrap().take();
                                     ensure!(!*gate.lock().unwrap(), "stopped");
-                                    let err = if Instant::now() >= deadline { err.context("extractor timeout") } else { err };
                                     crate::log_failure("extract", &err.context(path.clone()));
-                                    Output::failed()
+                                    worker = Some(start().context(broken)?);
+                                    None
                                 }
                             };
-                            Ok::<_, anyhow::Error>((path, output))
+                            Ok::<_, anyhow::Error>((path, *drawing, output))
                         })();
                         let failed = result.is_err();
                         if send.send(result).is_err() || failed {
@@ -224,6 +264,8 @@ fn run_workers(
             }
         }
         drop(send);
+        // Files without a reply wait here until another file shows that the extractor works.
+        let mut silent = [Vec::new(), Vec::new()];
         loop {
             use std::sync::mpsc::RecvTimeoutError;
             for slot in slots.iter().flatten() {
@@ -234,9 +276,23 @@ fn run_workers(
             }
             let result = match recv.recv_timeout(std::time::Duration::from_millis(200)) {
                 _ if *gate.lock().unwrap() => Err(anyhow::anyhow!("stopped")),
-                Ok(item) => item.and_then(|(path, out)| accept(path, out)),
+                Ok(item) => item.and_then(|(path, drawing, out)| {
+                    let silent = &mut silent[drawing as usize];
+                    let Some(out) = out else {
+                        silent.push(path);
+                        ensure!(
+                            silent.len() < SILENT_IN_A_ROW,
+                            anyhow!("no reply for {SILENT_IN_A_ROW} files in a row").context(Broken { drawing })
+                        );
+                        return Ok(());
+                    };
+                    silent.drain(..).try_for_each(|path| accept(path, Output::failed()))?;
+                    accept(path, out)
+                }),
                 Err(RecvTimeoutError::Timeout) => continue,
-                Err(RecvTimeoutError::Disconnected) => return Ok(()),
+                Err(RecvTimeoutError::Disconnected) => {
+                    return silent.into_iter().flatten().try_for_each(|path| accept(path, Output::failed()));
+                }
             };
             if result.is_err() {
                 for slot in slots.iter().flatten() {
@@ -264,6 +320,10 @@ mod tests {
             import {createInterface} from 'node:readline';
             for await (const line of createInterface({input:process.stdin})) {
               const {id,path}=JSON.parse(line);
+              if (path.endsWith('.dwg')) {
+                console.log(JSON.stringify({id,state:'not_read',reason:'empty',documents:[]}));
+                continue;
+              }
               if (path.endsWith('crash')) process.exit(1);
               if (path.endsWith('hang')) await new Promise(resolve=>setTimeout(resolve,60000));
               const text=path.endsWith('invalid') ? '\ud800' : 'ok';
@@ -276,13 +336,58 @@ mod tests {
         let paths = ["hang","crash","invalid","hang","ok","good","end","last"]
             .map(|name| format!("archive/{name}")).to_vec();
         let mut done = 0;
-        run_workers(&scan, paths, &script, &gate, Duration::from_secs(2), |path, out| {
+        run_workers(&scan, paths, &script, &gate, Duration::from_secs(5), |path, out| {
             let bad = ["hang","crash","invalid"].iter().any(|s| path.ends_with(s));
             assert_eq!(out.reason.as_deref(), bad.then_some("error"));
             done += 1;
             Ok(())
         })?;
         assert_eq!(done, 8);
+        Ok(())
+    }
+
+    #[test]
+    fn a_broken_extractor_stops_without_blaming_files() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let archive = dir.path().join("archive");
+        std::fs::create_dir(&archive)?;
+        let gate = Mutex::new(false);
+        let scan = crate::walk::scan(&[archive], &gate)?;
+        let script = dir.path().join("test.mjs");
+        let run = |body: &str, files: usize| -> Result<(usize, Result<()>)> {
+            std::fs::write(&script, format!(r#"
+                import {{createInterface}} from 'node:readline';
+                const reply=(id,reason)=>console.log(JSON.stringify({{id,state:'not_read',reason,documents:[]}}));
+                for await (const line of createInterface({{input:process.stdin}})) {{
+                  const {{id,path}}=JSON.parse(line);
+                  const probe=path.endsWith('.dwg');
+                  {body}
+                }}
+            "#))?;
+            let paths = (0..files).map(|n| format!("archive/{n}")).collect();
+            let mut seen = 0;
+            let result = run_workers(&scan, paths, &script, &gate, Duration::from_secs(30), |_, _| {
+                seen += 1;
+                Ok(())
+            });
+            Ok((seen, result))
+        };
+        for (body, files) in [
+            ("process.exit(1);", 1),
+            // The supervisor still answers, but its parser never starts.
+            ("reply(id,'error');", 1),
+            ("if (probe) reply(id,'empty'); else process.exit(1);", SILENT_IN_A_ROW),
+        ] {
+            let (seen, result) = run(body, files)?;
+            assert_eq!(seen, 0, "{body}");
+            assert!(!result.unwrap_err().downcast_ref::<Broken>().unwrap().drawing);
+        }
+        let (seen, result) = run("if (probe) reply(id,'empty'); else process.exit(1);", 3)?;
+        result?;
+        assert_eq!(seen, 3);
+        let (seen, result) = run("reply(id,probe ? 'empty' : 'error');", 2 * SILENT_IN_A_ROW)?;
+        result?;
+        assert_eq!(seen, 2 * SILENT_IN_A_ROW);
         Ok(())
     }
 }

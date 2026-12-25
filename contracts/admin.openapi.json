@@ -229,7 +229,7 @@
           "added_count": { "type": "integer", "minimum": 0, "description": "Total when added contains only the first paths of a large listing." },
           "skipped_folders": { "type": "integer", "minimum": 0, "description": "Inaccessible subfolders whose previous records were kept." },
           "changed": { "type": "array", "items": { "type": "string" } },
-          "retry": { "type": "array", "items": { "type": "string" }, "description": "Unread handover files to try again even though they are no newer than the handover." },
+          "retry": { "type": "array", "items": { "type": "string" }, "description": "Files to read again although they did not change: unread handover files, and errors due for their second reading." },
           "moved": {
             "type": "array",
             "items": {

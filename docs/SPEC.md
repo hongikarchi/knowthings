@@ -52,11 +52,15 @@ The keeper checkpoints completed batches locally, including their file stamps. A
 - The reader reads the pointer when it starts and every hour. When it names a new version, the reader copies it to its own disk in the background, keeps answering from the old one, and switches when the copy is complete and checked. It keeps one older version and deletes the rest.
 - The screen shows the date up to which the archive was read, and while a new version is being copied, that it is.
 
-A preview distinguishes retries of previously unread handover files from edits since the handover. For very large additions it shows the total and a sample of paths. Each configured folder must answer. If an individual subfolder is inaccessible, report the count and preserve its existing records. A live update may reuse the listing from the preceding preview for ten minutes after it finishes if the folders are unchanged. Its read-through date is the day the listing started.
+A preview lists the files to read again, which are the unread handover files and the errors due for their second reading, apart from edits. For very large additions it shows the total and a sample of paths. Each configured folder must answer. If an individual subfolder is inaccessible, report the count and preserve its existing records. A live update may reuse the listing from the preceding preview for ten minutes after it finishes if the folders are unchanged. Its read-through date is the day the listing started.
 
 The keeper checks the working drive before and during an update. With less than 15 GiB free, it stops as for a manual stop, reports the shortage and offers to resume once space is available.
 
-An unreadable file, invalid extractor reply, crashed worker or worker exceeding the extraction deadline counts as one file error. Replace a failed worker before the next file. Stop on infrastructure or database errors and record the error chain only in the local keeper.log. The keeper server carries the previous counts and file results forward when resuming a stopped or failed run with the same folders. Only committed batches count.
+An unreadable file, invalid extractor reply, crashed worker or worker exceeding the extraction deadline counts as one file error. Replace a failed worker before the next file. A file recorded as `error` is read once more in the next update, even when its size and time match. If it fails again, leave it until it changes.
+
+A broken extractor is not a file error. Each extractor must recognize an empty file of the keeper's own when it starts and after every failure. When it cannot, or when it gives no valid reply for 20 files in a row, stop the update, leave those files unrecorded and say which extractor does not work. Also stop when a file failed and its archive folder no longer answers.
+
+Stop on infrastructure or database errors and record the error chain only in the local keeper.log. The keeper server carries the previous counts and file results forward when resuming a stopped or failed run with the same folders. A failure that the resumed run reads again is counted once, with its new result. Only committed batches count.
 
 ## Answering a question
 

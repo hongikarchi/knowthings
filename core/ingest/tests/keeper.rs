@@ -16,10 +16,10 @@ import {readFileSync} from 'node:fs';
 for await (const line of createInterface({input:process.stdin})) {
   const {id,path}=JSON.parse(line);
   const text=readFileSync(path,'utf8');
-  const broken=text==='broken';
+  const reason=text==='broken' ? 'error' : text ? null : 'empty';
   const flags=['partial','broken_korean'].includes(text)?[text]:[];
-  const documents=broken ? [] : [{name:null,kind:'txt',text,pages:null,flags}];
-  console.log(JSON.stringify({id,state:broken?'not_read':'read',reason:broken?'error':null,date:null,documents}));
+  const documents=reason ? [] : [{name:null,kind:'txt',text,pages:null,flags}];
+  console.log(JSON.stringify({id,state:reason?'not_read':'read',reason,date:null,documents}));
 }"#;
 
 fn scratch() -> Result<tempfile::TempDir> {
@@ -74,6 +74,38 @@ fn changed_moved_removed_and_same_size_impostor() -> Result<()> {
     assert_eq!(plan.moved[0].from, "archive/one");
     assert_eq!(plan.moved[0].to, "archive/moved");
     assert_eq!(plan.removed.into_iter().collect::<Vec<_>>(), ["archive/three"]);
+    Ok(())
+}
+
+#[test]
+fn an_unchanged_error_is_read_once_more() -> Result<()> {
+    let dir = scratch()?;
+    let archive = dir.path().join("archive");
+    fs::create_dir(&archive)?;
+    let gate = Mutex::new(false);
+    let db = index::open(dir.path(), false)?;
+    let folders = std::slice::from_ref(&archive);
+    for name in ["empty", "first", "second", "second_changed"] {
+        fs::write(archive.join(name), name)?;
+        let path = format!("archive/{name}");
+        let id = stable_id(&path);
+        let scan = walk::scan(folders, &gate)?;
+        let e = &scan.files[&path];
+        let reason = if name == "empty" { "empty" } else { "error" };
+        db.execute(
+            "INSERT INTO file(file_id,path,name,folder,extension,size_bytes,modified_at,state,reason)
+             VALUES(?,?,?,'archive','',?,?,'not_read',?)",
+            params![id, path, name, e.size, e.modified, reason],
+        )?;
+        if name.starts_with("second") {
+            db.execute("INSERT INTO local.fingerprint VALUES(?,NULL)", [id])?;
+        }
+    }
+    fs::write(archive.join("second_changed"), "now longer than before")?;
+    let plan = delta::compare(&db, &walk::scan(folders, &gate)?, true, &gate)?;
+    assert_eq!(plan.retry, ["archive/first"]);
+    assert_eq!(plan.changed, ["archive/second_changed"]);
+    assert_eq!(plan.count(), 2);
     Ok(())
 }
 
@@ -259,7 +291,9 @@ fn resume_with_real_models_and_publish_only_checked_work() -> Result<()> {
     assert!(!root.join("out/current.json").exists());
     let mut client = Client::start(root)?;
     client.send("resume", "update_database", json!({}))?;
-    assert_eq!(client.line()?["progress"]["added"], json!([]));
+    let plan = client.line()?;
+    assert_eq!(plan["progress"]["added"], json!([]));
+    assert_eq!(plan["progress"]["retry"], json!(["archive/2505-Garden/c", "archive/2505-Garden/d"]));
     let result = client.terminal()?;
     assert_eq!(result["result"]["state"], "done", "{result}");
     assert_eq!(result["result"]["read"], 0);
@@ -285,6 +319,7 @@ fn resume_with_real_models_and_publish_only_checked_work() -> Result<()> {
     client.send("next", "update_database", json!({}))?;
     let plan = client.line()?;
     assert_eq!(plan["progress"]["moved"].as_array().unwrap().len(), 1);
+    assert_eq!(plan["progress"]["retry"], json!([]));
     let result = client.terminal()?;
     assert_eq!(result["result"]["state"], "done", "{result}");
     assert_ne!(fs::read(root.join("out/current.json"))?, old);

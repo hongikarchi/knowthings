@@ -55,7 +55,7 @@ export function updates(home: string, call: Call, folders = () => '') {
     let error = spaceError(build);
     if (error) throw error;
     const last = current();
-    const base: Run = last.state === 'stopped' || last.state === 'failed' ? last : empty;
+    let base: Run = last.state === 'stopped' || last.state === 'failed' ? last : empty;
     // The core reports each attempt from zero. Its snapshots already include earlier batches.
     function cumulative(next: Run): Run {
       if (!base.files_done) return next;
@@ -80,6 +80,17 @@ export function updates(home: string, call: Call, folders = () => '') {
           error = undefined;
         });
     }, 1000);
+    // A failure read again must not count twice. Its new result comes with this attempt.
+    function forget(retry: string[] = []) {
+      if (!base.files_done) return;
+      const again = new Set(retry);
+      const failed = (base.failed as { path: string }[]).filter(({ path }) => !again.has(path));
+      base = {
+        ...base,
+        failed,
+        files_done: base.files_done - (base.failed.length - failed.length),
+      };
+    }
     // Only the plan belongs to the HTTP request. Keep consuming snapshots after disconnect.
     const plan = Promise.withResolvers<unknown>();
     function finish(result: Run) {
@@ -95,8 +106,10 @@ export function updates(home: string, call: Call, folders = () => '') {
       'update_database',
       { dry_run: false },
       (value) => {
-        if (value.dry_run === false) plan.resolve(value);
-        else run = cumulative(value as Run);
+        if (value.dry_run === false) {
+          forget(value.retry as string[]);
+          plan.resolve(value);
+        } else run = cumulative(value as Run);
       },
       target,
     )
