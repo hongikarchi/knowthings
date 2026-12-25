@@ -283,7 +283,7 @@
         "required": ["code", "message"],
         "additionalProperties": false,
         "properties": {
-          "code": { "enum": ["bad_input", "origin_refused", "not_found", "no_database", "already_rated", "not_the_asker", "update_running", "request_running", "stopped", "no_server", "core_failed"] },
+          "code": { "enum": ["bad_input", "origin_refused", "not_found", "no_database", "already_rated", "not_the_asker", "update_running", "request_running", "stopped", "no_server", "no_space", "core_failed"] },
           "message": { "type": "string", "description": "In the user's language; safe to show." }
         }
       },

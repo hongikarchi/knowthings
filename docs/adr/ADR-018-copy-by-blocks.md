@@ -21,6 +21,12 @@ Keep incomplete output on local disk. Recheck it after a restart instead of
 trusting a progress marker. The old pointer remains the sole authority for
 the final hash. The cost during migration is storing both representations.
 
+A lost connection is retried from one minute, doubling to the hourly refresh:
+a short outage or a PC that starts before its network costs a minute, and a PC
+away from the office does not keep probing. Failures that another try would
+only repeat (a wrong hash, a version the core cannot open, a full disk) are not
+retried early.
+
 No time limit proves an old reader has finished. Normal publication keeps
 every manifest and pack. Only [offline maintenance](../../core/README.md#keeper-child)
 with **all** publishers and readers stopped (no suspended sessions) may

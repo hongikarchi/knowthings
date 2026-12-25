@@ -41,4 +41,8 @@ export const coreFailed = {
   message: '자료 처리 프로그램에 연결할 수 없습니다.',
 };
 export const noServer = { code: 'no_server', message: '사무실 네트워크에 연결해 주세요.' };
+export const noSpace = {
+  code: 'no_space',
+  message: 'PC에 남은 공간이 부족합니다. 공간을 비운 뒤 다시 받아 주세요.',
+};
 export const notFound = { code: 'not_found', message: '요청한 항목을 찾을 수 없습니다.' };
