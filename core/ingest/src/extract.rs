@@ -93,7 +93,7 @@ impl Drop for Process {
 }
 
 /// The extractor itself does not work, so the files it failed on are not to blame.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug)]
 pub struct Broken {
     pub drawing: bool,
 }
@@ -228,27 +228,30 @@ fn run_workers(
                         worker.check(probe)?;
                         Ok(worker)
                     };
-                    let broken = Broken { drawing: *drawing };
+                    // A PC short of memory can fail one start of an extractor that works.
+                    let start = || start().or_else(|_| start()).or_else(|_| start()).context(Broken { drawing: *drawing });
                     let mut worker = None;
                     while !*gate.lock().unwrap() {
                         let Some(path) = jobs.lock().unwrap().next() else { break };
                         let result = (|| {
                             if worker.is_none() {
-                                worker = Some(start().context(broken)?);
+                                worker = Some(start()?);
                             }
-                            let output = match worker.as_mut().unwrap().read(&scan.original(&path), stable_id(&path)) {
-                                Ok(out) => {
-                                    // The supervisor can outlive a parser that no longer starts.
-                                    if out.reason.as_deref() == Some("error") {
-                                        worker.as_mut().unwrap().check(probe).context(broken)?;
-                                    }
-                                    Some(out)
+                            let reader = worker.as_mut().unwrap();
+                            let reply = reader.read(&scan.original(&path), stable_id(&path)).and_then(|out| {
+                                // The supervisor can outlive a parser that no longer starts.
+                                if out.reason.as_deref() == Some("error") {
+                                    reader.check(probe)?;
                                 }
+                                Ok(out)
+                            });
+                            let output = match reply {
+                                Ok(out) => Some(out),
                                 Err(err) => {
                                     slot.lock().unwrap().take();
                                     ensure!(!*gate.lock().unwrap(), "stopped");
                                     crate::log_failure("extract", &err.context(path.clone()));
-                                    worker = Some(start().context(broken)?);
+                                    worker = Some(start()?);
                                     None
                                 }
                             };
@@ -382,6 +385,12 @@ mod tests {
             assert_eq!(seen, 0, "{body}");
             assert!(!result.unwrap_err().downcast_ref::<Broken>().unwrap().drawing);
         }
+        let second = "const fs=process.getBuiltinModule('fs'), flag=import.meta.filename+'.flag';
+            if (!fs.existsSync(flag)) { fs.writeFileSync(flag,''); process.exit(1); }
+            reply(id,'empty');";
+        let (seen, result) = run(second, 1)?;
+        result?;
+        assert_eq!(seen, 1);
         let (seen, result) = run("if (probe) reply(id,'empty'); else process.exit(1);", 3)?;
         result?;
         assert_eq!(seen, 3);

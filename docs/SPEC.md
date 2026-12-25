@@ -58,7 +58,7 @@ The keeper checks the working drive before and during an update. With less than 
 
 An unreadable file, invalid extractor reply, crashed worker or worker exceeding the extraction deadline counts as one file error. Replace a failed worker before the next file. A file recorded as `error` is read once more in the next update, even when its size and time match. If it fails again, leave it until it changes.
 
-A broken extractor is not a file error. Each extractor must recognize an empty file of the keeper's own when it starts and after every failure. When it cannot, or when it gives no valid reply for 20 files in a row, stop the update, leave those files unrecorded and say which extractor does not work. Also stop when a file failed and its archive folder no longer answers.
+A broken extractor is not a file error. Each extractor must recognize an empty file of the keeper's own when it starts and after every failure. When it cannot in three starts, or when it gives no valid reply for 20 files in a row, stop the update, leave those files unrecorded and say which extractor does not work. Also stop when a file failed and its archive folder no longer answers.
 
 Stop on infrastructure or database errors and record the error chain only in the local keeper.log. The keeper server carries the previous counts and file results forward when resuming a stopped or failed run with the same folders. A failure that the resumed run reads again is counted once, with its new result. Only committed batches count.
 
