@@ -17,7 +17,7 @@ for await (const line of createInterface({input:process.stdin})) {
   const {id,path}=JSON.parse(line);
   const text=readFileSync(path,'utf8');
   const reason=text==='broken' ? 'error' : text ? null : 'empty';
-  const flags=['partial','broken_korean'].includes(text)?[text]:[];
+  const flags=['partial','broken_korean','ocr_failed','ocr_low_confidence'].includes(text)?[text]:[];
   const documents=reason ? [] : [{name:null,kind:'txt',text,pages:null,flags}];
   console.log(JSON.stringify({id,state:reason?'not_read':'read',reason,date:null,documents}));
 }"#;
@@ -289,7 +289,7 @@ fn read_until_index(root: &Path) -> Result<()> {
 
 #[cfg(feature = "gpu")]
 #[test]
-fn the_same_content_is_extracted_once_unless_partial() -> Result<()> {
+fn the_same_content_is_extracted_once_unless_incomplete() -> Result<()> {
     let Some(source) = std::env::var_os("KNOWTHINGS_TEST_MODELS") else { return Ok(()) };
     let dir = scratch()?;
     let root = dir.path();
@@ -306,16 +306,23 @@ fn the_same_content_is_extracted_once_unless_partial() -> Result<()> {
         names.sort();
         Ok(names)
     };
-    // Files of one size: two copies with an impostor, and two copies read only in part.
-    for (name, text) in
-        [("a.pdf", "same text"), ("b.pdf", "same text"), ("c.pdf", "SAME TEXT"), ("d.pdf", "partial"), ("e.pdf", "partial")]
-    {
+    // Two copies with an impostor of the same size, then two copies of each flag.
+    for (name, text) in [
+        ("a.pdf", "same text"),
+        ("b.pdf", "same text"),
+        ("c.pdf", "SAME TEXT"),
+        ("d.pdf", "partial"),
+        ("e.pdf", "partial"),
+        ("g.pdf", "ocr_failed"),
+        ("h.pdf", "ocr_failed"),
+        ("i.pdf", "ocr_low_confidence"),
+        ("j.pdf", "ocr_low_confidence"),
+    ] {
         fs::write(archive.join(name), text)?;
     }
     read_until_index(root)?;
     let first = asked()?;
-    assert_eq!(first.len(), 4, "{first:?}");
-    assert_eq!(first[first.len() - 3..], ["c.pdf", "d.pdf", "e.pdf"]);
+    assert_eq!(first, ["a.pdf", "c.pdf", "d.pdf", "e.pdf", "g.pdf", "h.pdf", "i.pdf"]);
     // The next update takes it from the database.
     fs::write(archive.join("f.pdf"), "same text")?;
     read_until_index(root)?;

@@ -89,7 +89,11 @@ impl Output {
     pub fn whole(&self) -> bool {
         self.reason.is_none()
             && !self.partial
-            && !self.documents.iter().any(|d| d.flags.iter().any(|s| s == "attachment_error"))
+            && !self
+                .documents
+                .iter()
+                .flat_map(|d| &d.flags)
+                .any(|s| matches!(s.as_str(), "attachment_error" | "ocr_failed"))
     }
 }
 

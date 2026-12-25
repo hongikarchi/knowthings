@@ -52,7 +52,8 @@ A hash of all bytes decides. Type and size only pick the files worth hashing, so
 models are still never opened. The keeper's cache records which files were read whole, their hash
 and the version of the extractors. Raising that version ends the reuse of older texts. Fingerprints
 from before this record count as version 1, because the extractors had not changed since the first
-of them, except those of mails, which left no trace of an attachment that could not be read.
+of them, except those of mails, which left no trace of an attachment that could not be read. A page
+whose text recognition failed left no trace either. Those older readings stay sources.
 
 ## Limits
 
