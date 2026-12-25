@@ -10,7 +10,7 @@ import { markdownToHwpx } from 'kordoc'
 import { PDFDocument } from 'pdf-lib'
 import sharp from 'sharp'
 import limits from '../../contracts/extract-limits.json' with { type: 'json' }
-import { skipReason } from '../src/document.ts'
+import { skipReason, toLine } from '../src/document.ts'
 
 const contract = JSON.parse(readFileSync(new URL('../../contracts/extract.schema.json', import.meta.url), 'utf8'))
 const validate = new Ajv2020().compile(contract)
@@ -21,6 +21,10 @@ test('only document images qualify for recognition', () => {
   assert.equal(skipReason('사진/풍경.jpg', 'jpg'), 'photograph')
   assert.equal(skipReason('render/01.png', 'png'), 'render')
   assert.equal(skipReason('도면.3dm', '3dm'), 'model')
+})
+
+test('half a character does not break the line', () => {
+  assert.equal(toLine({ id: 1, documents: [{ text: '회의\ud83d' }] }), '{"id":1,"documents":[{"text":"회의\ufffd"}]}\n')
 })
 
 async function workbook() {

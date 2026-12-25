@@ -52,12 +52,21 @@ foreach ($part in 'contracts', 'server', 'extract', 'web\dist\keeper', 'extract-
 robocopy core\target-gpu\release "$program\core\target-gpu\release" ingest.exe search.exe *.dll
 ```
 
-복사한 폴더에서 시작하세요. 다음부터는 `KNOWTHINGS_BUILD`, `KNOWTHINGS_HOME`, `$program`을 지정한 뒤 아래 명령만 실행하면 됩니다.
+복사한 폴더에서 시작하세요. 다음부터는 `KNOWTHINGS_BUILD`, `KNOWTHINGS_HOME`, `$program`을 지정한 뒤 아래 명령만 실행하면 됩니다. 가운데 세 줄은 다른 작업이 느려지지 않도록 코어 20개 중 10개만 쓰고 우선순위를 낮춥니다. 관리 프로그램과 읽기 프로그램이 모두 이 설정을 물려받습니다.
 
 ```powershell
 $env:EXTRACT_DWG = "$program\extract-dwg\src\ExtractDwg\bin\Release\net8.0\ExtractDwg.exe"
+$shell = Get-Process -Id $PID
+$shell.PriorityClass = 'BelowNormal'
+$shell.ProcessorAffinity = 0x3FF
 Set-Location $program
 node --max-old-space-size=8192 server/src/keeper/main.ts
+```
+
+다른 PowerShell에서 아래 명령을 실행해 `BelowNormal`과 `1023`이 나오면 설정이 적용된 것입니다.
+
+```powershell
+Get-Process node, ingest | Select-Object ProcessName, Id, PriorityClass, ProcessorAffinity
 ```
 
 [알것 관리 열기](http://127.0.0.1:47191). **설정**에서 읽을 폴더를 한 줄에 하나씩 적고, 직원들이 자료를 받아 갈 **알것 자료 폴더**를 지정하세요. 경로는 모두 전체 경로로 적으세요. 작업 폴더와 게시할 폴더는 읽을 폴더 밖에 따로 둡니다. 엑셀 파일은 지금은 경로만 저장합니다.
