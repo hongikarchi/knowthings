@@ -10,6 +10,8 @@ use common::layout::stable_id;
 use serde::Deserialize;
 use serde_json::json;
 
+use crate::reuse::Known;
+
 // An explicit stop must reach the parsers' children too, even while a
 // worker is blocked reading a response. Each supervisor owns a separate tree.
 #[cfg(windows)]
@@ -52,6 +54,9 @@ pub struct Output {
     pub documents: Vec<Document>,
     #[serde(skip)]
     pub partial: bool,
+    /// Set when a file with this content was read before (reuse.rs).
+    #[serde(skip)]
+    pub hash: Option<Vec<u8>>,
 }
 
 #[derive(Deserialize)]
@@ -60,12 +65,35 @@ pub struct Document {
     pub kind: String,
     pub text: String,
     pub pages: Option<i64>,
-    flags: Vec<String>,
+    pub(crate) flags: Vec<String>,
 }
 
 impl Output {
     pub fn failed() -> Self {
-        Self { id: 0, state: "not_read".into(), reason: Some("error".into()), date: None, documents: vec![], partial: false }
+        Self {
+            id: 0,
+            state: "not_read".into(),
+            reason: Some("error".into()),
+            date: None,
+            documents: vec![],
+            partial: false,
+            hash: None,
+        }
+    }
+
+    pub(crate) fn copy(hash: Vec<u8>, date: Option<String>, documents: Vec<Document>) -> Self {
+        Self { state: "read".into(), reason: None, date, documents, hash: Some(hash), ..Self::failed() }
+    }
+
+    /// Whether another file with the same content can take over this reading.
+    pub fn whole(&self) -> bool {
+        self.reason.is_none()
+            && !self.partial
+            && !self
+                .documents
+                .iter()
+                .flat_map(|d| &d.flags)
+                .any(|s| matches!(s.as_str(), "attachment_error" | "ocr_failed"))
     }
 }
 
@@ -196,19 +224,22 @@ pub fn run(
     paths: Vec<String>,
     script: &Path,
     gate: &Mutex<bool>,
+    known: &Known,
     accept: impl FnMut(String, Output) -> Result<()>,
 ) -> Result<()> {
     let limits: serde_json::Value = serde_json::from_str(include_str!("../../../contracts/extract-limits.json"))?;
     // Allow the parser to return partial results at its own deadline.
     let timeout = Duration::from_millis(limits["totalMs"].as_u64().unwrap() + limits["idleMs"].as_u64().unwrap());
-    run_workers(scan, paths, script, gate, timeout, free_memory, accept)
+    run_workers(scan, paths, script, gate, known, timeout, free_memory, accept)
 }
 
-fn run_workers(
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn run_workers(
     scan: &crate::walk::Scan,
     paths: Vec<String>,
     script: &Path,
     gate: &Mutex<bool>,
+    known: &Known,
     timeout: Duration,
     free: fn() -> u64,
     mut accept: impl FnMut(String, Output) -> Result<()>,
@@ -260,6 +291,12 @@ fn run_workers(
                             continue;
                         }
                         let Some(path) = jobs.lock().unwrap().next() else { break };
+                        if let Some(hash) = known.content(scan, &path, gate) {
+                            if send.send(Ok((path, *drawing, Some(Output::copy(hash, None, vec![]))))).is_err() {
+                                break;
+                            }
+                            continue;
+                        }
                         let result = (|| {
                             if worker.is_none() {
                                 worker = Some(start()?);
@@ -316,7 +353,10 @@ fn run_workers(
                         );
                         return Ok(());
                     };
-                    silent.drain(..).try_for_each(|path| accept(path, Output::failed()))?;
+                    // A copy says nothing about the extractor.
+                    if out.hash.is_none() {
+                        silent.drain(..).try_for_each(|path| accept(path, Output::failed()))?;
+                    }
                     accept(path, out)
                 }),
                 Err(RecvTimeoutError::Timeout) => continue,
@@ -369,7 +409,7 @@ mod tests {
         let paths = ["hang","crash","invalid","hang","ok","good","end","last"]
             .map(|name| format!("archive/{name}")).to_vec();
         let mut done = 0;
-        run_workers(&scan, paths, &script, &gate, Duration::from_secs(5), || u64::MAX, |path, out| {
+        run_workers(&scan, paths, &script, &gate, &Known::default(), Duration::from_secs(5), || u64::MAX, |path, out| {
             let bad = ["hang","crash","invalid"].iter().any(|s| path.ends_with(s));
             assert_eq!(out.reason.as_deref(), bad.then_some("error"));
             done += 1;
@@ -399,7 +439,7 @@ mod tests {
             "#))?;
             let paths = (0..files).map(|n| format!("archive/{n}")).collect();
             let mut seen = 0;
-            let result = run_workers(&scan, paths, &script, &gate, Duration::from_secs(30), || u64::MAX, |_, _| {
+            let result = run_workers(&scan, paths, &script, &gate, &Known::default(), Duration::from_secs(30), || u64::MAX, |_, _| {
                 seen += 1;
                 Ok(())
             });
@@ -449,7 +489,7 @@ mod tests {
         let scan = crate::walk::scan(&[archive], &gate)?;
         let paths: Vec<_> = (0..8).map(|n| format!("archive/{n}")).collect();
         let mut readers = vec![];
-        run_workers(&scan, paths.clone(), &script, &gate, Duration::from_secs(30), || 0, |_, out| {
+        run_workers(&scan, paths.clone(), &script, &gate, &Known::default(), Duration::from_secs(30), || 0, |_, out| {
             readers.push(out.documents[0].text.clone());
             Ok(())
         })?;
@@ -457,7 +497,7 @@ mod tests {
         readers.dedup();
         assert_eq!(readers.len(), 1);
         // The waiting ones must not outlive a failed update.
-        let failed = run_workers(&scan, paths, &script, &gate, Duration::from_secs(30), || 0, |_, _| Err(anyhow!("full")));
+        let failed = run_workers(&scan, paths, &script, &gate, &Known::default(), Duration::from_secs(30), || 0, |_, _| Err(anyhow!("full")));
         assert!(failed.is_err());
         Ok(())
     }
