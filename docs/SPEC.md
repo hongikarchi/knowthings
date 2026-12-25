@@ -62,6 +62,8 @@ An unreadable file, invalid extractor reply, crashed worker or worker exceeding 
 
 A broken extractor is not a file error. Each extractor must recognize an empty file of the keeper's own when it starts and after every failure. When it cannot in three starts, or when it gives no valid reply for 20 files in a row, stop the update, leave those files unrecorded and say which extractor does not work. Also stop when a file failed and its archive folder no longer answers.
 
+Up to four extractors of each kind run at once. When the PC runs short of memory, all but one of each kind end after their current file and start again once enough is free.
+
 Stop on infrastructure or database errors and record the error chain only in the local keeper.log. The keeper server carries the previous counts and file results forward when resuming a stopped or failed run with the same folders. A failure that the resumed run reads again is counted once, with its new result. Only committed batches count.
 
 ## Answering a question

@@ -105,6 +105,21 @@ impl std::fmt::Display for Broken {
 }
 
 const SILENT_IN_A_ROW: usize = 20;
+// What one extractor can grow to while it recognizes text.
+const EXTRACTOR_MEMORY: u64 = 2 << 30;
+
+fn free_memory() -> u64 {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        let mut status = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+        // SAFETY: the length is set and the call only fills this struct.
+        if unsafe { GlobalMemoryStatusEx(&mut status) } != 0 {
+            return status.ullAvailPhys;
+        }
+    }
+    u64::MAX
+}
 
 struct Worker<'a> {
     slot: &'a Mutex<Option<Process>>,
@@ -186,7 +201,7 @@ pub fn run(
     let limits: serde_json::Value = serde_json::from_str(include_str!("../../../contracts/extract-limits.json"))?;
     // Allow the parser to return partial results at its own deadline.
     let timeout = Duration::from_millis(limits["totalMs"].as_u64().unwrap() + limits["idleMs"].as_u64().unwrap());
-    run_workers(scan, paths, script, gate, timeout, accept)
+    run_workers(scan, paths, script, gate, timeout, free_memory, accept)
 }
 
 fn run_workers(
@@ -195,6 +210,7 @@ fn run_workers(
     script: &Path,
     gate: &Mutex<bool>,
     timeout: Duration,
+    free: fn() -> u64,
     mut accept: impl FnMut(String, Output) -> Result<()>,
 ) -> Result<()> {
     let (drawings, others): (Vec<_>, Vec<_>) =
@@ -207,7 +223,7 @@ fn run_workers(
     std::thread::scope(|scope| {
         let (send, recv) = sync_channel(8);
         for ((drawing, jobs), pool) in groups.iter().zip(&slots) {
-            for slot in pool {
+            for (n, slot) in pool.iter().enumerate() {
                 let send = send.clone();
                 scope.spawn(move || {
                     let start = || {
@@ -232,6 +248,17 @@ fn run_workers(
                     let start = || start().or_else(|_| start()).or_else(|_| start()).context(Broken { drawing: *drawing });
                     let mut worker = None;
                     while !*gate.lock().unwrap() {
+                        // The first of each kind always runs. The others leave memory for the rest of the PC.
+                        let spare = if worker.is_some() { 1 } else { n as u64 + 2 };
+                        if n > 0 && free() < spare * EXTRACTOR_MEMORY {
+                            worker = None;
+                            slot.lock().unwrap().take();
+                            if jobs.lock().unwrap().len() == 0 {
+                                break;
+                            }
+                            std::thread::sleep(Duration::from_secs(1));
+                            continue;
+                        }
                         let Some(path) = jobs.lock().unwrap().next() else { break };
                         let result = (|| {
                             if worker.is_none() {
@@ -298,6 +325,9 @@ fn run_workers(
                 }
             };
             if result.is_err() {
+                for (_, jobs) in &groups {
+                    *jobs.lock().unwrap() = Vec::new().into_iter();
+                }
                 for slot in slots.iter().flatten() {
                     if let Some(p) = slot.lock().unwrap().as_mut() {
                         p.kill();
@@ -339,7 +369,7 @@ mod tests {
         let paths = ["hang","crash","invalid","hang","ok","good","end","last"]
             .map(|name| format!("archive/{name}")).to_vec();
         let mut done = 0;
-        run_workers(&scan, paths, &script, &gate, Duration::from_secs(5), |path, out| {
+        run_workers(&scan, paths, &script, &gate, Duration::from_secs(5), || u64::MAX, |path, out| {
             let bad = ["hang","crash","invalid"].iter().any(|s| path.ends_with(s));
             assert_eq!(out.reason.as_deref(), bad.then_some("error"));
             done += 1;
@@ -369,7 +399,7 @@ mod tests {
             "#))?;
             let paths = (0..files).map(|n| format!("archive/{n}")).collect();
             let mut seen = 0;
-            let result = run_workers(&scan, paths, &script, &gate, Duration::from_secs(30), |_, _| {
+            let result = run_workers(&scan, paths, &script, &gate, Duration::from_secs(30), || u64::MAX, |_, _| {
                 seen += 1;
                 Ok(())
             });
@@ -397,6 +427,38 @@ mod tests {
         let (seen, result) = run("reply(id,probe ? 'empty' : 'error');", 2 * SILENT_IN_A_ROW)?;
         result?;
         assert_eq!(seen, 2 * SILENT_IN_A_ROW);
+        Ok(())
+    }
+
+    #[test]
+    fn one_extractor_runs_when_memory_is_short() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let archive = dir.path().join("archive");
+        std::fs::create_dir(&archive)?;
+        let script = dir.path().join("test.mjs");
+        std::fs::write(&script, r#"
+            import {createInterface} from 'node:readline';
+            for await (const line of createInterface({input:process.stdin})) {
+              const {id,path}=JSON.parse(line);
+              const documents=[{kind:'txt',text:String(process.pid),flags:[]}];
+              console.log(JSON.stringify(path.endsWith('.dwg')
+                ? {id,state:'not_read',reason:'empty',documents:[]} : {id,state:'read',documents}));
+            }
+        "#)?;
+        let gate = Mutex::new(false);
+        let scan = crate::walk::scan(&[archive], &gate)?;
+        let paths: Vec<_> = (0..8).map(|n| format!("archive/{n}")).collect();
+        let mut readers = vec![];
+        run_workers(&scan, paths.clone(), &script, &gate, Duration::from_secs(30), || 0, |_, out| {
+            readers.push(out.documents[0].text.clone());
+            Ok(())
+        })?;
+        assert_eq!(readers.len(), 8);
+        readers.dedup();
+        assert_eq!(readers.len(), 1);
+        // The waiting ones must not outlive a failed update.
+        let failed = run_workers(&scan, paths, &script, &gate, Duration::from_secs(30), || 0, |_, _| Err(anyhow!("full")));
+        assert!(failed.is_err());
         Ok(())
     }
 }
