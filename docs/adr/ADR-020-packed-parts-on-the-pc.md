@@ -80,11 +80,14 @@ A PC receives 2.4 GB from the server. Three hundred more documents cost about 20
 |---|---|---|
 | Install to first answer | 40 to 70 s | added up: download 10 to 16 s, unpacking 2 s, model 4 to 30 s (calculated), first search 2 to 4 s, AI about 7 s (ADR-011), name screen 5 to 10 s (assumed) |
 | First part, one PC | 1.6 s | real server at 11.5 MB/s, files of the real size |
-| Search while copying, one PC | 1.2 to 2.3 s | same; 64 groups, made when 58% of the passages had a vector |
-| First part, then first search, ten PCs in the same second | 15.8 s, then 4 to 29 s | same |
+| Search while copying, one PC | 1.5 to 2.4 s, median 2.2 | same; 128 groups of the final vectors, 14 to 25 MB per question, 16 questions |
+| The same, three PCs that start in the same second | first part 4.9 s, first search 4.9 to 5.0 s, later ones 2.3 to 9.2 s | same |
+| The same, ten PCs | first part 15.6 s, first search 12 to 37 s, later ones 15 to 24 s | same |
 | Start to first list of documents, slow PC | 8.1 to 12.4 s | published data, 4 cores of a fast PC, no GPU, nothing in memory, four runs |
-| Search after the copy | about 0.3 s with 4 threads, 0.6 s with 1, and 0.1 s to embed the question | full size, steps timed apart on a PC busy at 100% |
+| Going through all vectors and word lists after the copy | 0.13 s with 4 threads, 0.42 s with 1 | full size, quiet PC, medians. Busy at 100%: 0.27 and 0.60 s. Embedding the question (0.1 s) and reading the texts come on top |
 | Whole copy, one PC | 4 to 11 minutes | calculated for 11.5 and 3.8 MB/s |
+
+The ten PCs were played by one PC over its one connection. Reading 64 groups instead of 128 brings the first search of ten PCs down to 10 to 18 s and one PC's to 1.3 to 2.3 s, and finds 285 instead of 287. If many PCs start together often, that is the setting to try first.
 
 Publishing while a program reads was tried on a Windows share: 11,719 reads of the old version, none wrong, and the new pointer took effect within 0.1 s. Replacing the pointer was refused five times for a moment, so a publisher has to retry.
 
@@ -93,8 +96,8 @@ Publishing while a program reads was tried on a Windows share: 11,719 reads of t
 | Not known yet | Waits for |
 |---|---|
 | Quality of questions about drawings. 1,284,722 passages stand only in drawings, and none of the made questions asks about one | about 100 drawing questions, planned in #71 |
-| Search time while copying with 128 groups of the final vectors, for 1, 3 and 10 PCs | a calm PC and server |
-| Search time at full size on a quiet PC, and on a real office PC with a slow disk (1.25 GB is read once after a restart) | a calm PC, an office PC |
+| Search time while copying in office hours. The runs above were at 06:25 on a Saturday, when the server gave its full 11.5 MB/s | a working day |
+| Search time at full size on a real office PC with a slow disk (1.25 GB is read once after a restart) | an office PC |
 | The office server's own behaviour when a part is replaced, a PC sleeps or the network drops | the first build |
 | The installer's own steps and the sign-in check of the AI program | the first build |
 
