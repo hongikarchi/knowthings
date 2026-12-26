@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import '../../lib/ui/topics/search.css';
 import { cutBytes } from '../../lib/bytes';
+import type { PassageTarget } from '../../lib/conversation';
 import type { ReaderApi } from '../../lib/reader-types';
 import { uiIcon } from '../../lib/ui/react';
 import { errorWords, useLoaded } from '../../lib/use-loaded';
@@ -15,13 +16,6 @@ import { KeyValueList } from '../key-value-list/KeyValueList';
 import { PageHeader } from '../page-header/PageHeader';
 import { Spinner } from '../spinner/Spinner';
 import './PassagePanel.css';
-
-/** What the panel shows: a document, and the bytes of it a sentence rests on when they are known. */
-export interface PassageTarget {
-  database_version?: string;
-  doc_id: number;
-  mark: { start: number; length: number } | null;
-}
 
 export interface PassagePanelProps {
   target: PassageTarget;

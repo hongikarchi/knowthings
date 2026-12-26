@@ -9,7 +9,6 @@ import {
   materialLabel,
   type Material,
 } from '../../components/material-panel/MaterialPanel';
-import type { PassageTarget } from '../../components/passage-panel/PassagePanel';
 import { OfficeLogo } from '../../components/office-logo/OfficeLogo';
 import { StepList } from '../../components/step-list/StepList';
 import { Workspace } from '../../components/workspace/Workspace';
@@ -19,6 +18,7 @@ import {
   shownDocuments,
   targetOf,
   type Conversation,
+  type PassageTarget,
   type Turn,
 } from '../../lib/conversation';
 import { readerApi } from '../../lib/reader-api';
