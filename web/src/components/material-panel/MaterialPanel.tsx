@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
+import type { PassageTarget } from '../../lib/conversation';
 import type { ReaderApi, DocumentRef } from '../../lib/reader-types';
 import { DetailPanel } from '../detail-panel/DetailPanel';
 import { DocumentList } from '../document-list/DocumentList';
-import { PassagePanel, type PassageTarget } from '../passage-panel/PassagePanel';
+import { PassagePanel } from '../passage-panel/PassagePanel';
 import { Spinner } from '../spinner/Spinner';
 
 /** What a right column is about: a question with the documents of its answer. */

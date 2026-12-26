@@ -3,7 +3,6 @@ import {
   conversation,
   emptyConversation,
   isRunning,
-  pastConversations,
   citationFrom,
   shownDocuments,
   targetOf,
@@ -46,12 +45,6 @@ test('an answer that comes after the conversation was left does not enter the ne
   expect(conversation(left, { type: 'answered', key: 'a', answer: answer('answered') })).toEqual(
     emptyConversation,
   );
-});
-
-test('the log gives the newest conversation first and its questions in the order asked', () => {
-  const past = pastConversations(log.filter((e) => e.person === '홍길동'));
-  expect(past.map((c) => c.conversation_id)).toEqual(['sample-6', 'sample-4', 'sample-1']);
-  expect(past[0]!.count).toBe(2);
 });
 
 test('a document opens at the quote, else at the passage found, else with nothing marked', () => {

@@ -1,11 +1,9 @@
 // One conversation on the Ask screen: its questions in order, what is known of each while it runs, and its answer.
-import type { PassageTarget } from '../components/passage-panel/PassagePanel';
 import { byteLength } from './bytes';
 import type {
   Answer,
   AnswerProgress,
   Citation,
-  ConversationSummary,
   DocumentRef,
   QuestionEntry,
   RankedDocument,
@@ -137,18 +135,11 @@ export function shownDocuments(turn: Turn): {
     : { kind: 'found', documents: turn.found };
 }
 
-/** The log is newest first, so the earliest question of each conversation supplies its title last. */
-export function pastConversations(entries: QuestionEntry[]): ConversationSummary[] {
-  const byId = new Map<string, ConversationSummary>();
-  for (const { conversation_id, question, asked_at } of entries) {
-    const current = byId.get(conversation_id);
-    if (current) {
-      current.title = question;
-      current.count++;
-    } else
-      byId.set(conversation_id, { conversation_id, title: question, last: asked_at, count: 1 });
-  }
-  return [...byId.values()];
+/** A document to show, and the bytes of it a sentence rests on when they are known. */
+export interface PassageTarget {
+  database_version?: string;
+  doc_id: number;
+  mark: { start: number; length: number } | null;
 }
 
 /** A citation keeps its own location even when opened again without the search results. */
