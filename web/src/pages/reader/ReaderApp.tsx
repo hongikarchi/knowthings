@@ -1,14 +1,15 @@
 import { lazy, Suspense, useEffect, useReducer, useState } from 'react';
 import { Banner } from '../../components/banner/Banner';
+import { ConversationList } from '../../components/conversation-list/ConversationList';
 import { ProgramFrame } from '../../components/program-frame/ProgramFrame';
-import { SideNavGroup, SideNavItem } from '../../components/side-nav/SideNav';
-import { conversation, emptyConversation, isRunning, type Turn } from '../../lib/conversation';
+import { askQuestion } from '../../lib/ask';
+import { conversation, emptyConversation, type Turn } from '../../lib/conversation';
 import { readerApi } from '../../lib/reader-api';
 import { listenToShell, type ShellState } from '../../lib/reader-shell';
 import type { Rating } from '../../lib/reader-types';
 import { errorWords, useLoaded } from '../../lib/use-loaded';
 import { go, useRoute } from '../../lib/use-route';
-import { archiveNote, dayOf } from '../../lib/words';
+import { archiveNote } from '../../lib/words';
 import { Ask } from './Ask';
 import { FirstStart } from './FirstStart';
 import { ProjectDetail } from './ProjectDetail';
@@ -56,35 +57,27 @@ export function ReaderApp() {
     return { person, talks: conversations };
   }, []);
 
-  const ask = (question: string, widen?: Turn) => {
-    const key = crypto.randomUUID();
-    dispatch({ type: 'asked', key, question, widened: !!widen });
-    readerApi
-      .create_answer(
-        {
-          request_id: key,
-          question,
-          ...(talk.id ? { conversation_id: talk.id } : {}),
-          ...(widen?.answer ? { widen: widen.answer.question_id } : {}),
-        },
-        (progress) => dispatch({ type: 'progress', key, progress }),
-      )
-      .then(
-        async (answer) => {
-          // the contract says only that no AI program could answer; whether one is signed in is asked for then
-          const signedOut =
-            answer.status === 'ai_failed' &&
-            (await readerApi.get_connection().catch(() => connection))?.ai_program === null;
-          dispatch({ type: 'answered', key, answer, signedOut });
-          past.reload();
-        },
-        (e: unknown) => dispatch({ type: 'failed', key, error: errorWords(e) }),
-      );
+  const ask = async (question: string, widen?: Turn) => {
+    const logged = await askQuestion(readerApi, dispatch, {
+      question,
+      conversation_id: talk.id,
+      widen,
+      connection,
+    });
+    if (logged) past.reload();
   };
   const rate = (question_id: string, rating: Rating) =>
     readerApi.update_answer({ question_id, rating }).then(
       () => dispatch({ type: 'rated', question_id, rating }),
       (e) => setNotice(errorWords(e)),
+    );
+  const openPast = (conversation_id: string) =>
+    readerApi.get_conversation({ conversation_id }).then(
+      ({ entries }) => dispatch({ type: 'opened', entries }),
+      (e) => {
+        setNotice(errorWords(e));
+        past.reload();
+      },
     );
   const startNew = (text = '') => {
     dispatch({ type: 'closed' });
@@ -103,13 +96,6 @@ export function ReaderApp() {
       />
     );
 
-  // a conversation enters the log with its first answer; until then the list shows it from here, as the way back to it
-  const talkId = talk.id ?? (talk.turns.length ? 'running' : null);
-  const logged = past.data?.talks ?? [];
-  const talks =
-    talkId && !logged.some((c) => c.conversation_id === talkId)
-      ? [{ conversation_id: talkId, title: talk.turns[0]!.question, last: '', count: 0 }, ...logged]
-      : logged;
   const current = places.includes(place) ? place : 'ask';
   return (
     <>
@@ -135,41 +121,19 @@ export function ReaderApp() {
           }),
           onSettings: () => go('settings'),
         }}
-        list={(close) =>
-          talks.length > 0 && (
-            <SideNavGroup label="지난 대화">
-              {talks.map((c) => (
-                <SideNavItem
-                  key={c.conversation_id}
-                  current={current === 'ask' && c.conversation_id === talkId}
-                  meta={
-                    c.count
-                      ? `${dayOf(c.last)} · 질문 ${c.count}개`
-                      : isRunning(talk)
-                        ? '답을 쓰는 중'
-                        : '방금 물음'
-                  }
-                  title={c.title}
-                  onClick={() => {
-                    close();
-                    // the open conversation goes on as it is, with the documents its questions found
-                    if (c.conversation_id !== talkId)
-                      void readerApi.get_conversation({ conversation_id: c.conversation_id }).then(
-                        ({ entries }) => dispatch({ type: 'opened', entries }),
-                        (e) => {
-                          setNotice(errorWords(e));
-                          past.reload();
-                        },
-                      );
-                    go('ask');
-                  }}
-                >
-                  {c.title}
-                </SideNavItem>
-              ))}
-            </SideNavGroup>
-          )
-        }
+        list={(close) => (
+          <ConversationList
+            talk={talk}
+            logged={past.data?.talks ?? []}
+            shown={current === 'ask'}
+            onOpen={(conversation_id) => {
+              close();
+              // the open conversation goes on as it is, with the documents its questions found
+              if (conversation_id) openPast(conversation_id);
+              go('ask');
+            }}
+          />
+        )}
       >
         {(error || notice) && (
           <Banner type="warn" hasAction="false" onDismiss={() => setNotice(null)}>
