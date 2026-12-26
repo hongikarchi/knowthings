@@ -164,6 +164,16 @@ export function targetOf(
   };
 }
 
+/** What a pressed citation opens; nothing when the answer does not name its source. */
+export function citedTarget(
+  citation: Citation,
+  answer: { sources: Source[]; database_version: string },
+  found: RankedDocument[],
+): PassageTarget | null {
+  const source = answer.sources.find((s) => s.number === citation.source);
+  return source ? targetOf(source.doc_id, found, citation, answer.database_version) : null;
+}
+
 /** Prefer a quote when opening a source from the document list. */
 export function citationFrom(
   doc_id: number,
