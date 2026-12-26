@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { BackNavigation } from '../../components/back-navigation/BackNavigation';
 import { Button } from '../../components/button/Button';
 import { ErrorState } from '../../components/error-state/ErrorState';
-import { FileTable, projectFiles } from '../../components/file-table/FileTable';
+import { FileTable } from '../../components/file-table/FileTable';
 import { KeyValueList } from '../../components/key-value-list/KeyValueList';
 import { PageHeader } from '../../components/page-header/PageHeader';
 import { PassagePanel } from '../../components/passage-panel/PassagePanel';
 import { Spinner } from '../../components/spinner/Spinner';
 import { Workspace } from '../../components/workspace/Workspace';
+import { allPages } from '../../lib/all-pages';
 import { readerApi } from '../../lib/reader-api';
 import { uiIcon } from '../../lib/ui/react';
 import { useLoaded } from '../../lib/use-loaded';
@@ -23,16 +24,16 @@ export function ProjectDetail({ id, onAsk }: ProjectDetailProps) {
     () =>
       Promise.all([
         readerApi.get_project({ project_id: id }),
-        projectFiles((cursor) =>
+        allPages('files', (cursor) =>
           readerApi.list_project_files({ project_id: id, cursor, limit: 200 }),
         ),
       ]),
     [id],
   );
-  const [project, list] = data ?? [];
+  const [project, files] = data ?? [];
   const [openId, open] = useState<number | null>(null);
   const nameOf = (doc_id: number) =>
-    list?.files.find((f) => f.doc_ids.includes(doc_id))?.name ?? '문서 보기';
+    files?.find((f) => f.doc_ids.includes(doc_id))?.name ?? '문서 보기';
   return (
     <Workspace
       label="문서"
@@ -57,7 +58,7 @@ export function ProjectDetail({ id, onAsk }: ProjectDetailProps) {
         </div>
         {error && <ErrorState cause={error}>프로젝트를 열지 못했습니다.</ErrorState>}
         {!data && !error && <Spinner label="true">프로젝트를 여는 중</Spinner>}
-        {project && list && (
+        {project && files && (
           <>
             <PageHeader
               line={
@@ -101,7 +102,7 @@ export function ProjectDetail({ id, onAsk }: ProjectDetailProps) {
             </section>
             <section className="kt-part">
               <h2>파일</h2>
-              <FileTable files={list.files} openId={openId} onOpen={open} />
+              <FileTable files={files} openId={openId} onOpen={open} />
             </section>
           </>
         )}
