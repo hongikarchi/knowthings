@@ -36,7 +36,7 @@ export function keeperApi(home: string, call: Call) {
         await configure();
         return input;
       case 'open_file':
-        return openFile(call, input);
+        return openFile(call, input, settings.publish_folder);
       case 'list_bad_answers':
       case 'list_candidates':
       case 'update_bad_answer':
