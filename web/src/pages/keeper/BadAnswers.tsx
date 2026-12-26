@@ -10,10 +10,11 @@ import { MaterialPanel, materialLabel } from '../../components/material-panel/Ma
 import { PageHeader } from '../../components/page-header/PageHeader';
 import { Spinner } from '../../components/spinner/Spinner';
 import { Workspace } from '../../components/workspace/Workspace';
-import { targetOf, type PassageTarget } from '../../lib/conversation';
+import { citedTarget, targetOf } from '../../lib/conversation';
 import { keeperApi } from '../../lib/keeper-api';
 import type { QuestionEntry } from '../../lib/reader-types';
 import { errorWords, useLoaded } from '../../lib/use-loaded';
+import { useTarget } from '../../lib/use-target';
 import { statusWords, timeWords } from '../../lib/words';
 
 export interface BadAnswersProps {
@@ -74,14 +75,9 @@ function Open({
     () => keeperApi.list_candidates({ question_id: entry.question_id }),
     [entry.question_id],
   );
-  const [target, setTarget] = useState<PassageTarget | null>(null);
-  const [request, setRequest] = useState(0);
+  const { target, request, open, back } = useTarget();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const open = (next: PassageTarget | null) => {
-    setTarget(next);
-    setRequest((n) => n + 1);
-  };
   const resolve = async (doc_id: number | null) => {
     setSaving(true);
     try {
@@ -110,7 +106,7 @@ function Open({
           onOpen={(doc_id) =>
             open(targetOf(doc_id, found, null, candidates.data?.database_version))
           }
-          onBack={() => setTarget(null)}
+          onBack={back}
           onClose={close}
           load={keeperApi.get_document}
           open={keeperApi.open_file}
@@ -130,8 +126,8 @@ function Open({
             <AnswerView
               sentences={entry.sentences}
               onCite={(c) => {
-                const source = entry.sources.find((s) => s.number === c.source);
-                if (source) open(targetOf(source.doc_id, found, c, entry.database_version));
+                const cited = citedTarget(c, entry, found);
+                if (cited) open(cited);
               }}
             />
           ) : (

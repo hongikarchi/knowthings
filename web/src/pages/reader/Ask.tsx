@@ -15,6 +15,7 @@ import { Workspace } from '../../components/workspace/Workspace';
 import {
   isRunning,
   citationFrom,
+  citedTarget,
   shownDocuments,
   targetOf,
   type Conversation,
@@ -25,6 +26,7 @@ import { readerApi } from '../../lib/reader-api';
 import type { Connection, DatabaseState, Rating } from '../../lib/reader-types';
 import { uiIcon } from '../../lib/ui/react';
 import { go } from '../../lib/use-route';
+import { useTarget } from '../../lib/use-target';
 import './Ask.css';
 
 const steps = [
@@ -60,13 +62,12 @@ export function Ask(props: AskProps) {
   const last = talk.turns.at(-1);
   const end = useRef<HTMLElement>(null);
   /** The question the right column follows, the newest when none was picked, and the document open in it. */
-  const [picked, setPicked] = useState<{ key: string; target: PassageTarget | null } | null>(null);
-  const [request, setRequest] = useState(0);
-  const followed = talk.turns.find((t) => t.key === picked?.key) ?? last;
-  const target = followed?.key === picked?.key ? (picked?.target ?? null) : null;
+  const [picked, setPicked] = useState<string | null>(null);
+  const { target, request, open } = useTarget();
+  const followed = talk.turns.find((t) => t.key === picked) ?? last;
   const pick = (key: string, next: PassageTarget | null) => {
-    setPicked({ key, target: next });
-    setRequest((n) => n + 1);
+    setPicked(key);
+    open(next);
   };
   const ask = (question: string, widen?: Turn) => {
     setPicked(null);
@@ -110,7 +111,7 @@ export function Ask(props: AskProps) {
         ((close) => (
           <MaterialPanel
             material={materialOf(followed)}
-            target={target}
+            target={followed.key === picked ? target : null}
             onOpen={(doc_id) =>
               pick(
                 followed.key,
@@ -214,8 +215,8 @@ function TurnView({ turn, ref, followUp, busy, followed, onPick, onAsk, onRate }
           <AnswerView
             sentences={answer.sentences}
             onCite={(c) => {
-              const source = answer.sources.find((s) => s.number === c.source);
-              if (source) onPick(targetOf(source.doc_id, found, c, answer.database_version));
+              const cited = citedTarget(c, answer, found);
+              if (cited) onPick(cited);
             }}
           />
         )}
