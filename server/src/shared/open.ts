@@ -3,6 +3,7 @@ import { stat } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import type { Call } from './core.ts';
 import { noServer, badInput } from './contracts.ts';
+import { validPart, validServer } from './names.ts';
 
 const powershell = ['-NoProfile', '-NonInteractive', '-Command'];
 
@@ -29,10 +30,6 @@ export async function publicationUNC(publication: string | undefined, lookup = d
   return remote.replace(/\\$/, '') + publication.slice(2);
 }
 
-function validPart(part: string) {
-  return part && !/[\x00-\x1f\\/:*?"<>|]|[. ]$/.test(part);
-}
-
 export function originalPath(
   publicationUNC: string,
   archivePath: string,
@@ -43,8 +40,7 @@ export function originalPath(
   const [server, ...publication] = unc.slice(2).replace(/\\$/, '').split('\\');
   if (
     !unc.startsWith('\\\\') ||
-    !/^[\p{L}\p{N}_.-]+$/u.test(server) ||
-    !validPart(server) ||
+    !validServer(server) ||
     !publication.length ||
     !publication.every(validPart)
   )
