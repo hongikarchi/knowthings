@@ -2,7 +2,7 @@
 
 use anyhow::{Context, Result, bail, ensure};
 use rusqlite::{Connection, OptionalExtension, Params, params};
-use search::{question::nospace, reader::SearchResult};
+use search::{question::nospace, reader::SearchResult, store::Store};
 use serde_json::{Value, json};
 
 fn rows(db: &Connection, sql: &str, args: impl Params) -> Result<Vec<Value>> {
@@ -15,13 +15,14 @@ fn one(db: &Connection, sql: &str, args: impl Params) -> Result<Value> {
     rows(db, sql, args)?.pop().context("not_found")
 }
 
-pub fn query(db: &Connection, version: &str, op: &str, input: &Value) -> Result<Value> {
+pub fn query(store: &dyn Store, version: &str, op: &str, input: &Value) -> Result<Value> {
+    let db = store.catalogue();
     let id = |k: &str| input[k].as_i64().context("bad_input");
     match op {
-        "get_document" => document(db, version, id("doc_id")?, input),
+        "get_document" => document(store, version, id("doc_id")?, input),
         "check_quote" => {
             let quote = input["quote"].as_str().filter(|s| !s.is_empty()).context("bad_input")?;
-            let text = document_text(db, id("doc_id")?)?;
+            let text = store.document_text(id("doc_id")?)?;
             // Include overlapping occurrences and matches that cross passage boundaries.
             let matches: Vec<_> = text
                 .char_indices()
@@ -83,29 +84,8 @@ fn copies(db: &Connection, doc_id: i64) -> Result<Value> {
     )
 }
 
-pub fn document_text(db: &Connection, doc_id: i64) -> Result<String> {
-    db.query_row(
-        "SELECT (SELECT coalesce(group_concat(p.text,'' ORDER BY start_byte),'')
-         FROM passage_place JOIN passage p USING(passage_id) WHERE text_id=d.text_id)
-         FROM document d WHERE d.doc_id=?1",
-        [doc_id],
-        |r| r.get(0),
-    )
-    .optional()?
-    .context("not_found")
-}
-
-/// Where a document first holds a passage, in bytes of its text.
-pub fn start_byte(db: &Connection, doc_id: i64, passage_id: i64) -> Result<usize> {
-    Ok(db
-        .prepare_cached(
-            "SELECT min(start_byte) FROM passage_place
-            WHERE passage_id=?2 AND text_id=(SELECT text_id FROM document WHERE doc_id=?1)",
-        )?
-        .query_row([doc_id, passage_id], |r| r.get(0))?)
-}
-
-fn document(db: &Connection, version: &str, doc_id: i64, input: &Value) -> Result<Value> {
+fn document(store: &dyn Store, version: &str, doc_id: i64, input: &Value) -> Result<Value> {
+    let db = store.catalogue();
     if let Some(v) = input.get("database_version") {
         ensure!(v == version, "not_found");
     }
@@ -134,7 +114,7 @@ fn document(db: &Connection, version: &str, doc_id: i64, input: &Value) -> Resul
     let start = input["start_byte"].as_u64().unwrap_or_default() as usize;
     let bytes = details["byte_count"].as_u64().context("byte_count")? as usize;
     let end = (input["end_byte"].as_u64().unwrap_or(bytes as u64) as usize).min(bytes);
-    let text = if end == 0 { String::new() } else { document_text(db, doc_id)? };
+    let text = if end == 0 { String::new() } else { store.document_text(doc_id)? };
     let text = text.get(start..end).context("bad_input")?;
     doc.as_object_mut().unwrap().append(details.as_object_mut().unwrap());
     doc["database_version"] = version.into();
@@ -242,7 +222,8 @@ fn files(db: &Connection, version: &str, project_id: i64, input: &Value) -> Resu
     Ok(json!({"files": files, "next_cursor": next}))
 }
 
-pub fn ranked(db: &Connection, version: &str, result: &SearchResult, read_up_to: &str) -> Result<Value> {
+pub fn ranked(store: &dyn Store, version: &str, result: &SearchResult, read_up_to: &str) -> Result<Value> {
+    let db = store.catalogue();
     let mut documents = Vec::new();
     for group in result.picked.chunk_by(|a, b| a.doc_id == b.doc_id) {
         let id = group[0].doc_id;
@@ -253,10 +234,8 @@ pub fn ranked(db: &Connection, version: &str, result: &SearchResult, read_up_to:
         let passages = group
             .iter()
             .map(|p| {
-                let text: String = db
-                    .prepare_cached("SELECT text FROM passage WHERE passage_id=?1")?
-                    .query_row([p.passage_id], |r| r.get(0))?;
-                let start = start_byte(db, id, p.passage_id)?;
+                let text = store.passage_text(p.passage_id)?;
+                let start = store.start_byte(id, p.passage_id)?;
                 Ok(json!({"start_byte": start, "byte_length": text.len(), "text": text}))
             })
             .collect::<Result<Vec<_>>>()?;
@@ -282,12 +261,13 @@ pub fn ranked(db: &Connection, version: &str, result: &SearchResult, read_up_to:
 #[cfg(test)]
 mod tests {
     use super::*;
+    use search::store::WorkingDatabase;
 
-    fn sample() -> Result<Connection> {
+    fn sample() -> Result<WorkingDatabase> {
         let db = Connection::open_in_memory()?;
         db.execute_batch(include_str!("../../../contracts/database.sql"))?;
         db.execute_batch(
-            r"INSERT INTO meta VALUES('archive_root','\\sample\archive');
+            r"INSERT INTO meta VALUES('layout_version','2'),('archive_root','\\sample\archive');
           INSERT INTO project(project_id,folder_name,name,start_month) VALUES
             (1,'A','Blue Hall','2024-01'),(2,'B','Beta','2025-02');
           INSERT INTO project_alias VALUES('하늘','하 늘',1,'name');
@@ -304,7 +284,7 @@ mod tests {
           INSERT INTO card VALUES(1,1,'모양','별');
           INSERT INTO card_source VALUES(1,11);",
         )?;
-        Ok(db)
+        WorkingDatabase::new(db)
     }
 
     #[test]
@@ -335,21 +315,21 @@ mod tests {
     #[test]
     fn projects_and_files_retain_their_sources() -> Result<()> {
         let db = sample()?;
-        assert_eq!(projects(&db, "")?["projects"][0]["project_id"], 2);
-        assert_eq!(projects(&db, "하늘")?["projects"][0]["project_id"], 1);
-        let p = project(&db, 1)?;
+        assert_eq!(projects(db.catalogue(), "")?["projects"][0]["project_id"], 2);
+        assert_eq!(projects(db.catalogue(), "하늘")?["projects"][0]["project_id"], 1);
+        let p = project(db.catalogue(), 1)?;
         assert_eq!(p["files"], json!({"files": 3, "read": 2, "not_read": {"empty": 1}}));
         assert_eq!(p["cards"][0]["doc_ids"], json!([11]));
-        let page = files(&db, "v1", 1, &json!({"limit": 2}))?;
+        let page = files(db.catalogue(), "v1", 1, &json!({"limit": 2}))?;
         let path = json!({"path": r"\\sample\archive\A\a.txt"});
         assert_eq!(query(&db, "v1", "get_file", &path)?, page["files"][0]);
         assert_eq!(page["files"][0]["doc_ids"], json!([11]));
         let request = json!({"cursor": page["next_cursor"]});
-        let last = files(&db, "v1", 1, &request)?;
+        let last = files(db.catalogue(), "v1", 1, &request)?;
         assert_eq!(last["files"][0]["reason"], "empty");
         assert!(last["next_cursor"].is_null());
-        assert!(files(&db, "v2", 1, &request).is_err());
-        assert!(files(&db, "v1", 2, &request).is_err());
+        assert!(files(db.catalogue(), "v2", 1, &request).is_err());
+        assert!(files(db.catalogue(), "v1", 2, &request).is_err());
         Ok(())
     }
 }

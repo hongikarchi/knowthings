@@ -3,9 +3,9 @@ use crate::{
     session::{Limit, Session},
 };
 use anyhow::{Context, Result, ensure};
-use rusqlite::Connection;
 use search::answer::{CORRECTION, MORE_RULE, Quote, WIDEN};
 use search::reader::{Reader, SearchResult, same_passage};
+use search::store::Store;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -43,12 +43,12 @@ fn add(input: &mut String, places: &mut HashMap<String, Place>, place: Place) {
     places.insert(key, place);
 }
 
-fn sources(reader: &Reader, ranked: &Value) -> (String, HashMap<String, Place>) {
+fn sources(reader: &Reader, ranked: &Value) -> Result<(String, HashMap<String, Place>)> {
     let mut input = String::new();
     let mut places = HashMap::new();
     for doc in ranked["documents"].as_array().unwrap() {
         let id = doc["doc_id"].as_i64().unwrap();
-        input.push_str(&reader.header(id));
+        input.push_str(&reader.header(id)?);
         for p in doc["passages"].as_array().unwrap() {
             add(
                 &mut input,
@@ -61,7 +61,7 @@ fn sources(reader: &Reader, ranked: &Value) -> (String, HashMap<String, Place>) 
             );
         }
     }
-    (input, places)
+    Ok((input, places))
 }
 
 fn draft(v: Value, places: &HashMap<String, Place>) -> Result<Draft> {
@@ -90,7 +90,7 @@ fn locate(p: &Place, quote: &str, doc: &str) -> Option<usize> {
 }
 
 fn checked(
-    db: &Connection,
+    store: &dyn Store,
     session: &mut Session,
     limit: &Limit,
     mut d: Draft,
@@ -102,7 +102,7 @@ fn checked(
     for q in d.sentences.iter_mut().flat_map(|s| &mut s.citations) {
         let p = &places[&q.source];
         if let std::collections::hash_map::Entry::Vacant(e) = docs.entry(p.doc) {
-            e.insert(catalog::document_text(db, p.doc)?);
+            e.insert(store.document_text(p.doc)?);
         }
         if let Some(text) = &q.text
             && locate(p, text, &docs[&p.doc]).is_none()
@@ -134,7 +134,7 @@ fn checked(
                 Some(i) => i + 1,
                 None => {
                     ensure!(sources.len() < max_sources, "too many sources");
-                    let mut source = catalog::reference(db, p.doc)?;
+                    let mut source = catalog::reference(store.catalogue(), p.doc)?;
                     source["number"] = json!(sources.len() + 1);
                     sources.push(source);
                     sources.len()
@@ -167,7 +167,7 @@ fn write(
     found: &SearchResult,
     ranked: &Value,
 ) -> Result<(Draft, HashMap<String, Place>)> {
-    let (mut input, mut places) = sources(&database.reader.lock().unwrap(), ranked);
+    let (mut input, mut places) = sources(&database.reader.lock().unwrap(), ranked)?;
     if let Some(f) = &found.project_facts {
         input.push_str(&format!("Project context (cite the document passages): {f}\n"));
     }
@@ -180,7 +180,6 @@ fn write(
         let mut more = String::new();
         {
             let reader = database.reader.lock().unwrap();
-            let db = database.connection()?;
             let mut seen = Vec::new();
             for key in &d.more {
                 let Some(doc) = places.get(key).map(|p| p.doc) else { continue };
@@ -188,16 +187,16 @@ fn write(
                     continue;
                 }
                 seen.push(doc);
-                more.push_str(&reader.header(doc));
+                more.push_str(&reader.header(doc)?);
                 for pid in found.next.get(&doc).into_iter().flatten() {
-                    let start = catalog::start_byte(&db, doc, *pid)?;
+                    let start = reader.store.start_byte(doc, *pid)?;
                     add(
                         &mut more,
                         &mut places,
                         Place {
                             doc,
                             start,
-                            text: reader.passage_text(*pid)?,
+                            text: reader.store.passage_text(*pid)?,
                         },
                     );
                 }
@@ -266,7 +265,7 @@ pub fn answer(database: &Database, session: &mut Session, limit: &Limit, turn: &
         let program = session.program();
         if d.found {
             progress(json!({"step":"check"}));
-            let (sentences, sources) = checked(&database.connection()?, session, limit, d, &places)?;
+            let (sentences, sources) = checked(&database.store()?, session, limit, d, &places)?;
             if limit.check().is_ok() {
                 answer["status"] = json!("answered");
                 answer["sentences"] = json!(sentences);
@@ -307,6 +306,7 @@ pub fn answer(database: &Database, session: &mut Session, limit: &Limit, turn: &
 #[cfg(test)]
 mod tests {
     use super::*;
+    use search::store::WorkingDatabase;
     #[test]
     fn a_shared_passage_is_written_once() {
         let (mut input, mut places) = (String::new(), HashMap::new());
@@ -319,10 +319,11 @@ mod tests {
 
     #[test]
     fn removes_inexact_quote_without_losing_the_passage() -> Result<()> {
-        let db = Connection::open_in_memory()?;
+        let db = rusqlite::Connection::open_in_memory()?;
         db.execute_batch(include_str!("../../../contracts/database.sql"))?;
         db.execute_batch(
-            "INSERT INTO file VALUES(1,NULL,'sky.txt','','sky.txt','txt',7,'2026-01-01T00:00:00Z','read',NULL,NULL,NULL);
+            "INSERT INTO meta VALUES('layout_version','2');
+            INSERT INTO file VALUES(1,NULL,'sky.txt','','sky.txt','txt',7,'2026-01-01T00:00:00Z','read',NULL,NULL,NULL);
             INSERT INTO document_text VALUES(1,3,7);
             INSERT INTO document VALUES(1,1,NULL,NULL,NULL,NULL,'txt',NULL,1,1,NULL);
             INSERT INTO passage VALUES(1,'별 빛');
@@ -347,7 +348,7 @@ mod tests {
             until: std::time::Instant::now(),
             cancelled: false.into(),
         };
-        let (sentences, sources) = checked(&db, &mut Session::default(), &expired, d, &places)?;
+        let (sentences, sources) = checked(&WorkingDatabase::new(db)?, &mut Session::default(), &expired, d, &places)?;
         assert_eq!(sources.len(), 1);
         assert_eq!(sentences[0]["checked"], false);
         assert!(sentences[0]["citations"][0]["quote"].is_null());

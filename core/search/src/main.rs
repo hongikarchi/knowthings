@@ -4,10 +4,10 @@ mod session;
 mod turn;
 
 use anyhow::{Context, Result, ensure};
-use rusqlite::{Connection, OpenFlags};
 use search::{
     reader::{Reader, SearchResult},
     settings::Settings,
+    store::{Store, WorkingDatabase},
 };
 use serde_json::{Value, json};
 use session::{Limit, Session};
@@ -26,20 +26,16 @@ struct Database {
     reader: Mutex<Reader>,
 }
 
-fn connection(path: &Path) -> Result<Connection> {
-    Ok(Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?)
-}
-
 impl Database {
     fn open(input: &Value) -> Result<(Self, Value)> {
         let path = PathBuf::from(input["database_file"].as_str().context("bad_input")?);
         let version = path.file_name().and_then(|x| x.to_str()).context("bad_input")?.to_owned();
         let build = PathBuf::from(std::env::var_os("KNOWTHINGS_BUILD").context("missing build")?);
-        let db = connection(&path)?;
-        let built: String = db.query_row("SELECT value FROM meta WHERE key='built_at'", [], |r| r.get(0))?;
+        let store = WorkingDatabase::open(&path)?;
+        let built: String = store.catalogue().query_row("SELECT value FROM meta WHERE key='built_at'", [], |r| r.get(0))?;
         let model = Path::new(input["model_file"].as_str().context("bad_input")?);
         let reader = Reader::open(
-            &path,
+            Box::new(store),
             &build.join("kiwi"),
             model,
             &build.join("model/tokenizer.json"),
@@ -55,15 +51,16 @@ impl Database {
             state,
         ))
     }
-    fn connection(&self) -> Result<Connection> {
-        connection(&self.path)
+    /// The same version once more, for a request beside a running search.
+    fn store(&self) -> Result<WorkingDatabase> {
+        WorkingDatabase::open(&self.path)
     }
     fn search(&self, question: &str, terms: &[String]) -> Result<(SearchResult, Value)> {
-        let db = self.connection()?;
-        let year = db.query_row("SELECT CAST(strftime('%Y','now','localtime') AS INTEGER)", [], |r| r.get(0))?;
         let mut reader = self.reader.lock().unwrap();
+        let year = "SELECT CAST(strftime('%Y','now','localtime') AS INTEGER)";
+        let year = reader.store.catalogue().query_row(year, [], |r| r.get(0))?;
         let result = reader.search_wider(question, terms, year)?;
-        let out = catalog::ranked(&db, &self.version, &result, &reader.read_up_to)?;
+        let out = catalog::ranked(&*reader.store, &self.version, &result, &reader.read_up_to)?;
         Ok((result, out))
     }
 }
@@ -258,9 +255,9 @@ fn main() {
                     {
                         let (name, path) = previous.context("not_found")?;
                         ensure!(version == name && path.is_file(), "not_found");
-                        return catalog::query(&connection(&path)?, version, &op, &input);
+                        return catalog::query(&WorkingDatabase::open(&path)?, version, &op, &input);
                     }
-                    catalog::query(&db.connection()?, &db.version, &op, &input)
+                    catalog::query(&db.store()?, &db.version, &op, &input)
                 };
                 finish(&id, &op, read())
             });

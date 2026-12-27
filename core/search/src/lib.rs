@@ -4,3 +4,4 @@ pub mod answer;
 pub mod question;
 pub mod reader;
 pub mod settings;
+pub mod store;
