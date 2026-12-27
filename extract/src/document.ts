@@ -15,12 +15,13 @@ export function addPage(doc: Document, page: Document) {
   for (const flag of page.flags) if (!doc.flags.includes(flag)) doc.flags.push(flag)
 }
 
-export function isResourceFork(path: string) {
-  return path.split(/[\\/]/).some(part => /^(\._|__MACOSX$|\.AppleDouble$)/i.test(part))
+// macOS resource forks and Office lock files.
+export function isSidecar(path: string) {
+  return path.split(/[\\/]/).some(part => /^(\._|~\$|__MACOSX$|\.AppleDouble$)/i.test(part))
 }
 
 export function skipReason(path: string, kind: string) {
-  if (isResourceFork(path)) return 'no_reader'
+  if (isSidecar(path)) return 'no_reader'
   if (/^(3dm|skp|max|rvt|blend|obj|fbx|3ds|ifc|stl|dae|rhl|glb|gltf)$/.test(kind)) return 'model'
   if (/^(hwp|hwpx|pdf|docx?|xlsx?|pptx|eml|dwg)$/.test(kind)) return null
   if (!/^(jpe?g|png|tiff?|gif|bmp|webp|heic|avif)$/.test(kind)) return 'no_reader'

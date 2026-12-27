@@ -23,6 +23,11 @@ test('only document images qualify for recognition', () => {
   assert.equal(skipReason('도면.3dm', '3dm'), 'model')
 })
 
+test('the lock file of an open document is not a document', () => {
+  assert.equal(skipReason('회의록/~$회의.docx', 'docx'), 'no_reader')
+  assert.equal(skipReason('회의록/회의~$.docx', 'docx'), null)
+})
+
 test('half a character does not break the line', () => {
   assert.equal(toLine({ id: 1, documents: [{ text: '회의\ud83d' }] }), '{"id":1,"documents":[{"text":"회의\ufffd"}]}\n')
 })
@@ -115,4 +120,23 @@ test('keeps a long scan, preserves pages of a stalled attachment and restarts', 
   assert.match(part.text, /Moon report page 63/)
   assert.ok(part.flags.includes('partial'))
   assert.equal(large.reason, 'too_large')
+})
+
+test('a picture without text is empty, and one named pdf is read as a picture', async t => {
+  const folder = mkdtempSync(join(tmpdir(), 'scan-'))
+  t.after(() => rmSync(folder, { recursive: true }))
+  const drawn = await sharp({ text: { text: 'Moon report', font: 'sans 40', rgba: true } }).png().toBuffer()
+  const blank = await sharp({ create: { width: 90, height: 60, channels: 3, background: 'white' } }).png().toBuffer()
+  const gif = await sharp(drawn).gif().toBuffer()
+  const files = { 'blank.png': blank, 'blank.pdf': blank, 'drawn.pdf': drawn, 'cut.gif': gif.subarray(0, 60) }
+  for (const [name, data] of Object.entries(files)) writeFileSync(join(folder, name), data)
+  const input = Object.keys(files).map((name, id) => JSON.stringify({ id, path: join(folder, name) })).join('\n') + '\n'
+  const output = execFileSync(process.execPath, ['--import', './tests/slow-ocr.ts', 'src/main.ts'],
+    { input, encoding: 'utf8', timeout: 30000 })
+  const results = output.trimEnd().split('\n').map(line => JSON.parse(line))
+  for (const result of results) assert.ok(validate(result), JSON.stringify(validate.errors))
+  assert.deepEqual(results.map(r => r.reason), ['empty', 'empty', null, 'error'])
+  const [document] = results[2].documents
+  assert.equal(document.kind, 'png')
+  assert.match(document.text, /Moon report page 1/)
 })

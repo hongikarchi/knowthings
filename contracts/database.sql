@@ -89,7 +89,8 @@ CREATE TABLE card_source (
 ) WITHOUT ROWID;
 
 -- Every file of the archive, read or not, and the shared budget and schedule spreadsheet.
--- macOS resource forks (`.AppleDouble`, `__MACOSX`, `._*`) are skipped by path and have no row.
+-- macOS resource forks (`.AppleDouble`, `__MACOSX`, `._*`) and Office lock files (`~$*`) are
+-- skipped by path and have no row.
 CREATE TABLE file (
   file_id        INTEGER PRIMARY KEY,         -- stable hash of `path`
   project_id     INTEGER REFERENCES project,  -- NULL outside any project folder

@@ -10,7 +10,8 @@ export function parse(input: Buffer, options: ParseOptions) {
   if (options.ocr !== true) return original(input, options)
   return original(input, {
     ...options,
-    ocr: async () => {
+    ocr: async image => {
+      if (image.length < 500) return '' // nothing is drawn on it
       if (++pages === 64) await new Promise(() => {})
       await wait(75)
       return 'Moon report page ' + pages

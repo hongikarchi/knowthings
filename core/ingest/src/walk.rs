@@ -11,7 +11,7 @@ use rayon::prelude::*;
 use regex::Regex;
 use rusqlite::{Connection, params};
 
-use crate::bundle::is_resource_fork;
+use crate::bundle::is_sidecar;
 
 pub struct Scan {
     pub root: PathBuf,
@@ -115,7 +115,7 @@ fn sources(folders: &[PathBuf], common: &Path) -> Result<Vec<(String, PathBuf)>>
             let server = if path.starts_with("//") { root(std::slice::from_ref(folder))? } else { common.to_owned() };
             let base = format!("{}/", slash(&server)?.trim_end_matches('/'));
             let relative = path.strip_prefix(&base).context("different archive roots")?.trim_end_matches('/');
-            ensure!(!relative.is_empty() && !is_resource_fork(relative), "invalid archive folder");
+            ensure!(!relative.is_empty() && !is_sidecar(relative), "invalid archive folder");
             Ok((format!("{relative}/"), server))
         })
         .collect()
@@ -188,7 +188,7 @@ fn visit(root: &Path, folder: &str, result: &Mutex<Scan>, gate: &Mutex<bool>, to
         ensure!(!*gate.lock().unwrap(), "stopped");
         let item = item?;
         let name = item.file_name().into_string().ok().context("invalid filename")?;
-        if is_resource_fork(&name) || (!folder.contains('/') && name.eq_ignore_ascii_case("#recycle")) {
+        if is_sidecar(&name) || (!folder.contains('/') && name.eq_ignore_ascii_case("#recycle")) {
             continue;
         }
         // On Windows this uses FindFirstFile/FindNextFile data without another share call.
@@ -398,6 +398,7 @@ mod tests {
             fs::write(folder.join(skip).join("ignore.txt"), "skip")?;
         }
         fs::write(folder.join("._fork"), "skip")?;
+        fs::write(folder.join("~$plans.docx"), "skip")?;
         fs::write(folder.join("plans.txt"), "123")?;
         fs::write(share.join("root.txt"), "hello")?;
         let gate = Mutex::new(false);

@@ -39,7 +39,7 @@ pub fn log_failure(step: &str, err: &anyhow::Error) {
 }
 
 
-use bundle::{ProjectSource, date_of, doc_text, is_resource_fork, reason_of, read_project};
+use bundle::{ProjectSource, date_of, doc_text, is_sidecar, reason_of, read_project};
 
 static CODE_PREFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d{2,4}[\-_ ]*").unwrap());
 static EXT_SUFFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\.[A-Za-z0-9]{1,5}$").unwrap());
@@ -281,7 +281,7 @@ fn process_project(bundle_dir: &Path, slug: &str, analyzer: &Analyzer) -> Result
     let mut seen = std::collections::HashSet::new();
     for (d, read) in src.body_docs.iter().map(|d| (d, true)).chain(src.ledger_docs.iter().map(|d| (d, false))) {
         let Some(key) = d.get("key") else { continue };
-        if is_resource_fork(key) || !seen.insert(key.clone()) {
+        if is_sidecar(key) || !seen.insert(key.clone()) {
             continue;
         }
         let path = key.replace('\\', "/");
