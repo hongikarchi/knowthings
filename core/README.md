@@ -62,6 +62,14 @@ core/target-gpu/release/ingest.exe convert <old>\working.sqlite <old>\cache.sqli
 Then put the new `working.sqlite` and `cache.sqlite` in the build folder in place of the old pair.
 Text and vectors come from the old database. The next update embeds the passages left without a vector.
 
+To give them their vectors without an update, fill the build folder, which must hold `model` too. A
+second database of the same layout and model gives those it has for the same text and is only read;
+the graphics card computes the rest. A stopped run goes on where it was:
+
+```powershell
+core/target-gpu/release/ingest.exe fill-vectors <build folder> [<other>\working.sqlite]
+```
+
 The GPU integration test uses made-up files. From `core`, set `KNOWTHINGS_TEST_MODELS` to the
 absolute path of the local model folder containing `kiwi` and `model` on the worktree volume, then run
 `cargo test --release --target-dir target-gpu -p ingest --features gpu --test keeper resume_with_real_models`.
