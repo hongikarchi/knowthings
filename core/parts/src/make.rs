@@ -29,7 +29,9 @@ use crate::words::{self, Layer};
 use crate::{ModelFile, catalogue};
 
 const BLOCK: usize = 262_144;
-const CATALOGUE_BLOCK: usize = 65_536;
+const LISTS_BLOCK: usize = 65_536;
+/// Of the parts from which a question needs a few bytes here and there.
+const SMALL_BLOCK: usize = 16_384;
 /// Vectors, evenly spread, that the mean and the centres are taken from.
 const SAMPLE: usize = 80_000;
 /// Codes or texts that are read at a time.
@@ -461,21 +463,22 @@ impl Maker<'_> {
 
     /// A part with one entry of a fixed size per passage: the full blocks of the base stay, its last
     /// one is filled up with what is new.
-    fn grow(&mut self, name: &str, packing: Packing, new: &[u8]) -> Result<()> {
+    fn grow(&mut self, name: &str, mut size: usize, packing: Packing, new: &[u8]) -> Result<()> {
         let (mut blocks, mut tail, mut bytes) = (Vec::new(), Vec::new(), new.len() as u64);
         if let Some(base) = self.base {
             let part = base.version.part(name)?;
             blocks = base.version.of(part).to_vec();
+            size = base.version.head.parts[part].block as usize;
             bytes += base.version.head.parts[part].bytes;
-            if base.version.head.parts[part].bytes % BLOCK as u64 != 0 {
+            if base.version.head.parts[part].bytes % size as u64 != 0 {
                 tail = self.folder.block(&base.version, part, blocks.len() - 1)?;
                 blocks.pop();
             }
         }
         let all: Cow<[u8]> = if tail.is_empty() { new.into() } else { [&tail, new].concat().into() };
         let level = (packing == Packing::Zstd).then_some(19);
-        blocks.extend(self.writer.put(level, &all.chunks(BLOCK).collect::<Vec<_>>())?);
-        self.add(name, BLOCK, packing, bytes, blocks);
+        blocks.extend(self.writer.put(level, &all.chunks(size).collect::<Vec<_>>())?);
+        self.add(name, size, packing, bytes, blocks);
         Ok(())
     }
 
@@ -487,8 +490,8 @@ impl Maker<'_> {
         }
         let projects = catalogue::sync(file.path(), &self.source.file, live)?;
         let bytes = fs::read(file.path())?;
-        let blocks = self.writer.put(Some(3), &bytes.chunks(CATALOGUE_BLOCK).collect::<Vec<_>>())?;
-        self.add("catalogue", CATALOGUE_BLOCK, Packing::Zstd, bytes.len() as u64, blocks);
+        let blocks = self.writer.put(Some(19), &bytes.chunks(SMALL_BLOCK).collect::<Vec<_>>())?;
+        self.add("catalogue", SMALL_BLOCK, Packing::Zstd, bytes.len() as u64, blocks);
         Ok(projects)
     }
 
@@ -509,9 +512,9 @@ impl Maker<'_> {
             }
         };
         let codes = Codes::read(source, &new, &mean, || self.writer.go())?;
-        self.grow("high", Packing::Raw, &codes.high)?;
-        self.grow("scale", Packing::Raw, &codes.scale)?;
-        self.grow("low", Packing::Raw, &codes.low)?;
+        self.grow("high", BLOCK, Packing::Raw, &codes.high)?;
+        self.grow("scale", BLOCK, Packing::Raw, &codes.scale)?;
+        self.grow("low", BLOCK, Packing::Raw, &codes.low)?;
 
         let first = count as usize - new.len();
         let members = |range: std::ops::Range<usize>| range.map(move |i| ((first + i) as u32, i));
@@ -575,7 +578,8 @@ impl Maker<'_> {
     fn texts(&mut self, numbers: &Numbers) -> Result<Vec<u32>> {
         let source = self.source;
         let lengths = numbers.new_passages.iter().map(|&p| source.passages[p as usize].bytes);
-        self.grow("passage-bytes", Packing::Zstd, &lengths.clone().flat_map(|b| b.to_le_bytes()).collect::<Vec<_>>())?;
+        let column: Vec<u8> = lengths.clone().flat_map(|b| b.to_le_bytes()).collect();
+        self.grow("passage-bytes", SMALL_BLOCK, Packing::Zstd, &column)?;
 
         let (mut starts, mut blocks, mut bytes) = (Vec::new(), Vec::new(), 0);
         let (mut open, mut first): (Vec<u8>, u32) = (Vec::new(), 0);
@@ -642,7 +646,7 @@ impl Maker<'_> {
             return Ok(());
         }
         let layer = self.layer(index, columns, number, from)?;
-        let block = if kind.is_empty() { CATALOGUE_BLOCK } else { words::BLOCK };
+        let block = if kind.is_empty() { LISTS_BLOCK } else { words::BLOCK };
         let (dictionary, lists) = (format!("{kind}dictionary-{keep}"), format!("{kind}lists-{keep}"));
         let bytes = layer.dictionary.iter().map(|b| b.len() as u64).sum();
         let blocks = self.writer.put(Some(19), &layer.dictionary)?;

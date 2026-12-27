@@ -20,6 +20,9 @@ use crate::store::{Found, Name, Nearest, Outline, Project, Store, Word};
 
 /// Bytes of f1 and f2 of a passage.
 const SCALE: usize = 4;
+/// Questions to the catalogue at the same time. While it arrives, each waits for the file server
+/// several times, so their number does not follow the processor's.
+const ASKED_AT_ONCE: usize = 16;
 
 pub struct Packed {
     view: View,
@@ -28,6 +31,7 @@ pub struct Packed {
     names: Vec<Layer>,
     /// Open catalogues that nobody asks right now.
     catalogues: Mutex<Vec<Catalogue>>,
+    asking: rayon::ThreadPool,
 }
 
 /// A layer of the word lists: its first number, its index, and the numbers of its two parts.
@@ -69,7 +73,8 @@ impl Packed {
             version.layers(kind).into_iter().map(layer).collect()
         };
         let (words, names) = (layers("")?, layers("names-")?);
-        Ok(Packed { first: Arc::new(first), words, names, catalogues: Mutex::default(), view })
+        let asking = rayon::ThreadPoolBuilder::new().num_threads(ASKED_AT_ONCE).build()?;
+        Ok(Packed { first: Arc::new(first), words, names, catalogues: Mutex::default(), asking, view })
     }
 
     pub fn version(&self) -> &str {
@@ -122,6 +127,11 @@ impl Packed {
         let answer = catalogue.ask(ask);
         self.catalogues.lock().unwrap().push(catalogue);
         answer
+    }
+
+    /// Asks for each of many, side by side.
+    pub fn each<T: Sync, R: Send>(&self, all: &[T], ask: impl Fn(&T) -> Result<R> + Sync) -> Result<Vec<R>> {
+        self.asking.install(|| all.par_iter().map(&ask).collect())
     }
 
     fn blocks(&self, part: usize) -> Result<Vec<parts::store::Data<'_>>> {
@@ -292,7 +302,7 @@ impl Store for Packed {
                 Ok(st.query_row([document], |r| Ok(Name { doc_id: r.get(0)?, file: r.get(1)?, date: r.get(2)? }))?)
             })
         };
-        documents.par_iter().map(name).collect()
+        self.each(documents, name)
     }
 
     fn facts(&self, project: u32) -> Result<String> {

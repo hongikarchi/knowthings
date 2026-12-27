@@ -156,7 +156,7 @@ A person can ask from the first minute. What a question does depends on what the
 |---|---|
 | The first part or the meaning model is still missing | waits for it, and the screen says what it waits for |
 | The first part is there, but the model takes longer than 12 seconds from the question on (a setting) | is answered with the documents found by words alone, and the answer says so. When the model is ready, the reader asks the same question again by itself and puts the new answer in place of the first |
-| The first part and the model | is searched in full steps. What has not arrived is read from the file server: the words of the question, the passages in the vector groups nearest to it (starting value 96 of 8,192 groups), and the names and texts of the documents that are picked. Once the high bits have arrived, they take the place of the groups |
+| The first part and the model | is searched in full steps. What has not arrived is read from the file server: the words of the question, the passages in the vector groups nearest to it (starting value 64 of 8,192 groups), and the names and texts of the documents that are picked. Once the high bits have arrived, they take the place of the groups |
 | A complete version | is searched on the PC alone. The office network is not needed, except for the question log and originals |
 
 - A question runs on one version from start to end, and so do its citations and the quote check. A new version, or a part that finishes arriving, counts from the next question on.

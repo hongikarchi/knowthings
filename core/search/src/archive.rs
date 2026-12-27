@@ -329,12 +329,17 @@ pub fn ranked(packed: &Packed, result: &SearchResult) -> Result<Value> {
     // The AI reads trimmed text. The API gives the untrimmed ranges in the original.
     let mut texts = packed.texts(&result.picked.iter().map(|p| p.passage).collect::<Vec<_>>())?.into_iter();
     let mut documents = Vec::new();
-    for group in result.picked.chunk_by(|a, b| a.document == b.document) {
-        let mut doc = reference(packed, group[0].document)?;
-        let starts = packed.starts(group[0].document)?;
+    let groups: Vec<_> = result.picked.chunk_by(|a, b| a.document == b.document).collect();
+    let named = packed.each(&groups, |group| {
+        let document = group[0].document;
+        let rest = || rayon::join(|| copies(packed, document), || packed.starts(document));
+        let (doc, (copies, starts)) = rayon::join(|| reference(packed, document), rest);
+        Ok((doc?, copies?, starts?))
+    })?;
+    for (group, (mut doc, copies, starts)) in groups.into_iter().zip(named) {
         let passage = |(p, text): (&crate::reader::Picked, String)| json!({"start_byte": starts[p.position], "byte_length": text.len(), "text": text});
         doc["rank"] = (documents.len() + 1).into();
-        doc["copies"] = copies(packed, group[0].document)?;
+        doc["copies"] = copies;
         doc["passages"] = group.iter().zip(&mut texts).map(passage).collect();
         documents.push(doc);
     }

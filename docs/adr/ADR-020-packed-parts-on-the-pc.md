@@ -63,7 +63,7 @@ What makes the difference:
 - **Numbers stay, and new things come at the end.** Then only the ends of the parts change. Word lists cannot grow at their ends, so new passages bring a small dictionary and small lists of their own (a layer).
 - **One packing, block sizes by part.** Text in 256 KB blocks takes 505 MB instead of 590. Vectors do not shrink and lie unpacked, so that they can be gone through where they are. Everything else stays packed on the PC too.
 - **The block list is binary**, 28 bytes a block, because it has to arrive before the first answer.
-- **The groups hold both bits, and a question reads 96 of them.** That finds more than 128 groups at 1 bit, and the passages of a document are ordered by the vectors already read, so nothing else is fetched for them.
+- **The groups hold both bits, and a question reads 64 of them.** That finds as much as 128 groups at 1 bit, and the passages of a document are ordered by the vectors already read, so nothing else is fetched for them. #100 proposed 96; the built program finds the document of one question more with them, and takes a quarter longer (see "Built").
 
 Rejected, because the gain was small or a loss: parts per project or per year (an update sends more), near passages side by side, word lists by document, a best score per block of a list, ordering by path, a shared dictionary for packing the text.
 
@@ -107,17 +107,31 @@ The parts of the whole archive of that day (552,470 documents, 5,299,761 passage
 | **All parts** | **295 (81.7%)** | **3, 4** | **75%** |
 | Up to `scale`: the high bits alone, texts from the server | 290 (80.3%) | 9, 5 | not measured |
 | Only `first`: 96 groups, the rest from the server | 286 (79.2%) | 15, 7 | not measured |
+| **The same with 64 groups** | **285 (78.9%)** | 16, 7 | not measured |
+| The same with 48 | 283 (78.4%) | 19, 8 | not measured |
+| The same with 32 | 277 (76.7%) | 23, 6 | not measured |
 
 - **The parts are not worse than today, and not better either.** The 301 to 304 above were partly luck: 2 bits cannot know more than the fine vectors, and those found 297 there when every passage was compared. The built codes are as exact as the throwaway ones, which had 76% of the 100 nearest and the same error (0.0095).
 - A question takes 146 ms at the median instead of 595. Going through the vectors takes 36 ms of it with 4 threads and 92 with 1, the second score included. The parts open in 0.1 s.
 - A PC receives 2.38 GB. The groups take another 1.40 GB on the server. Making everything anew takes the keeper 10 minutes and 2.6 GB of memory.
 
+Asking while the parts arrive. The search of the built program read a local folder through one wire of 11.5 MB/s with 10 ms before each read, and all PCs shared it. They began in the same second with nothing, and asked again 4 s after each result:
+
+| PCs | First part | First search | Later ones |
+|---|---|---|---|
+| One | 1.6 s | 2.7 s | 1.6 to 2.3 s, median 2.2 |
+| Three | 3.8 s | 6.6 to 6.7 s | 5.1 to 5.5 s |
+| Ten | 11.8 s | 18.8 to 31.0 s, median 21.6 | 17.6 to 36.8 s, median 28.8 |
+
+- **Bytes decide, not the number of reads.** The first search reads about 25 MB, 19 of them groups. With 96 groups, a catalogue in blocks of 65,536 bytes and `passage-bytes` in blocks of 262,144 it read about 40 MB, and ten PCs waited 27 to 62 s. The smaller blocks add 0.2 MB to the block list, and the catalogue still gets smaller, because it is packed harder now.
+- One PC gained most from asking for the names of all documents side by side: one after another, 170 small reads took 1.7 s.
+
 Updates of the same archive, first made without its 336 newest documents:
 
 | Update | The keeper takes | Every PC receives |
 |---|---|---|
-| Those 336 documents added (3,425 passages) | 68 s | 14.3 MB |
-| Then 5 files in 100 taken away (27,730 documents, 127,747 passages) | 51 s | 47.9 MB |
+| Those 336 documents added (3,425 passages) | 65 s | 9.1 MB |
+| Then 5 files in 100 taken away (27,730 documents, 127,747 passages) | 53 s | 43.4 MB |
 
 - **Layers and dead numbers do not change an answer.** After both updates, the parts were made anew from the same content with the same learned values. Lists, order, passages and texts were equal on 406 of 406 questions.
 - The learned values come from a sample of the passages, so parts made anew from another content have others. Then the lists by meaning share 97.5% of their documents, and the same 295 questions find their document.
@@ -137,7 +151,7 @@ Full archive, measured:
 | First part | 18 | not measured |
 | **Together** | **about 2,950** | **about 600** |
 
-A PC receives 2.4 GB from the server. Three hundred more documents cost 14 MB instead of 87 MB (measured, see "Built").
+A PC receives 2.4 GB from the server. Three hundred more documents cost 9 MB instead of 87 MB (measured, see "Built").
 
 ## Time
 
