@@ -9,6 +9,10 @@ export const scenarios = {
   signed_out: 'AI 로그인 안 됨',
   server_down: '회사 서버에 연결 안 됨',
   no_data: '받은 자료 없음',
+  arriving: '첫 자료 받는 중',
+  arriving_offline: '첫 자료 받는 중 연결 끊김',
+  no_space: '디스크 공간 부족',
+  model_late: '검색 준비가 늦음',
   copying: '새 자료 받는 중',
 } as const;
 

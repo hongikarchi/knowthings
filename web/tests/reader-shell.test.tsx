@@ -1,21 +1,36 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, test, vi } from 'vitest';
 import { listenToShell, type ShellState } from '../src/lib/reader-shell';
-import type { CopyProgress } from '../src/lib/reader-types';
+import type { CopyProgress, DatabaseState } from '../src/lib/reader-types';
 import { Settings } from '../src/pages/reader/Settings';
 
 afterEach(() => vi.unstubAllGlobals());
 
-const render = (shell: ShellState | null, progress: CopyProgress | null = null) =>
-  renderToStaticMarkup(
-    <Settings shell={shell} connection={null} progress={progress} onSaved={() => {}} />,
+const render = (
+  shell: ShellState | null,
+  progress: CopyProgress | null = null,
+  more: Partial<DatabaseState> = {},
+) => {
+  const database = {
+    database_version: 'v',
+    built_at: null,
+    read_up_to: null,
+    copying: null,
+    progress,
+    ...more,
+  };
+  return renderToStaticMarkup(
+    <Settings shell={shell} connection={null} database={database} onSaved={() => {}} />,
   );
+};
 
-test('settings show the active file and its estimate only when available', () => {
+test('settings show what arrives, its estimate only when available, and why it stopped', () => {
   const html = render(null, { what: 'documents', percent: 20, minutes_left: 6 });
-  expect(html).toContain('문서 내용 받기 · 약 6분 남음');
+  expect(html).toContain('자료 받기 · 약 6분 남음');
   expect(html).toContain('20%');
   expect(render(null, { what: 'search', percent: 0 })).not.toContain('분 남음');
+  const problem = { code: 'no_space', message: '빈 공간이 더 필요합니다.' };
+  expect(render(null, null, { partial: true, problem })).toContain(problem.message);
 });
 
 test('plain browsers have no desktop controls', () => {

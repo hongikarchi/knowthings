@@ -29,6 +29,7 @@ export async function askQuestion(
         ...(widen?.answer ? { widen: widen.answer.question_id } : {}),
       },
       (progress) => dispatch({ type: 'progress', key, progress }),
+      (answer) => dispatch({ type: 'drafted', key, answer }),
     );
     // the contract says only that no AI program could answer; whether one is signed in is asked for then
     const signedOut =

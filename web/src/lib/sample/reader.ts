@@ -54,7 +54,8 @@ const needData = () => {
     fail('no_database', '이 PC에 알것 자료가 아직 없습니다. 먼저 받아야 물어볼 수 있습니다.');
 };
 const needServer = () => {
-  if (scenario.get() === 'server_down') fail('no_server', '회사 서버에 연결할 수 없습니다.');
+  if (['server_down', 'arriving_offline'].includes(scenario.get()))
+    fail('no_server', '회사 서버에 연결할 수 없습니다.');
 };
 
 /** What each state makes of a question whose documents were found; every other state answers it. */
@@ -131,17 +132,31 @@ export const sampleReader: ReaderApi = {
   async get_database() {
     const first = scenario.get() === 'no_data';
     const later = scenario.get() === 'copying';
+    const arriving = ['arriving', 'arriving_offline', 'model_late'].includes(scenario.get());
+    const full = scenario.get() === 'no_space';
     return {
       database_version: first ? null : VERSION,
       built_at: first ? null : BUILT_AT,
       read_up_to: first ? null : READ_UP_TO,
-      copying: copying ? VERSION : later ? 'sample-2026-12-16' : null,
-      progress: copying ?? (later ? { what: 'documents', percent: 50, minutes_left: 3 } : null),
+      copying: copying || arriving ? VERSION : later ? 'sample-2026-12-16' : null,
+      progress:
+        copying ??
+        (later || arriving
+          ? { what: 'documents', percent: arriving ? 42 : 50, minutes_left: 3 }
+          : null),
+      ...((arriving || full) && { partial: true }),
+      ...(full && {
+        problem: {
+          code: 'no_space',
+          message: '자료를 받으려면 이 PC에 빈 공간이 1.2GB 더 필요합니다.',
+        },
+      }),
     };
   },
 
-  async create_answer(input, onProgress) {
+  async create_answer(input, onProgress, onDraft) {
     needData();
+    if (scenario.get() === 'arriving_offline') needServer();
     const state = scenario.get();
     if (pending.has(input.request_id)) fail('request_running', '이미 답을 쓰고 있습니다.');
     if (input.conversation_id && !mine().some((e) => e.conversation_id === input.conversation_id))
@@ -165,6 +180,10 @@ export const sampleReader: ReaderApi = {
     try {
       const followUp = input.conversation_id !== undefined && !input.widen;
       const a = answerTo(input.question, followUp);
+      if (state === 'arriving' || state === 'model_late') {
+        onProgress?.({ step: 'wait', for: state === 'arriving' ? 'data' : 'model' });
+        await pause(state === 'arriving' ? 1500 : 4000);
+      }
       if (followUp) {
         onProgress?.({ step: 'understand' });
         await pause(900);
@@ -193,21 +212,7 @@ export const sampleReader: ReaderApi = {
       asked += 1;
       const question_id = `sample-new-${asked}`;
       const conversation_id = input.conversation_id ?? question_id;
-      log.unshift({
-        question_id,
-        conversation_id,
-        asked_at: new Date().toISOString(),
-        database_version: VERSION,
-        ...(a.rewritten ? { standalone: a.rewritten } : {}),
-        person: settings.person,
-        question: input.question,
-        status,
-        sentences,
-        sources,
-        rating: null,
-        resolution: null,
-      });
-      return {
+      const answer: Answer = {
         question_id,
         conversation_id,
         database_version: VERSION,
@@ -222,6 +227,25 @@ export const sampleReader: ReaderApi = {
             : [],
         can_widen: status === 'not_in_passages' && !input.widen,
       };
+      if (state === 'model_late') {
+        onDraft?.(answer);
+        await pause(LATE_MS);
+      }
+      log.unshift({
+        question_id,
+        conversation_id,
+        asked_at: new Date().toISOString(),
+        database_version: VERSION,
+        ...(a.rewritten ? { standalone: a.rewritten } : {}),
+        person: settings.person,
+        question: input.question,
+        status,
+        sentences,
+        sources,
+        rating: null,
+        resolution: null,
+      });
+      return answer;
     } finally {
       pending.delete(input.request_id);
     }
@@ -261,24 +285,20 @@ export const sampleReader: ReaderApi = {
     await wait(100);
     return {
       ai_program: scenario.get() === 'signed_out' ? null : 'claude',
-      file_server: scenario.get() !== 'server_down',
+      file_server: !['server_down', 'arriving_offline'].includes(scenario.get()),
     };
   },
 
   async copy_database(onProgress) {
     needServer();
-    for (const what of ['documents', 'search'] as const)
-      for (let percent = 0; percent <= 100; percent += 10) {
-        copying = {
-          what,
-          percent,
-          ...(percent < 100 && { minutes_left: Math.ceil((100 - percent) / 15) }),
-        };
-        onProgress(copying);
-        await wait(180);
-      }
+    // Only the first part: the rest goes on arriving behind the question screen.
+    for (const percent of [0, 1]) {
+      copying = { what: 'documents', percent, minutes_left: 30 };
+      onProgress(copying);
+      await wait(900);
+    }
     copying = null;
-    if (scenario.get() === 'no_data') scenario.set('answered');
+    scenario.set('arriving');
     return sampleReader.get_database();
   },
 

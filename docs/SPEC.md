@@ -320,7 +320,7 @@ States of an answer on the Ask screen:
 | No document matches | that nothing was found; the AI is not called |
 | No answer within 30 seconds, or the AI failed | that the answer could not be written, the documents found, and a button that asks again |
 | No AI program is signed in | how to sign in, and the documents found |
-| The data is still arriving | above the question box, one line: how much has arrived, and that asking works already but takes a little longer. The answer looks as always |
+| The data is still arriving | next to the question box, one line: how much has arrived, and that asking works already but takes a little longer. The answer looks as always |
 | The meaning model is not ready | that the question waits for it; after the wait of "While the data arrives", the answer found by words alone, marked as that, and later the new answer in its place |
 | The disk is too small for the data | how much room is missing; asking goes on from the file server |
 | The file server cannot be reached | with a complete version on the PC nothing changes for asking. Without one, that the office network is needed until the data has arrived; it goes on by itself when the network is back |

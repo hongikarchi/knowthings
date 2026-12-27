@@ -6,6 +6,7 @@ async function stream<P, T>(
   operation: 'create_answer' | 'copy_database',
   input: object,
   onProgress?: (progress: P) => void,
+  onDraft?: (draft: T) => void,
 ): Promise<T> {
   const response = await post(operation, input);
   if (!response.body) throw disconnected();
@@ -20,10 +21,12 @@ async function stream<P, T>(
       const lines = (pending + value).split('\n');
       pending = lines.pop()!;
       for (const line of lines) {
-        const event: { progress: P } | { error: ApiError } | { answer: T } | { database: T } =
+        const event:
+          { progress: P } | { draft: T } | { error: ApiError } | { answer: T } | { database: T } =
           JSON.parse(line);
         if ('error' in event) throw event.error;
         if ('progress' in event) onProgress?.(event.progress);
+        else if ('draft' in event) onDraft?.(event.draft);
         else return 'answer' in event ? event.answer : event.database;
       }
     }
@@ -42,7 +45,7 @@ export const serverReader: ReaderApi = {
   list_conversations: () => read('list_conversations'),
   get_conversation: (input) => read('get_conversation', input),
   get_database: () => read('get_database'),
-  create_answer: (input, progress) => stream('create_answer', input, progress),
+  create_answer: (input, progress, draft) => stream('create_answer', input, progress, draft),
   stop_answer: (input) => read('stop_answer', input),
   update_answer: (input) => read('update_answer', input),
   get_settings: () => read('get_settings'),

@@ -194,9 +194,14 @@ export interface DatabaseState {
   built_at: string | null;
   read_up_to: string | null;
   copying: string | null;
+  /** What is missing on this PC is read from the file server. */
+  partial?: boolean;
+  /** Why the data stopped arriving. */
+  problem?: ApiError;
 }
 
 export type AnswerProgress =
+  | { step: 'wait'; for: 'data' | 'model' }
   | { step: 'understand' | 'check' }
   | { step: 'search'; standalone?: string }
   | { step: 'write'; documents: RankedDocument[] };
@@ -245,6 +250,8 @@ export interface ReaderApi {
   create_answer(
     input: CreateAnswerInput,
     onProgress?: (progress: AnswerProgress) => void,
+    /** An answer found by words alone, until the promise gives the one that takes its place. */
+    onDraft?: (draft: Answer) => void,
   ): Promise<Answer>;
   stop_answer(input: { request_id: string }): Promise<Record<string, never>>;
   update_answer(input: { question_id: string; rating: Rating }): Promise<QuestionEntry>;

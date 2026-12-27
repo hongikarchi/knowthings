@@ -116,6 +116,31 @@ test('the reader sample answers as the contract says', async () => {
   fits(file, 'get_database', await sampleReader.get_database());
 }, 15000);
 
+test('so does the sample while the data arrives', async () => {
+  const file = 'reader.openapi.json';
+  for (const state of ['arriving', 'arriving_offline', 'no_space', 'copying'] as const) {
+    scenario.set(state);
+    fits(file, 'get_database', await sampleReader.get_database());
+  }
+  scenario.set('model_late');
+  vi.useFakeTimers();
+  const steps: string[] = [];
+  const task = sampleReader.create_answer(
+    { question: '가나다 주택의 설계비는 얼마였나요?', request_id: 'late' },
+    (progress) => {
+      steps.push(progress.step);
+      fits(file, 'create_answer', { progress });
+    },
+    (draft) => {
+      steps.push('draft');
+      fits(file, 'create_answer', { draft });
+    },
+  );
+  await vi.runAllTimersAsync();
+  await task;
+  expect(steps).toEqual(['wait', 'search', 'write', 'check', 'draft']);
+});
+
 test('the keeper sample answers as the contract says', async () => {
   const file = 'admin.openapi.json';
   const archive = await sampleKeeper.get_archive();
@@ -152,21 +177,19 @@ test('stopping a follow-up ends the stream without adding a question', async () 
   expect(entries).toHaveLength(count);
 });
 
-test('copy progress covers both files before the switch, and later copies keep a version', async () => {
+test('receiving ends with the first part, and the rest and later copies report their progress', async () => {
   vi.useFakeTimers();
   const file = 'reader.openapi.json';
   scenario.set('no_data');
-  const finished: string[] = [];
   const task = sampleReader.copy_database((progress) => {
     fits(file, 'copy_database', { progress });
-    if (progress.percent === 100) finished.push(progress.what);
   });
   fits(file, 'get_database', await sampleReader.get_database());
   await vi.runAllTimersAsync();
   const database = await task;
   fits(file, 'copy_database', { database });
-  expect(finished).toEqual(['documents', 'search']);
-  expect(database.progress).toBeNull();
+  expect(database.partial).toBe(true);
+  expect(database.progress).toBeTruthy();
   scenario.set('copying');
   const later = await sampleReader.get_database();
   fits(file, 'get_database', later);

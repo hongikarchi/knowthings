@@ -128,7 +128,7 @@
         "summary": "Asks a question in the reader's window: runs steps 1 to 9 of \"Answering a question\", writes the answer through the AI program signed in on the PC, and adds the question and answer to the log. Window only: no MCP tool.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateAnswerInput" } } } },
         "responses": {
-          "200": { "description": "One AnswerEvent per line. Optional understand, then search with the rewrite if any, write with documents before waiting for AI, then check for an answer. No match skips write and check. Exactly one terminal answer or error, including stopped. HTTP errors apply before streaming.", "content": { "application/x-ndjson": { "schema": { "$ref": "#/components/schemas/AnswerEvent" } } } },
+          "200": { "description": "One AnswerEvent per line. Optional wait and understand, then search with the rewrite if any, write with documents before waiting for AI, then check for an answer. No match skips write and check. Exactly one terminal answer or error, including stopped. HTTP errors apply before streaming.", "content": { "application/x-ndjson": { "schema": { "$ref": "#/components/schemas/AnswerEvent" } } } },
           "400": { "$ref": "#/components/responses/BadInput" },
           "403": { "$ref": "#/components/responses/OriginRefused" },
           "404": { "$ref": "#/components/responses/NotFound" },
@@ -664,7 +664,9 @@
             "oneOf": [{ "$ref": "#/components/schemas/CopyProgress" }, { "type": "null" }],
             "description": "Null between copies. The version and dates above always describe the active copy."
           },
-          "copying": { "type": ["string", "null"], "description": "Target version during any copy. Null when idle, as is progress." }
+          "copying": { "type": ["string", "null"], "description": "Target version during any copy. Null when idle, as is progress." },
+          "partial": { "type": "boolean", "description": "True while the version is not complete on this PC: a question reads what is missing from the file server. Complete when absent." },
+          "problem": { "$ref": "#/components/schemas/Error", "description": "Why the data stopped arriving, as no_space with the missing room in its message. Absent while it arrives or is complete." }
         },
         "oneOf": [
           { "properties": { "copying": { "type": "null" }, "progress": { "type": "null" } } },
@@ -722,9 +724,9 @@
         "required": ["what", "percent"],
         "additionalProperties": false,
         "properties": {
-          "what": { "enum": ["documents", "search"], "description": "Database and meaning model respectively." },
+          "what": { "enum": ["documents", "search"], "description": "The archive's data and the meaning model respectively." },
           "percent": { "type": "integer", "minimum": 0, "maximum": 100 },
-          "minutes_left": { "type": "integer", "minimum": 1, "description": "Estimated minutes to receive the remaining bytes of this file, once a rate is available." }
+          "minutes_left": { "type": "integer", "minimum": 1, "description": "Estimated minutes to receive the remaining bytes, once a rate is available." }
         }
       },
       "CopyEvent": {
@@ -760,6 +762,12 @@
           },
           {
             "type": "object",
+            "required": ["step", "for"],
+            "additionalProperties": false,
+            "properties": { "step": { "const": "wait" }, "for": { "enum": ["data", "model"], "description": "What has to arrive before the search: the first part of the data, or the meaning model." } }
+          },
+          {
+            "type": "object",
             "required": ["step"],
             "additionalProperties": false,
             "properties": { "step": { "const": "search" }, "standalone": { "$ref": "#/components/schemas/Standalone" } }
@@ -785,6 +793,12 @@
             "required": ["answer"],
             "additionalProperties": false,
             "properties": { "answer": { "$ref": "#/components/schemas/Answer" } }
+          },
+          {
+            "type": "object",
+            "required": ["draft"],
+            "additionalProperties": false,
+            "properties": { "draft": { "$ref": "#/components/schemas/Answer", "description": "Found by words alone, because the meaning model has not arrived. Not terminal: the question is searched again in the same stream, and the terminal answer takes its place. After a terminal error the draft stays." } }
           },
           {
             "type": "object",
