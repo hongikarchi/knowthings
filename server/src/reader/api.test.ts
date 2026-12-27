@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   appendFile,
@@ -147,23 +148,21 @@ test('reject duplicate request ids and cancel the right answer without a log ent
   await assert.rejects(ask(), { code: 'request_running' });
 });
 
-test('guard manual and automatic copies from folder lookup through exit', async (t) => {
+test('quit at once while a copy runs, and start none after it', async (t) => {
   const home = await mkdtemp(join(tmpdir(), 'quit-'));
   t.after(() => rm(home, { recursive: true, force: true }));
   const api = readerApi(home, async () => assert.fail('No published database'));
   const use = (op: string, input: unknown = {}) => api.handle(op, input, () => {});
   await use('update_settings', { person: '예시', database_folder: home });
   const copy = use('copy_database');
-  assert.equal(api.prepareQuit(), false);
-  await assert.rejects(copy, { code: 'no_server' });
-  api.refresh();
-  assert.equal(api.prepareQuit(), false);
-  await assert.rejects(use('copy_database'), { code: 'no_server' });
   assert.equal(api.prepareQuit(), true);
+  await assert.rejects(copy, { code: 'no_server' });
   api.refresh();
   assert.equal(api.prepareQuit(), true);
   await assert.rejects(use('copy_database'), { code: 'request_running' });
   await api.syncDiagnostics();
+  // Nothing failed, so there is nothing to diagnose.
+  assert.equal(existsSync(join(home, 'diagnostics')), false);
 });
 
 test('a lost connection is tried again after 1, 2, 4 minutes; a bad file is not', async (t) => {

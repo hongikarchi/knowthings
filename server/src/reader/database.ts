@@ -47,6 +47,11 @@ export function database(
   let loaded = '';
   let download: Pick<State, 'copying' | 'progress'> | undefined;
   let problem: Failure | undefined;
+  const quit = new AbortController();
+  /** What ends because the program quits has not failed. */
+  function failed(error: unknown) {
+    if (!quit.signal.aborted) metrics?.error(error);
+  }
   const state = () => ({
     ...active,
     ...(!active.progress && download),
@@ -115,7 +120,7 @@ export function database(
     const start = performance.now();
     let from: number | undefined;
     let bytes = 0;
-    const path = await meaningModel(models, address, model, (held) => {
+    const path = await meaningModel(models, address, model, quit.signal, (held) => {
       from ??= held;
       bytes = held - from;
       const percent = Math.floor((100 * held) / model.size);
@@ -126,7 +131,7 @@ export function database(
       heard();
     })
       .catch((e) => {
-        metrics?.error(e);
+        failed(e);
         throw e.code === 'no_space' || e.code === 'core_failed' ? e : noModel;
       })
       .finally(() => {
@@ -164,7 +169,7 @@ export function database(
         .then((folder) => refresh(folder, first))
         .catch((e) => {
           if (e.code === 'no_space' || e === noModel) problem = e;
-          metrics?.error(e);
+          failed(e);
           throw e;
         })
         .finally(() => {
@@ -180,5 +185,5 @@ export function database(
     }
     return { arrived: arrived.finally(() => notify && listeners.delete(notify)).then(state), done };
   }
-  return { state, restore, update, busy: () => !!running };
+  return { state, restore, update, busy: () => !!running, quit: () => quit.abort() };
 }
