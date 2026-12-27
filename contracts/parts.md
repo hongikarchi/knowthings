@@ -28,8 +28,8 @@ A row of the version file: the first 16 bytes of the SHA-256 of the stored block
 | Part | Holds | Block before packing | Packing |
 |---|---|---|---|
 | `first` | the sections below | 262,144 bytes; a section starts on a new block | zstd |
-| `passage-bytes` | per passage `u16`: bytes of its text | 262,144 | zstd |
-| `catalogue` | the SQLite file of `catalogue.sql` | 65,536 | zstd |
+| `passage-bytes` | per passage `u16`: bytes of its text | 16,384 | zstd |
+| `catalogue` | the SQLite file of `catalogue.sql` | 16,384 | zstd |
 | `high` | per passage 128 bytes | 262,144 | raw |
 | `scale` | per passage `u16` f1, `u16` f2 | 262,144 | raw |
 | `dictionary-<k>` | the words of layer k | up to 16,384, whole entries | zstd |

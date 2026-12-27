@@ -24,7 +24,7 @@
   "bits_candidates": 5000,
   "high_candidates": 10000,
   "meaning_passages": 1000,
-  "groups_read": 96,
+  "groups_read": 64,
   "passage_order_constant": 10,
   "max_sources": 10,
   "answer_timeout_seconds": 30,
