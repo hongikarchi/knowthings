@@ -470,6 +470,72 @@ mod tests {
         Ok(())
     }
 
+    // One extractor at a time, so every step has one possible order.
+    #[test]
+    fn failures_timeouts_and_restarts_keep_their_order() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let archive = dir.path().join("archive");
+        std::fs::create_dir(&archive)?;
+        let script = dir.path().join("test.mjs");
+        std::fs::write(&script, r#"
+            import {createInterface} from 'node:readline';
+            import {appendFileSync,existsSync,writeFileSync} from 'node:fs';
+            const at=name=>import.meta.dirname+'/'+name;
+            const note=text=>appendFileSync(at('steps'),text+' ');
+            note('start');
+            if (existsSync(at('gone'))) process.exit(1);
+            for await (const line of createInterface({input:process.stdin})) {
+              const {id,path}=JSON.parse(line);
+              const name=path.endsWith('.dwg') ? 'probe' : path.split(/[\\/]/).pop();
+              note(name);
+              const read=(text,flags=[])=>console.log(JSON.stringify({id,state:'read',documents:[{kind:'txt',text,flags}]}));
+              const not=reason=>console.log(JSON.stringify({id,state:'not_read',reason,documents:[]}));
+              if (name==='probe') not('empty');
+              else if (name==='crash') process.exit(1);
+              else if (name==='hang') await new Promise(resolve=>setTimeout(resolve,60000));
+              else if (name==='invalid') console.log('no JSON');
+              else if (name==='error' || name==='empty') not(name);
+              else if (name==='partial' || name==='broken_korean') read(name,[name]);
+              else if (name==='gone') { writeFileSync(at('gone'),''); process.exit(1); }
+              else read(name);
+            }
+        "#)?;
+        let scan = crate::walk::scan(&[archive], &Mutex::new(false))?;
+        let run = |names: &str, timeout: u64, stop_at: &str| -> Result<(String, String, Result<()>)> {
+            let _ = std::fs::remove_file(dir.path().join("steps"));
+            let gate = Mutex::new(false);
+            let paths = names.split(' ').map(|name| format!("archive/{name}")).collect();
+            let mut seen = Vec::new();
+            let result = run_workers(&scan, paths, &script, &gate, &Known::default(), Duration::from_secs(timeout), || 0, |path, out| {
+                let name = path.strip_prefix("archive/").unwrap();
+                *gate.lock().unwrap() = name == stop_at;
+                seen.push(format!("{name}:{}{}", out.reason.as_deref().unwrap_or("read"), if out.partial { "+" } else { "" }));
+                Ok(())
+            });
+            Ok((std::fs::read_to_string(dir.path().join("steps"))?.trim().to_owned(), seen.join(" "), result))
+        };
+
+        // A failed worker is replaced before the next file. An error is followed by a probe.
+        let (steps, seen, result) = run("one crash two hang invalid error empty partial broken_korean crash", 5, "")?;
+        result?;
+        assert_eq!(steps, "start probe one crash start probe two hang start probe invalid start probe error probe empty partial \
+            broken_korean probe crash start probe");
+        assert_eq!(seen, "one:read crash:error two:read hang:error invalid:error error:error empty:empty partial:read+ \
+            broken_korean:error crash:error");
+
+        // The file being read when the update stops is not recorded.
+        let (_, seen, result) = run("one hang two", 60, "one")?;
+        assert_eq!(result.unwrap_err().to_string(), "stopped");
+        assert_eq!(seen, "one:read");
+
+        // Three starts, then the update stops without the files that got no reply.
+        let (steps, seen, result) = run("one crash gone two", 5, "")?;
+        assert!(!result.unwrap_err().downcast_ref::<Broken>().unwrap().drawing);
+        assert_eq!(steps, "start probe one crash start probe gone start start start");
+        assert_eq!(seen, "one:read");
+        Ok(())
+    }
+
     #[test]
     fn one_extractor_runs_when_memory_is_short() -> Result<()> {
         let dir = tempfile::tempdir()?;
