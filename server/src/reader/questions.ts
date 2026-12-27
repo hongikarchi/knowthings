@@ -2,12 +2,12 @@ import type { Entry } from '../shared/log.ts';
 import { day } from '../shared/log.ts';
 import { badInput, notFound } from '../shared/contracts.ts';
 
-export function conversations(mine: Entry[]) {
+export function conversations(all: Entry[], person: string) {
   const groups = new Map<
     string,
     { conversation_id: string; title: string; last: string; count: number }
   >();
-  for (const { conversation_id, question, asked_at } of mine) {
+  for (const { conversation_id, question, asked_at } of all.filter((e) => e.person === person)) {
     const group = groups.get(conversation_id) ?? {
       conversation_id,
       title: question,
@@ -21,8 +21,8 @@ export function conversations(mine: Entry[]) {
   return { conversations: [...groups.values()] };
 }
 
-export function history(mine: Entry[], id: string) {
-  const entries = mine.filter((e) => e.conversation_id === id).reverse();
+export function history(all: Entry[], person: string, id: string) {
+  const entries = all.filter((e) => e.person === person && e.conversation_id === id).reverse();
   if (!entries.length) throw notFound;
   return entries;
 }

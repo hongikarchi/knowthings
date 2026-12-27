@@ -27,7 +27,7 @@ function frames(error: unknown) {
   const stack = error instanceof Error ? error.stack : new Error().stack;
   return (stack ?? '').split('\n').flatMap((line) => {
     const m =
-      /^\s+at .*?((?:api|database|diagnostics|core|http|log)\.ts|server\.exe)?:(\d+):(\d+)\)?$/.exec(
+      /^\s+at .*?((?:api|answers|database|diagnostics|core|http|log)\.ts|server\.exe)?:(\d+):(\d+)\)?$/.exec(
         line,
       );
     return m ? [(m[1] ?? 'runtime') + ':' + m[2] + ':' + m[3]] : [];
