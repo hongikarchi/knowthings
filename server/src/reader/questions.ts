@@ -1,5 +1,5 @@
 import type { Entry } from '../shared/log.ts';
-import { day } from '../shared/log.ts';
+import { day } from '../shared/daily.ts';
 import { badInput, notFound } from '../shared/contracts.ts';
 
 export function conversations(all: Entry[], person: string) {

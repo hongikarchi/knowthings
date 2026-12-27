@@ -1,15 +1,13 @@
 import { execFile } from 'node:child_process';
-import { appendFileSync, mkdirSync, readdirSync, statfsSync } from 'node:fs';
-import { access, appendFile, mkdir, readFile } from 'node:fs/promises';
-import { cpus, hostname, release, totalmem } from 'node:os';
+import { mkdirSync, statfsSync } from 'node:fs';
+import { cpus, release, totalmem } from 'node:os';
 import { join } from 'node:path';
-import { pointerFile, reader, schema } from '../shared/contracts.ts';
+import { reader, schema } from '../shared/contracts.ts';
+import { daily, pc, rows } from '../shared/daily.ts';
 import type { Handler } from '../shared/http.ts';
-import { day } from '../shared/log.ts';
 import { programs } from './connection.ts';
 
 const valid = schema('diagnostics.schema.json');
-const pc = hostname();
 const knownCodes = new Set([
   ...reader.components.schemas.Error.properties.code.enum,
   'ai_late',
@@ -27,7 +25,7 @@ function frames(error: unknown) {
   const stack = error instanceof Error ? error.stack : new Error().stack;
   return (stack ?? '').split('\n').flatMap((line) => {
     const m =
-      /^\s+at .*?((?:api|answers|database|diagnostics|core|http|log)\.ts|server\.exe)?:(\d+):(\d+)\)?$/.exec(
+      /^\s+at .*?((?:api|answers|database|diagnostics|core|daily|http|log)\.ts|server\.exe)?:(\d+):(\d+)\)?$/.exec(
         line,
       );
     return m ? [(m[1] ?? 'runtime') + ':' + m[2] + ':' + m[3]] : [];
@@ -50,67 +48,15 @@ function graphics() {
   );
 }
 
-async function lines(path: string) {
-  const data = await readFile(path, 'utf8').catch((e) => {
-    if (e.code === 'ENOENT') return '';
-    throw e;
-  });
-  return data.split('\n').filter((line) => {
-    try {
-      return line && valid(JSON.parse(line));
-    } catch {
-      return false; // interrupted last write
-    }
-  });
-}
-
 export function diagnostics(home: string, folder: () => string | Promise<string>) {
   const local = join(home, 'diagnostics');
-  const files = () =>
-    readdirSync(local)
-      .filter((name) => name.endsWith('_' + pc + '.jsonl'))
-      .sort();
-  const waiting = new Set<string>();
-  try {
-    for (const file of files()) waiting.add(file);
-  } catch {
-    // No local history yet.
-  }
-  let delivery = Promise.resolve();
-  function sync() {
-    if (!waiting.size) return delivery;
-    delivery = delivery.then(async () => {
-      if (!waiting.size) return;
-      const source = await folder();
-      if (!source) return;
-      const remote = join(source, 'diagnostics');
-      for (const file of waiting) {
-        waiting.delete(file);
-        try {
-          await access(join(source, pointerFile));
-          await mkdir(remote, { recursive: true });
-          const path = join(remote, file);
-          const known = new Set(await lines(path));
-          const missing = (await lines(join(local, file))).filter((row) => !known.has(row));
-          if (missing.length) await appendFile(path, missing.join('\n') + '\n');
-        } catch {
-          waiting.add(file);
-          break;
-        }
-      }
-    });
-    return delivery;
-  }
+  const { files, append, sync } = daily(local, 'diagnostics', valid, folder);
   function write(event: object) {
     const at = new Date().toISOString();
     const row = { at, pc, version: process.env.KNOWTHINGS_VERSION ?? 'dev', event };
     if (!valid(row)) return;
-    const file = day(at) + '_' + pc + '.jsonl';
     try {
-      mkdirSync(local, { recursive: true });
-      appendFileSync(join(local, file), JSON.stringify(row) + '\n');
-      waiting.add(file);
-      void sync();
+      void append(row);
     } catch {
       // A full disk must not make an otherwise usable reader fail.
     }
@@ -193,8 +139,13 @@ export function diagnostics(home: string, folder: () => string | Promise<string>
       }
     },
     async export() {
-      const rows = await Promise.all(files().map((file) => lines(join(local, file))));
-      return rows.flat().join('\n') + '\n';
+      const all = await Promise.all(files().map((file) => rows(join(local, file), valid)));
+      return (
+        all
+          .flat()
+          .map((row) => JSON.stringify(row))
+          .join('\n') + '\n'
+      );
     },
   };
 }
