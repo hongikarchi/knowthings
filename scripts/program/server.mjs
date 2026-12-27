@@ -19,7 +19,7 @@ export async function packServer(program, version, folder) {
     throw Error('Keeper code in reader');
 
   const assets = {};
-  for (const name of ['reader.openapi', 'question-log.schema', 'current.schema', 'diagnostics.schema'])
+  for (const name of ['reader.openapi', 'question-log.schema', 'current.schema', 'diagnostics.schema', 'codex'])
     assets[name + '.json'] = 'contracts/' + name + '.json';
   function asset(name, data, replacer) {
     assets[name] = work + '/' + name;

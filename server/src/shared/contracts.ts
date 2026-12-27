@@ -6,12 +6,15 @@ import addFormats from 'ajv-formats';
 const ajv = new Ajv2020({ strict: false, ownProperties: true });
 addFormats.default(ajv);
 
-function load(file: string) {
-  const schema = JSON.parse(
+function read(file: string) {
+  return JSON.parse(
     isSea()
       ? getAsset(file, 'utf8')
       : readFileSync(new URL('../../../contracts/' + file, import.meta.url), 'utf8'),
   );
+}
+function load(file: string) {
+  const schema = read(file);
   ajv.addSchema(schema, file);
   return schema;
 }
@@ -22,6 +25,8 @@ load('diagnostics.schema.json');
 load('question-log.schema.json');
 export const pointerFile: string = load('current.schema.json').title;
 load('core.schema.json');
+// Where npm puts Codex. The core starts the program that the sign-in check asks.
+export const codexPath: string = read('codex.json').pathInAppData;
 
 export const schema = <T = unknown>(ref: string) => ajv.compile<T>({ $ref: ref });
 export const validReply = schema<{

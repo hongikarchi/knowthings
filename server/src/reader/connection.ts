@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { codexPath } from '../shared/contracts.ts';
 
 function probe(command: string, args: string[]) {
   return new Promise<'missing' | 'signed_in' | 'signed_out' | 'unknown'>((resolve) =>
@@ -19,10 +20,7 @@ function probe(command: string, args: string[]) {
 }
 
 export async function programs() {
-  const path = join(
-    process.env.APPDATA ?? '',
-    'npm/node_modules/@openai/codex/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe',
-  );
+  const path = join(process.env.APPDATA ?? '', codexPath);
   const [claude, codex] = await Promise.all([
     probe('claude', ['auth', 'status']),
     probe(existsSync(path) ? path : 'codex', ['login', 'status']),
