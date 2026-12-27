@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "parts.schema.json",
+  "title": "parts-1.json",
+  "description": "The pointer of the packed parts (ADR-020): its file name is the title, parts-<form>.json, UTF-8 in the publication folder. The version is database_version for a reader of the parts. Its version file, <version>.parts beside the pointer, never changes: check its SHA-256 before use. The head of that file follows $defs/Head, the bytes after it parts.md.",
+  "type": "object",
+  "required": ["version", "sha256", "model"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "$ref": "#/$defs/Name" },
+    "sha256": { "$ref": "#/$defs/Sha256" },
+    "model": {
+      "description": "The meaning model of the vectors, in the form a reader runs. It is not in this folder.",
+      "type": "object",
+      "required": ["name", "size", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/Name" },
+        "size": { "type": "integer", "minimum": 1 },
+        "sha256": { "$ref": "#/$defs/Sha256" }
+      }
+    }
+  },
+  "$defs": {
+    "Name": { "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$" },
+    "Sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "Count": { "type": "integer", "minimum": 0 },
+    "Head": {
+      "type": "object",
+      "required": ["built_at", "read_up_to", "archive_root", "analyzer", "vectors", "passages", "texts", "documents", "parts"],
+      "properties": {
+        "built_at": { "type": "string", "minLength": 1 },
+        "read_up_to": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "archive_root": { "type": "string" },
+        "analyzer": {
+          "description": "What made the word lists. Another one means other words: all parts are made anew.",
+          "type": "object",
+          "required": ["version", "settings"],
+          "properties": { "version": { "type": "string", "minLength": 1 }, "settings": { "type": "string" } }
+        },
+        "vectors": { "description": "What made the fine vectors. Another one means other codes: all parts are made anew.", "type": "string", "minLength": 1 },
+        "passages": { "description": "Numbers given so far, the dead ones included.", "$ref": "#/$defs/Count" },
+        "texts": { "$ref": "#/$defs/Count" },
+        "documents": { "$ref": "#/$defs/Count" },
+        "parts": { "description": "In the order in which a PC receives them.", "type": "array", "items": { "$ref": "#/$defs/Part" } }
+      }
+    },
+    "Part": {
+      "type": "object",
+      "required": ["name", "form", "required", "kept", "packing", "block", "bytes", "blocks"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "form": { "type": "integer", "minimum": 1 },
+        "required": { "description": "Whether a reader that does not know the part or its form must refuse the version.", "type": "boolean" },
+        "kept": { "description": "Whether a PC keeps the part. If not, it is only read in this folder.", "type": "boolean" },
+        "packing": { "enum": ["raw", "zstd"] },
+        "block": { "description": "The most bytes of a block before packing.", "$ref": "#/$defs/Count" },
+        "bytes": { "description": "Of the whole part before packing.", "$ref": "#/$defs/Count" },
+        "blocks": { "$ref": "#/$defs/Count" },
+        "first": { "description": "The first passage or document of a layer.", "$ref": "#/$defs/Count" },
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "block", "bytes"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "block": { "description": "Its first block in the part.", "$ref": "#/$defs/Count" },
+              "bytes": { "$ref": "#/$defs/Count" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

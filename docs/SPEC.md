@@ -54,14 +54,21 @@ What an office PC holds instead of the database (ADR-020, which also has the siz
 
 | Part | Holds |
 |---|---|
-| First part | what every question needs: which passages make up which document, lengths, and where each block of the dictionary starts |
-| Catalogue | projects with their names and basic facts, documents, and files. Of a file that was not read only its folder, name, date and reason |
-| Short vectors | 256 bytes per passage, 2 bits per dimension. The fine vectors stay with the keeper |
+| First part | what every question needs: which passages make up which document, lengths, the groups' centres, and where each block of the dictionary and the text starts |
+| Catalogue | projects with their names and basic facts, documents, and files. Of a file that was not read everything the tools and screens show, packed. The time a file was changed is kept to the second |
+| Short vectors | 256 bytes per passage, 2 bits per dimension, in two halves: the high bits, which alone already find nearly as much, and the low bits. The fine vectors stay with the keeper |
 | Word lists and dictionary | the word index of documents and passages |
 | Text | every passage. Unpacked it is the original byte for byte, and quotes are checked against it |
-| Vector groups | the vectors a second time, coarser and ordered by nearness. They stay on the file server and are read only until a PC has the short vectors |
+| Vector groups | the short vectors a second time, ordered by nearness. They stay on the file server and are read only until a PC has the high bits |
 
-The byte layout of the parts is not fixed yet: it follows from the measurements of #100. It is written in `contracts/` before the code that makes the parts.
+Their bytes are in [`contracts/parts.md`](../contracts/parts.md).
+
+An update adds to the parts and does not make them anew, so that a PC receives little:
+
+- Passages, texts and documents keep the numbers they were first given. New ones follow at the end, and new words come as a small word list beside the large one.
+- The keeper takes the numbers from the version it published last, by comparing the texts themselves. When that version cannot be read, or was made with another analyzer or other vectors, it makes everything anew and says so: every PC then receives everything again. The same happens when more than 5 % of the passages belong to no document any more.
+- The text of a removed document stays in the packed text until everything is made anew. No search, tool, screen or citation of the newer version shows it.
+- The keeper publishes nothing when the passages of a text do not make up that text to the byte.
 
 ### Changing the layout
 
@@ -88,9 +95,9 @@ waiting records local when offline and say only that the office network is neede
 The keeper checkpoints completed batches locally, including their file stamps. A restart lists the folders again and finishes the remaining changes. For the handover database, which has placeholder stamps (ADR-011), it adopts real stamps for existing readable files no newer than the handover and retries deferred reads. Files outside the configured folders are left alone. Scanning a whole share excludes its recycle bin. A move needs matching content when a previous fingerprint exists. New projects get folder aliases and no generated card. The keeper reports their count in its local log. The spreadsheet setting is reserved until the sheet is identified.
 
 - The builder writes every version of the parts under new names in one folder on the file server, then atomically replaces their pointer. Windows can refuse that for a moment while a reader has the pointer open, so the builder tries again. It never changes a file it has published, and an update deletes none: a reader may still hold an earlier version.
-- The parts are published as blocks ([ADR-018](adr/ADR-018-copy-by-blocks.md)): 65,536 bytes each (the last of a part may be shorter), one zstd frame per block at a byte range of an immutable pack, listed with its SHA-256 in the version's manifest. A block that an earlier version already has is not written again. No whole files lie beside them.
+- The parts are published as blocks ([ADR-018](adr/ADR-018-copy-by-blocks.md)): each a byte range of an immutable pack, listed with its hash in the version's file. How large the blocks of a part are and whether they are compressed depends on the part. A PC keeps a block in the form in which it was sent. A block that an earlier version already has is not written again. No whole files lie beside them.
 - A PC keeps the blocks it has received in one store, which the background copy and the questions fill together. A block that a question had to read from the file server is not received again. Every block is checked against its hash when it arrives. One that fails is read once more, and then counts as a failed check.
-- The parts arrive in the order in which they help most: first part, catalogue, short vectors, word lists and dictionary, text. The copy waits while a question reads from the file server. A copy that was cut off, also by closing the program, goes on with what is missing.
+- The parts arrive in the order in which they help most: first part, catalogue, high bits of the vectors, dictionary and word lists, low bits, text. The copy waits while a question reads from the file server. A copy that was cut off, also by closing the program, goes on with what is missing.
 - When the file server cannot be reached or a copy is cut off, try again after one minute, doubling the wait up to an hour. A failed check, a version the core cannot open and a full disk wait for the hourly refresh or the person.
 - Before receiving, check that what is missing fits on the disk. If it does not, or the disk fills up on the way, say that space is short (`no_space`) and how much is missing, not that the network is. When the first part and the meaning model are there, the reader goes on answering from the file server.
 - The reader reads the pointer when it starts and every hour, and follows it between questions only. When it names a new version, a reader that holds a complete one receives the changed blocks in the background, keeps answering from the version it has, and switches when the new one is complete. A reader that holds none complete goes on with the new version at once and keeps the blocks both have. One older complete version is kept, so that its citations still open. A block that both use is there once, and blocks that neither uses make room.
@@ -149,7 +156,7 @@ A person can ask from the first minute. What a question does depends on what the
 |---|---|
 | The first part or the meaning model is still missing | waits for it, and the screen says what it waits for |
 | The first part is there, but the model takes longer than 12 seconds from the question on (a setting) | is answered with the documents found by words alone, and the answer says so. When the model is ready, the reader asks the same question again by itself and puts the new answer in place of the first |
-| The first part and the model | is searched in full steps. What has not arrived is read from the file server: the words of the question, the passages in the vector groups nearest to it (starting value 128 of 8,192 groups), and the names and texts of the documents that are picked |
+| The first part and the model | is searched in full steps. What has not arrived is read from the file server: the words of the question, the passages in the vector groups nearest to it (starting value 96 of 8,192 groups), and the names and texts of the documents that are picked. Once the high bits have arrived, they take the place of the groups |
 | A complete version | is searched on the PC alone. The office network is not needed, except for the question log and originals |
 
 - A question runs on one version from start to end, and so do its citations and the quote check. A new version, or a part that finishes arriving, counts from the next question on.
