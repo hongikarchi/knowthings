@@ -10,7 +10,7 @@
     "version": { "$ref": "#/$defs/Name" },
     "sha256": { "$ref": "#/$defs/Sha256" },
     "model": {
-      "description": "The meaning model of the vectors, in the form a reader runs. It is not in this folder. A name that ends in .zst is packed with zstd, and size and sha256 are of the packed file.",
+      "description": "The meaning model of the vectors, in the form a reader runs. It is not in this folder. It is packed with zstd, its name ends in .onnx.zst, and size and sha256 are of the packed file.",
       "type": "object",
       "required": ["name", "size", "sha256"],
       "additionalProperties": false,
