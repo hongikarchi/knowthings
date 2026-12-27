@@ -1,8 +1,8 @@
 # ADR-019 A repeated passage is stored once
 
-Status: proposed for #67, 2026-12-25. The user decided the goal. Publishing data in this layout is asked separately.
+Status: accepted, 2026-12-28 (the user, issue #67). Publishing data made from this layout is asked separately.
 
-This record decides the keeper's working database. Whether staff receive the same file or parts made from it (#68) is still open; the office gets one change, not two. The working database keeps the byte vectors in either case, because computing them again takes hours.
+This record decides the keeper's working database. Staff receive parts made from it ([ADR-020](ADR-020-packed-parts-on-the-pc.md)), so the office gets one change, not two. The working database keeps the byte vectors in either case, because computing them again takes hours.
 
 ## Context
 

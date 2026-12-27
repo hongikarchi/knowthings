@@ -1,8 +1,8 @@
 # ADR-020 The reader keeps packed parts and answers while they arrive
 
-Status: proposed for #68, 2026-12-26. Measured with throwaway programs; nothing here is built. The user decides.
+Status: accepted, 2026-12-28 (the user, issue #68): 256 bytes per passage, and answers from the office server until the parts have arrived. Publishing data or a program to the staff is asked separately. The numbers below were measured with throwaway programs on 2026-12-26, before anything was built.
 
-#67 proposes how the keeper stores a repeated passage once (its ADR-019, layout 2). This record is about what a reader's PC receives, made from that database. The keeper's database stays as #67 has it.
+[ADR-019](ADR-019-shared-passages.md) stores a repeated passage once in the keeper's database (layout 2). This record is about what a reader's PC receives, made from that database.
 
 ## Context
 
@@ -19,14 +19,14 @@ For the full archive:
 |---|---|---|---|
 | Today's way, layout 2 | 12.4 GB | 11 to 33 minutes (calculated) | what the user wants to leave |
 | a. Nearly everything read from the server | 0.4 GB | about a minute | every question needs the office network and is as slow as the server |
-| **b with c. Smaller data, answering from the server until it has arrived** | **3.0 GB** | **about a minute** | **proposed** |
+| **b with c. Smaller data, answering from the server until it has arrived** | **3.0 GB** | **about a minute** | **chosen** |
 | c alone. Smaller data, copied first | 3.0 GB | 4 to 11 minutes (calculated) | possible as a first release |
 | d. Only a person's projects | not measured | not measured | the ten largest of 461 projects hold 53% of the data, and searching all projects is what the product is for |
 | e. One office PC that answers for all | almost nothing | not measured | decided against in ADR-002: it must always run, and everyone stops when it does |
 
-## Decision (proposed)
+## Decision
 
-1. **A PC holds parts, not one SQLite database.** Short vectors, word lists, dictionary, packed text, and a small SQLite catalogue of projects, files and documents. The publisher makes them from the working database. The catalogue keeps only names for files that were not read.
+1. **A PC holds parts, not one SQLite database.** Short vectors, word lists, dictionary, packed text, and a small SQLite catalogue of projects, files and documents. The publisher makes them from the working database. Of files that were not read the catalogue keeps only folder, name, date and reason.
 2. **The fine vectors stay with the keeper.** On the PC a passage has 2 bits per dimension, measured from the mean of all vectors (258 bytes instead of 1,024). Nothing is scored again with finer numbers. 1 bit would save another 0.6 GB but finds less (below). Learned codes of the same 256 bytes gain nothing and need training.
 3. **Text is packed in blocks of 64 KB.** The unpacked text is byte for byte the original, so quotes are checked as today.
 4. **A first part of 18 MB comes first.** It holds what every question needs: which passages make up which document, lengths, and where each block of the dictionary starts. With it a reader can find everything else on the server.
@@ -35,6 +35,13 @@ For the full archive:
 7. **The meaning model leaves the database copy.** Its word table is kept beside it at 8 bits. That gave the same vector on 41 of 41 questions and takes 397 MB on the PC. It is downloaded from the release page (335 MB), not from the file server.
 8. **No answers by words alone.** A question asked before the model is ready waits for it. Only if that takes longer than 10 to 15 seconds does the reader answer by words, say so, and search again by itself.
 9. **The parts have their own pointer** (SPEC "Changing the layout"), so a 0.9.x reader never receives them.
+
+## Decided for the build, 2026-12-28
+
+- **The byte layout of the parts follows from #100**, which measures the candidates first: a later change would make every PC receive everything again. Until then the sizes below stand for the layout of the throwaway programs.
+- **The parts are published as ADR-018's blocks**, without whole files beside them. A block is also the smallest piece a question reads from the server, so copying, updating and answering during the download share one mechanism and one check.
+- **The core receives the parts, not the server program** (this changes ADR-015's split). A question and the background copy need the same blocks at the same time. With one store, filled by both, nothing is received twice.
+- **The PC keeps blocks, not files.** Two versions share the blocks they have in common, so an update needs room only for what changed, and the version before can stay for its citations.
 
 ## Quality
 
@@ -107,4 +114,4 @@ Publishing while a program reads was tried on a Windows share: 11,719 reads of t
 - The server holds the parts and the grouped vectors beside the working database, about 3 GB for a full version.
 - A PC that has finished its copy answers without the office network. One that has not cannot.
 - Decision 5 can come in a second release. Until then the first answer comes after the copy.
-- Before the switch, the harness compares the built search with today's on the same questions, as here.
+- Before the switch, the harness compares the built search with today's on the same questions, as here. The order of the build is in `docs/PLAN.md`, "Packed parts".

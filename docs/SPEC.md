@@ -8,8 +8,8 @@ Two programs (ADR-002), both for Windows only. Which part of the code goes into 
 
 | Part | Runs | Does |
 |---|---|---|
-| Builder | on the keeper's PC, with a screen of its own | shows what the archive holds: per project, how many files, how many were read, why the others were not, and the date of the last update. On the keeper's action it reads the new, changed, moved and removed files of the archive and the office's shared budget and schedule spreadsheet, takes their text (scans by character recognition, drawings by their titles, title blocks and notes, mail files with their attachments; macOS resource-fork files are skipped; ADR-009), and writes the database to the office's file server |
-| Reader | installed on each office PC | takes the database from the file server, finds documents and answers questions. It never writes to the archive or to the database |
+| Builder | on the keeper's PC, with a screen of its own | shows what the archive holds: per project, how many files, how many were read, why the others were not, and the date of the last update. On the keeper's action it reads the new, changed, moved and removed files of the archive and the office's shared budget and schedule spreadsheet, takes their text (scans by character recognition, drawings by their titles, title blocks and notes, mail files with their attachments; macOS resource-fork files are skipped; ADR-009), keeps it in its database, and publishes the packed parts made from it on the office's file server |
+| Reader | installed on each office PC | takes the packed parts from the file server, finds documents and answers questions. Until the parts have arrived it reads what a question needs from the file server. It never writes to the archive or to a published part |
 
 ## The database
 
@@ -18,7 +18,7 @@ An archive path starts with the share name, never a server or drive letter
 reachable publication folder when opening an original or its folder. Resolve a
 mapped drive to UNC first. Reject traversal, absolute paths and nested servers.
 
-One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The layout is the contract between the two programs; its exact form is `contracts/database.sql`, which follows this table. Ids of projects, files and documents are stable across versions; the ids of a passage and of a text are not and never leave one version.
+One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). It is the keeper's and stays on the keeper's PC; an office PC holds [packed parts](#packed-parts) made from it. Its exact form is `contracts/database.sql`, which follows this table. Ids of projects, files and documents are stable across versions; the ids of a passage and of a text are not and never leave one version.
 
 | Table | One row is | Main columns |
 |---|---|---|
@@ -48,19 +48,34 @@ A passage is stored, indexed and embedded once, however many files hold it, and 
 - A passage repeated inside one document is given to the AI once, at its first place there. A passage that several of the picked documents share is written out in the first of them; the others stay sources and name that one in its place.
 - When a file changes or goes, a text goes with its last document and a passage with its last place. A passage that stays or comes back during one update keeps its vector.
 
+### Packed parts
+
+What an office PC holds instead of the database (ADR-020, which also has the sizes). The parts hold the same documents, texts and passages, and the search over them takes the same steps.
+
+| Part | Holds |
+|---|---|
+| First part | what every question needs: which passages make up which document, lengths, and where each block of the dictionary starts |
+| Catalogue | projects with their names and basic facts, documents, and files. Of a file that was not read only its folder, name, date and reason |
+| Short vectors | 256 bytes per passage, 2 bits per dimension. The fine vectors stay with the keeper |
+| Word lists and dictionary | the word index of documents and passages |
+| Text | every passage. Unpacked it is the original byte for byte, and quotes are checked against it |
+| Vector groups | the vectors a second time, coarser and ordered by nearness. They stay on the file server and are read only until a PC has the short vectors |
+
+The byte layout of the parts is not fixed yet: it follows from the measurements of #100. It is written in `contracts/` before the code that makes the parts.
+
 ### Changing the layout
 
-Each layout has its own pointer in the publication folder, `current-<layout_version>.json`, and a reader follows only the pointer of the layout it knows. Layout 1, which came before this rule, has `current.json`. It keeps naming the last layout 1 database, so 0.9.x readers go on searching that one.
+The working database has a layout version, and the packed parts have a form with a number of its own. Each form has its own pointer in the publication folder, `parts-<form>.json`, and a reader follows only the pointer of the form it knows. The readers from before the parts (0.9.x) follow `current.json`. It keeps naming the last layout 1 database, so they go on searching that one. Layout 2 is only the keeper's and is never given to readers as a file.
 
-A new layout reaches the office in this order:
+The parts reach the office in this order, and so does every later form:
 
-1. The working database is moved to the new layout. For layout 2 the converter does it once, without reading the archive again ([core guide](../core/README.md#converting-a-layout-1-database)). The keeper refuses a working database of another layout.
-2. The keeper publishes it behind the new pointer. No reader in use follows that one yet.
-3. The reader that knows the new layout is released.
+1. The working database is moved to the layout the parts are made from. For layout 2 the converter does it once, without reading the archive again ([core guide](../core/README.md#converting-a-layout-1-database)). The keeper refuses a working database of another layout.
+2. The keeper publishes the parts behind their pointer. No reader in use follows that one yet.
+3. The reader that knows the form is released.
 
-A reader that has just been updated holds only a database of the old layout, which it cannot open. It searches again when its first copy of the new one is complete. A reader that is handed another layout refuses it and goes on with the database it has.
+A reader that has just been updated holds only data of the old form, which it cannot open. It goes on like a new PC and can answer as soon as the first part and the meaning model have arrived. It deletes the old copy when the first part is there, so a PC never needs room for both. The person's name, the settings and the entries that still wait for the file server stay.
 
-Old files and packs stay in the folder until no reader of the old layout is left. The question logs and diagnostics are shared by all layouts.
+A reader that is handed another form refuses it and goes on with the data it has. Old files and packs stay in the folder until no reader of the old form is left. The question logs and diagnostics are shared by all forms.
 
 ## Taking the database
 
@@ -72,13 +87,15 @@ waiting records local when offline and say only that the office network is neede
 
 The keeper checkpoints completed batches locally, including their file stamps. A restart lists the folders again and finishes the remaining changes. For the handover database, which has placeholder stamps (ADR-011), it adopts real stamps for existing readable files no newer than the handover and retries deferred reads. Files outside the configured folders are left alone. Scanning a whole share excludes its recycle bin. A move needs matching content when a previous fingerprint exists. New projects get folder aliases and no generated card. The keeper reports their count in its local log. The spreadsheet setting is reserved until the sheet is identified.
 
-- The builder writes every version under a new file name in one folder on the file server, then atomically replaces the pointer of its layout, `current-2.json` ([schema](../contracts/current.schema.json)). It never changes a file it has published. The meaning model file is published the same way, once.
-- Keep the whole files beside the blocks. Before switching, also publish `<name>.blocks.json` for each file (or backfill the current pair without changing the pointer). Each manifest has `sha256`, `size`, and `blocks` in file order. Each block is `[sha256, packId, offset, length]` for 65,536 uncompressed bytes (last may be shorter), stored as one zstd frame at that byte range in sibling `pack-<packId>.zst`. IDs are decimal strings. Hashes are lowercase SHA-256 of uncompressed bytes. Reuse existing blocks and append new ones in a new immutable pack. Retain packs while any published manifest references them, including past versions a reader might still have in flight. See [ADR-018](adr/ADR-018-copy-by-blocks.md).
-- Reuse verified local blocks, including interrupted work, and fetch only missing ranges. Check the reconstructed file against the pointer before switching. Missing or invalid sidecars and failed checks fall back to the whole file. A disconnect preserves progress, and so does a stop between the last byte and the switch. Show progress per file by bytes to receive this attempt, with estimated minutes left at first start and in settings. Copy diagnostics count received bytes and elapsed seconds.
+- The builder writes every version of the parts under new names in one folder on the file server, then atomically replaces their pointer. Windows can refuse that for a moment while a reader has the pointer open, so the builder tries again. It never changes a file it has published, and an update deletes none: a reader may still hold an earlier version.
+- The parts are published as blocks ([ADR-018](adr/ADR-018-copy-by-blocks.md)): 65,536 bytes each (the last of a part may be shorter), one zstd frame per block at a byte range of an immutable pack, listed with its SHA-256 in the version's manifest. A block that an earlier version already has is not written again. No whole files lie beside them.
+- A PC keeps the blocks it has received in one store, which the background copy and the questions fill together. A block that a question had to read from the file server is not received again. Every block is checked against its hash when it arrives. One that fails is read once more, and then counts as a failed check.
+- The parts arrive in the order in which they help most: first part, catalogue, short vectors, word lists and dictionary, text. The copy waits while a question reads from the file server. A copy that was cut off, also by closing the program, goes on with what is missing.
 - When the file server cannot be reached or a copy is cut off, try again after one minute, doubling the wait up to an hour. A failed check, a version the core cannot open and a full disk wait for the hourly refresh or the person.
-- Before receiving a file, check that what is missing of it fits on the disk. If it does not, or the disk fills up on the way, say that space is short (`no_space`), not that the network is missing, and leave no part behind that fills the disk.
-- The reader reads the pointer when it starts and every hour. When it names a new version, the reader copies it to its own disk in the background, keeps answering from the old one, and switches when the copy is complete and checked. It keeps one older version and deletes the rest.
-- The screen shows the date up to which the archive was read, and while a new version is being copied, that it is.
+- Before receiving, check that what is missing fits on the disk. If it does not, or the disk fills up on the way, say that space is short (`no_space`) and how much is missing, not that the network is. When the first part and the meaning model are there, the reader goes on answering from the file server.
+- The reader reads the pointer when it starts and every hour, and follows it between questions only. When it names a new version, a reader that holds a complete one receives the changed blocks in the background, keeps answering from the version it has, and switches when the new one is complete. A reader that holds none complete goes on with the new version at once and keeps the blocks both have. One older complete version is kept, so that its citations still open. A block that both use is there once, and blocks that neither uses make room.
+- The meaning model is not on the file server. The pointer names its file with size and SHA-256, and the reader downloads it from an address that packing supplies: this project's release page. A download that was cut off goes on where it stopped, and a file that fails its check is thrown away and loaded again. While the pointer names the same model, nothing is loaded again.
+- Settings and the row at the foot of the menu show how much of the data has arrived, in percent of the bytes to receive; settings also the estimated minutes left. The screen shows the date up to which the archive was read, and while a new version is being received, that it is. Copy diagnostics count received bytes and elapsed seconds.
 
 A preview lists the files to read again, which are the unread handover files and the errors due for their second reading, apart from edits. For very large additions it shows the total and a sample of paths. Each configured folder must answer. If an individual subfolder is inaccessible, report the count and preserve its existing records. A live update may reuse the listing from the preceding preview for ten minutes after it finishes if the folders are unchanged. Its read-through date is the day the listing started.
 
@@ -123,6 +140,21 @@ The answer is short first: the point in a few sentences, with its sources. More 
 Each citation locates a UTF-8 byte range in the answer's database version even without a quote. When reopening a citation, request that version. If it is unavailable, report the missing version instead of marking the same offsets in another one. A source opens the passage the sentence rests on, and from there the original file and its folder on the file server.
 
 The reader's screen shows the date up to which the archive was read.
+
+### While the data arrives
+
+A person can ask from the first minute. What a question does depends on what the PC has:
+
+| On the PC | A question |
+|---|---|
+| The first part or the meaning model is still missing | waits for it, and the screen says what it waits for |
+| The first part is there, but the model takes longer than 12 seconds from the question on (a setting) | is answered with the documents found by words alone, and the answer says so. When the model is ready, the reader asks the same question again by itself and puts the new answer in place of the first |
+| The first part and the model | is searched in full steps. What has not arrived is read from the file server: the words of the question, the passages in the vector groups nearest to it (starting value 128 of 8,192 groups), and the names and texts of the documents that are picked |
+| A complete version | is searched on the PC alone. The office network is not needed, except for the question log and originals |
+
+- A question runs on one version from start to end, and so do its citations and the quote check. A new version, or a part that finishes arriving, counts from the next question on.
+- A read that fails is tried again for a few seconds. When the file server stays away, the question ends with `no_server`. It is never answered from the pieces that happen to be there.
+- Quotes are checked word for word against the original text in every row of the table.
 
 ### Settings of the search
 
@@ -187,12 +219,12 @@ Reader:
 | `get_file` | whether a file of the archive was read, and why not if it was not |
 | `check_quote` | whether a text occurs word for word in a document, and where |
 | `list_questions` | entries of the office's question log, by text, date, person or rating |
-| `get_database` | the version the reader answers from, the date up to which the archive was read, and the progress of the first or a later copy |
+| `get_database` | the version the reader answers from, whether it is complete on this PC or still read from the file server, the date up to which the archive was read, and the progress of the first or a later copy |
 | `get_connection` | which AI program is signed in and whether the file server can be reached |
 
-In the reader window, `create_answer` streams newline-delimited JSON. Progress gives the step, the stand-alone question when rewritten and the documents as soon as they are found. The stream ends with the checked answer or an error. `stop_answer` cancels the matching request before completion without logging a partial answer. The window rates with `update_answer`. An AI using the tools writes its own answer. The window lists the configured person's conversations with `list_conversations`, reopens one with `get_conversation` and continues it by its id. `copy_database` streams progress for the database and model through the checked switch. Later automatic copies report the same progress through `get_database`.
+In the reader window, `create_answer` streams newline-delimited JSON. Progress gives the step, the stand-alone question when rewritten and the documents as soon as they are found. The stream ends with the checked answer or an error. `stop_answer` cancels the matching request before completion without logging a partial answer. The window rates with `update_answer`. An AI using the tools writes its own answer. The window lists the configured person's conversations with `list_conversations`, reopens one with `get_conversation` and continues it by its id. `copy_database` starts receiving the data and ends when the file server has answered and the first part is there. The rest, and every later copy, reports its progress through `get_database`.
 
-Both windows use `get_settings` and `update_settings` for their own local settings and `open_file` for the original or its folder. Packing supplies the initial database folder. Its address stays out of the repository.
+Both windows use `get_settings` and `update_settings` for their own local settings and `open_file` for the original or its folder. Packing supplies the initial database folder and the model's address. The folder's address stays out of the repository.
 
 Keeper's program:
 
@@ -213,7 +245,7 @@ A skill for each program tells the AI program when to use which tool. The [reade
 
 ### Server and core
 
-Each TypeScript server starts its own Rust executable as a long-lived child (ADR-015). Only UTF-8 JSON lines cross the boundary, requests on stdin and progress, results or errors on stdout, matched by id as defined in the core's `contracts/core.schema.json`. The server handles settings, local file opening, the log and reader copies. The core keeps the database, model and AI session open, runs the search and answer or the keeper's build and publication, and accepts stops while work is running. A reader switch leaves in-flight answers on their original version.
+Each TypeScript server starts its own Rust executable as a long-lived child (ADR-015). Only UTF-8 JSON lines cross the boundary, requests on stdin and progress, results or errors on stdout, matched by id as defined in the core's `contracts/core.schema.json`. The server handles settings, local file opening, the log, and when the reader looks for a new version. The core keeps the data, model and AI session open, receives the parts and the model, because questions and the copy fill the same store, runs the search and answer or the keeper's build and publication, and accepts stops while work is running. A reader switch leaves in-flight answers on their original version.
 
 ## Conversations
 
@@ -237,7 +269,7 @@ A screen that shows documents has three columns: the menu, the screen itself, an
 
 ### Reader
 
-Three screens, and the first start. The menu holds, from the top: a new conversation, which opens Ask at its start and is the marked row there; Projects; Questions; and the person's own conversations, the running one included, each of which opens again and goes on. An open conversation is marked in that list. The row at its foot shows the person's name and, under it, the date up to which the archive was read, or that a new database version is being copied or the file server cannot be reached.
+Three screens, and the first start. The menu holds, from the top: a new conversation, which opens Ask at its start and is the marked row there; Projects; Questions; and the person's own conversations, the running one included, each of which opens again and goes on. An open conversation is marked in that list. The row at its foot shows the person's name and, under it, the date up to which the archive was read, or how much of the data has arrived, or that the file server cannot be reached.
 
 | Screen | Holds | Leads to |
 |---|---|---|
@@ -246,7 +278,7 @@ Three screens, and the first start. The menu holds, from the top: a new conversa
 | Passage, in the right column | the passage the sentence rests on, marked, with the text around it; the question; project, file name, date; buttons that open the original file and its folder | back to the list of documents |
 | Projects | the list of all projects, the latest first, with a box that narrows it by any of a project's names; for one project its basic facts with the documents they rest on, its other names, and its files: read or not read, and why not | a document opens in the right column, which closes again; "ask about this project" opens Ask with the project named |
 | Questions | the office's question log, newest first: question, person, date, rating; filters by person, date and rating, and a text search | one entry opens its answer, with its sources in the right column, as they were; "ask again" opens Ask with the question |
-| First start | the person's name for the question log, the publication folder only if the installer has no default, a check that Claude Code or Codex is signed in, and the first copy of the database and the model with its progress | Ask |
+| First start | the person's name for the question log, the publication folder only if the installer has no default, a check that Claude Code or Codex is signed in, and one button that begins to receive the data | Ask, as soon as the first part is there |
 
 The first start's values can be changed later under settings, which the menu opens.
 
@@ -272,7 +304,7 @@ The reader keeps a daily JSON-lines file per PC locally and sends missing record
 `diagnostics/` in the publication folder, retrying after disconnection and restart.
 [The diagnostic contract](../contracts/diagnostics.schema.json) records each start and time,
 app and Windows versions, CPU, RAM, GPU, free disk, both AI programs' presence and sign-in,
-first and later copies (bytes and seconds), question id, step seconds, AI used and outcome
+first and later copies (bytes and seconds), question id, whether it was read from the file server or found by words alone, step seconds, AI used and outcome
 (answer, timeout or error), and failures with stack locations. When writing fails the
 core reports the last AI program tried to diagnostics only. Never include questions,
 answers, document text, file paths or raw error messages in diagnostics.
@@ -288,7 +320,10 @@ States of an answer on the Ask screen:
 | No document matches | that nothing was found; the AI is not called |
 | No answer within 30 seconds, or the AI failed | that the answer could not be written, the documents found, and a button that asks again |
 | No AI program is signed in | how to sign in, and the documents found |
-| No database yet, or the file server cannot be reached | what is missing; with an older copy on the PC, asking goes on from it |
+| The data is still arriving | above the question box, one line: how much has arrived, and that asking works already but takes a little longer. The answer looks as always |
+| The meaning model is not ready | that the question waits for it; after the wait of "While the data arrives", the answer found by words alone, marked as that, and later the new answer in its place |
+| The disk is too small for the data | how much room is missing; asking goes on from the file server |
+| The file server cannot be reached | with a complete version on the PC nothing changes for asking. Without one, that the office network is needed until the data has arrived; it goes on by itself when the network is back |
 
 ### Keeper's program
 
