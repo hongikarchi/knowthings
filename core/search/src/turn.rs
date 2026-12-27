@@ -1,15 +1,22 @@
-use crate::{
-    Database, catalog,
-    session::{Limit, Session},
-};
-use anyhow::{Context, Result, ensure};
+//! One question, from its request to its checked answer.
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::sync::atomic::AtomicBool;
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, Result, bail, ensure};
+use parts::Trouble;
 use search::answer::{CORRECTION, MORE_RULE, Quote, WIDEN};
+use search::archive;
+use search::packed::Packed;
 use search::reader::{SearchResult, same_passage};
 use search::settings::Settings;
-use search::store::WorkingDatabase;
+use search::store::Store;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::HashMap;
+
+use crate::session::{Limit, Session};
+use crate::versions::{Database, Versions};
 
 const REWRITE: &str = r#"Rewrite the following follow-up in Korean into a single self-contained search question. Resolve references using the previous dialogue. Keep exact project names, dates and key terms. Do not answer. Only {"standalone":"..."}"#;
 const ANSWER: &str = r#"Give a short Korean answer based ONLY on the supplied passages of this question. Return one JSON object:
@@ -31,7 +38,9 @@ struct Sentence {
 }
 
 struct Place {
-    doc: i64,
+    doc_id: i64,
+    /// The document's number in the version.
+    document: u32,
     start: usize,
     text: String,
 }
@@ -44,22 +53,16 @@ fn add(input: &mut String, places: &mut HashMap<String, Place>, place: Place) {
     places.insert(key, place);
 }
 
-fn sources(headers: &HashMap<i64, String>, ranked: &Value) -> (String, HashMap<String, Place>) {
+fn sources(found: &SearchResult, ranked: &Value) -> (String, HashMap<String, Place>) {
     let mut input = String::new();
     let mut places = HashMap::new();
-    for doc in ranked["documents"].as_array().unwrap() {
-        let id = doc["doc_id"].as_i64().unwrap();
-        input.push_str(&headers[&id]);
+    let groups = found.picked.chunk_by(|a, b| a.document == b.document);
+    for (doc, group) in ranked["documents"].as_array().unwrap().iter().zip(groups) {
+        let (doc_id, document) = (group[0].doc_id, group[0].document);
+        input.push_str(&found.headers[&doc_id]);
         for p in doc["passages"].as_array().unwrap() {
-            add(
-                &mut input,
-                &mut places,
-                Place {
-                    doc: id,
-                    start: p["start_byte"].as_u64().unwrap() as usize,
-                    text: p["text"].as_str().unwrap().into(),
-                },
-            );
+            let (start, text) = (p["start_byte"].as_u64().unwrap() as usize, p["text"].as_str().unwrap().into());
+            add(&mut input, &mut places, Place { doc_id, document, start, text });
         }
     }
     (input, places)
@@ -91,7 +94,7 @@ fn locate(p: &Place, quote: &str, doc: &str) -> Option<usize> {
 }
 
 fn checked(
-    store: &WorkingDatabase,
+    store: &Packed,
     session: &mut Session,
     limit: &Limit,
     mut d: Draft,
@@ -102,11 +105,11 @@ fn checked(
     let mut prompt = String::new();
     for q in d.sentences.iter_mut().flat_map(|s| &mut s.citations) {
         let p = &places[&q.source];
-        if let std::collections::hash_map::Entry::Vacant(e) = docs.entry(p.doc) {
-            e.insert(store.document_text(p.doc)?);
+        if let std::collections::hash_map::Entry::Vacant(e) = docs.entry(p.document) {
+            e.insert(store.document_text(p.document)?);
         }
         if let Some(text) = &q.text
-            && locate(p, text, &docs[&p.doc]).is_none()
+            && locate(p, text, &docs[&p.document]).is_none()
         {
             prompt.push_str(&format!("{}\nPassage: {}\n", serde_json::to_string(q)?, p.text));
             missing.push(q);
@@ -131,11 +134,11 @@ fn checked(
         let mut valid = true;
         for q in s.citations {
             let p = &places[&q.source];
-            let n = match sources.iter().position(|s| s["doc_id"] == p.doc) {
+            let n = match sources.iter().position(|s| s["doc_id"] == p.doc_id) {
                 Some(i) => i + 1,
                 None => {
                     ensure!(sources.len() < max_sources, "too many sources");
-                    let mut source = catalog::reference(store.catalogue(), p.doc)?;
+                    let mut source = archive::reference(store, p.document)?;
                     source["number"] = json!(sources.len() + 1);
                     sources.push(source);
                     sources.len()
@@ -144,7 +147,7 @@ fn checked(
             let mut range = json!({"start_byte":p.start,"byte_length":p.text.len()});
             let mut quote = Value::Null;
             if let Some(t) = q.text {
-                if let Some(at) = locate(p, &t, &docs[&p.doc]) {
+                if let Some(at) = locate(p, &t, &docs[&p.document]) {
                     quote = json!({"text":t,"start_byte":at});
                     if at < p.start || at + t.len() > p.start + p.text.len() {
                         range = json!({"start_byte":at,"byte_length":t.len()});
@@ -168,7 +171,7 @@ fn write(
     found: &SearchResult,
     ranked: &Value,
 ) -> Result<(Draft, HashMap<String, Place>)> {
-    let (mut input, mut places) = sources(&found.headers, ranked);
+    let (mut input, mut places) = sources(found, ranked);
     if let Some(f) = &found.project_facts {
         input.push_str(&format!("Project context (cite the document passages): {f}\n"));
     }
@@ -178,33 +181,22 @@ fn write(
     let task = format!("{ANSWER}{MORE_RULE}\nQuestion: {question}\n{input}");
     let mut d = session.call(&task, limit, |v| draft(v, &places))?;
     if !d.more.is_empty() {
-        let mut more = String::new();
-        {
-            let store = database.store()?;
-            let mut seen = Vec::new();
-            for key in &d.more {
-                let Some(doc) = places.get(key).map(|p| p.doc) else { continue };
-                if seen.contains(&doc) {
-                    continue;
-                }
-                seen.push(doc);
-                more.push_str(&found.headers[&doc]);
-                for &passage in found.next.get(&doc).into_iter().flatten() {
-                    let passage_id = passage as i64 + 1;
-                    let start = store.start_byte(doc, passage_id)?;
-                    add(
-                        &mut more,
-                        &mut places,
-                        Place {
-                            doc,
-                            start,
-                            text: store.passage_text(passage_id)?,
-                        },
-                    );
-                }
-                if seen.len() == Settings::default().more_documents {
-                    break;
-                }
+        let (mut more, mut seen) = (String::new(), Vec::new());
+        for key in &d.more {
+            let Some(&Place { doc_id, document, .. }) = places.get(key) else { continue };
+            if seen.contains(&doc_id) {
+                continue;
+            }
+            seen.push(doc_id);
+            more.push_str(&found.headers[&doc_id]);
+            let next = found.next.get(&doc_id).map_or(&[][..], |next| next);
+            let (starts, passages) = (database.store.starts(document)?, database.store.passages(document));
+            for (passage, text) in next.iter().zip(database.store.texts(next)?) {
+                let at = passages.iter().position(|p| p == passage).context("no such passage")?;
+                add(&mut more, &mut places, Place { doc_id, document, start: starts[at], text });
+            }
+            if seen.len() == Settings::default().more_documents {
+                break;
             }
         }
         d = session.call_with_context(
@@ -217,127 +209,168 @@ fn write(
     Ok((d, places))
 }
 
-pub fn answer(database: &Database, session: &mut Session, limit: &Limit, turn: &Value, progress: impl Fn(Value)) -> Result<Value> {
-    let request = &turn["request"];
-    let id = turn["question_id"].as_str().unwrap();
-    let conversation = request["conversation_id"].as_str().unwrap_or(id);
-    session.begin(conversation, &turn["history"], request.get("widen").is_some());
-    let mut question = request["question"].as_str().unwrap().to_owned();
-    let widen = request["widen"].as_str();
-    let mut search = json!({"step":"search"});
-    let mut terms = vec![];
-    if let Some(original) = widen {
-        if let Some(entry) = turn["history"]
-            .as_array()
-            .and_then(|h| h.iter().find(|e| e["question_id"] == original))
-            && let Some(q) = entry["standalone"].as_str()
-        {
-            question = q.into();
-        }
-        terms = session
-            .call(&format!("{WIDEN}\n{question}"), limit, |v| {
-                Ok(serde_json::from_value(v["words"].clone())?)
-            })
-            .unwrap_or_default();
-    } else if request.get("conversation_id").is_some() {
-        progress(json!({"step":"understand"}));
-        if let Ok(q) = session.call(&format!("{REWRITE}\n{question}"), limit, |v| {
-            Ok(v["standalone"]
-                .as_str()
-                .filter(|q| !q.trim().is_empty())
-                .context("empty")?
-                .to_owned())
-        }) {
-            question = q;
-            search["standalone"] = json!(question);
-        }
+/// Searches, and says what was found as the tools do.
+pub fn search(database: &Database, question: &str, terms: &[String]) -> Result<(SearchResult, Value)> {
+    let year = "SELECT CAST(strftime('%Y','now','localtime') AS INTEGER)";
+    let year = database.store.ask(|db| Ok(db.query_row(year, [], |r| r.get(0))?))?;
+    let found = database.search_wider(question, terms, year)?;
+    let ranked = archive::ranked(&database.store, &found)?;
+    Ok((found, ranked))
+}
+
+fn limit(stopped: &AtomicBool) -> Limit<'_> {
+    Limit { until: Instant::now() + Duration::from_secs_f64(Settings::default().answer_timeout_seconds), stopped }
+}
+
+/// Answers a turn. When only the words of the question could be searched, that answer goes out as a
+/// draft, and the question is asked again as soon as the meaning model is there.
+pub fn answer(versions: &Versions, session: &Mutex<Session>, stopped: &AtomicBool, turn: &Value, say: impl Fn(Value)) -> Result<Value> {
+    let Ok(mut live) = session.try_lock() else { bail!("request_running") };
+    let end = Instant::now() + Duration::from_secs_f64(Settings::default().model_wait_seconds);
+    versions.wait_for_data(stopped, &say)?;
+    versions.wait_for_model(Some(end), stopped, &say)?;
+
+    let time = limit(stopped);
+    let first = understand(&mut live, &time, turn, &say).and_then(|asked| {
+        let database = versions.active()?;
+        let answer = once(&database, &mut live, &time, turn, &asked, &say)?;
+        Ok((asked, answer))
+    });
+    if first.is_err() || time.check().is_err() {
+        *live = Session::default();
     }
-    progress(search.clone());
-    let (found, ranked) = database.search(&question, &terms)?;
-    let mut answer = json!({"question_id":id,"conversation_id":conversation,"database_version":database.version,
-        "read_up_to":ranked["read_up_to"],"status":"no_match","ai_program":null,"sentences":[],"sources":[],"found":[],"can_widen":false});
-    if found.picked.is_empty() {
+    let (asked, (mut answer, words_only)) = first?;
+    if !words_only {
         return Ok(answer);
     }
-    progress(json!({"step":"write","documents":ranked["documents"]}));
-    let result = write(database, session, limit, &question, &found, &ranked);
-    if let Ok((d, places)) = result
-        && limit.check().is_ok()
-    {
+    // the next question need not wait for the second answer, which has a session of its own
+    drop(live);
+    answer["can_widen"] = false.into();
+    say(json!({"draft": answer}));
+    versions.wait_for_model(None, stopped, |_| {})?;
+    let database = versions.active()?;
+    Ok(once(&database, &mut Session::default(), &limit(stopped), turn, &asked, &say)?.0)
+}
+
+/// What is searched for.
+struct Asked {
+    question: String,
+    /// Other words, when the person asked for a wider search.
+    terms: Vec<String>,
+    /// The follow-up as the AI made it stand alone.
+    standalone: Value,
+}
+
+fn understand(session: &mut Session, limit: &Limit, turn: &Value, say: &impl Fn(Value)) -> Result<Asked> {
+    let request = &turn["request"];
+    let conversation = request.get("conversation_id").unwrap_or(&turn["question_id"]).as_str().context("bad_input")?;
+    session.begin(conversation, &turn["history"], request.get("widen").is_some());
+    let mut asked = Asked { question: request["question"].as_str().context("bad_input")?.into(), terms: vec![], standalone: Value::Null };
+    if let Some(original) = request["widen"].as_str() {
+        let entry = turn["history"].as_array().and_then(|h| h.iter().find(|e| e["question_id"] == original));
+        if let Some(q) = entry.and_then(|e| e["standalone"].as_str()) {
+            asked.question = q.into();
+        }
+        let task = format!("{WIDEN}\n{}", asked.question);
+        asked.terms = session.call(&task, limit, |v| Ok(serde_json::from_value(v["words"].clone())?)).unwrap_or_default();
+    } else if request.get("conversation_id").is_some() {
+        say(json!({"step":"understand"}));
+        let rewritten = session.call(&format!("{REWRITE}\n{}", asked.question), limit, |v| {
+            Ok(v["standalone"].as_str().filter(|q| !q.trim().is_empty()).context("empty")?.to_owned())
+        });
+        if let Ok(q) = rewritten {
+            asked.standalone = json!(q);
+            asked.question = q;
+        }
+    }
+    Ok(asked)
+}
+
+/// One search and its answer, and whether only the words were searched.
+fn once(database: &Database, session: &mut Session, limit: &Limit, turn: &Value, asked: &Asked, say: &impl Fn(Value)) -> Result<(Value, bool)> {
+    let request = &turn["request"];
+    let id = &turn["question_id"];
+    let mut step = json!({"step":"search"});
+    if !asked.standalone.is_null() {
+        step["standalone"] = asked.standalone.clone();
+    }
+    say(step);
+    let (found, ranked) = search(database, &asked.question, &asked.terms)?;
+    let mut answer = json!({"question_id":id,"conversation_id":request.get("conversation_id").unwrap_or(id),
+        "database_version":ranked["database_version"],"read_up_to":ranked["read_up_to"],"status":"no_match",
+        "ai_program":null,"sentences":[],"sources":[],"found":[],"can_widen":false});
+    if found.picked.is_empty() {
+        return Ok((answer, found.words_only));
+    }
+    say(json!({"step":"write","documents":ranked["documents"]}));
+    let written = match write(database, session, limit, &asked.question, &found, &ranked) {
+        // a passage that did not come from the file server is no failure of the AI
+        Err(e) if e.is::<Trouble>() => return Err(e),
+        written => written.ok().filter(|_| limit.check().is_ok()),
+    };
+    if let Some((d, places)) = written {
         let program = session.program();
         if d.found {
-            progress(json!({"step":"check"}));
-            let (sentences, sources) = checked(&database.store()?, session, limit, d, &places)?;
+            say(json!({"step":"check"}));
+            let (sentences, sources) = checked(&database.store, session, limit, d, &places)?;
             if limit.check().is_ok() {
                 answer["status"] = json!("answered");
                 answer["sentences"] = json!(sentences);
                 answer["sources"] = json!(sources);
                 answer["ai_program"] = json!(program);
-                session.remember(&request["question"], &search["standalone"], &answer);
-                return Ok(answer);
+                session.remember(&request["question"], &asked.standalone, &answer);
+                return Ok((answer, found.words_only));
             }
         } else {
             answer["status"] = json!("not_in_passages");
             answer["ai_program"] = json!(program);
-            answer["can_widen"] = json!(widen.is_none());
+            answer["can_widen"] = json!(request.get("widen").is_none());
         }
     }
     if answer["ai_program"].is_null() {
-        progress(json!({"attempted":session.program()}));
+        say(json!({"attempted":session.program()}));
         answer["status"] = json!(if limit.check().is_err() { "ai_late" } else { "ai_failed" });
     } else {
-        session.remember(&request["question"], &search["standalone"], &answer);
+        session.remember(&request["question"], &asked.standalone, &answer);
     }
-    answer["found"] = Value::Array(
-        ranked["documents"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .cloned()
-            .map(|mut d| {
-                for k in ["copies", "rank", "passages"] {
-                    d.as_object_mut().unwrap().remove(k);
-                }
-                d
-            })
-            .collect(),
-    );
-    Ok(answer)
+    let mut documents = ranked["documents"].clone();
+    for d in documents.as_array_mut().unwrap() {
+        for k in ["copies", "rank", "passages"] {
+            d.as_object_mut().unwrap().remove(k);
+        }
+    }
+    answer["found"] = documents;
+    Ok((answer, found.words_only))
 }
+
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../../parts/tests/office/mod.rs"]
+mod office;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
     fn a_shared_passage_is_written_once() {
         let (mut input, mut places) = (String::new(), HashMap::new());
         for (doc, text) in [(1, "별 빛"), (2, "하늘"), (3, "별 빛"), (4, "별 빛")] {
-            add(&mut input, &mut places, Place { doc, start: 0, text: text.into() });
+            add(&mut input, &mut places, Place { doc_id: doc, document: 0, start: 0, text: text.into() });
         }
         assert_eq!(input, "S1 별 빛\nS2 하늘\nS3 (the same passage as in S1)\nS4 (the same passage as in S1)\n");
-        assert_eq!((places["S4"].doc, places["S4"].text.as_str()), (4, "별 빛"));
+        assert_eq!((places["S4"].doc_id, places["S4"].text.as_str()), (4, "별 빛"));
     }
 
     #[test]
     fn removes_inexact_quote_without_losing_the_passage() -> Result<()> {
-        let db = rusqlite::Connection::open_in_memory()?;
-        db.execute_batch(include_str!("../../../contracts/database.sql"))?;
-        db.execute_batch(
-            "INSERT INTO meta VALUES('layout_version','2');
-            INSERT INTO file VALUES(1,NULL,'sky.txt','','sky.txt','txt',7,'2026-01-01T00:00:00Z','read',NULL,NULL,NULL);
-            INSERT INTO document_text VALUES(1,3,7);
-            INSERT INTO document VALUES(1,1,NULL,NULL,NULL,NULL,'txt',NULL,1,1,NULL);
-            INSERT INTO passage VALUES(1,'별 빛');
-            INSERT INTO passage_place VALUES(1,0,1);",
-        )?;
-        let places = HashMap::from([(
-            "S1".into(),
-            Place {
-                doc: 1,
-                start: 0,
-                text: "별 빛".into(),
-            },
-        )]);
+        let dir = tempfile::tempdir()?;
+        let sky = office::Paper { path: "share/sky/sky.txt".into(), part: None, date: None, passages: vec!["별 빛".into()] };
+        let doc_id = sky.id();
+        office::database(&dir.path().join("working.sqlite"), &[office::papers(100, 1), vec![sky]].concat(), 0)?;
+        let packed = Packed::open(office::received(dir.path())?)?;
+        let document = packed.document(doc_id)?;
+        let places = HashMap::from([("S1".into(), Place { doc_id, document, start: 0, text: "별 빛".into() })]);
         let d = draft(
             json!({"found":true,"sentences":[
                 {"text":"첫 문장","citations":[{"source":"S1","text":"별빛"}]},
@@ -345,11 +378,8 @@ mod tests {
             ]}),
             &places,
         )?;
-        let expired = Limit {
-            until: std::time::Instant::now(),
-            cancelled: false.into(),
-        };
-        let (sentences, sources) = checked(&WorkingDatabase::new(db)?, &mut Session::default(), &expired, d, &places)?;
+        let expired = Limit { until: Instant::now(), stopped: &AtomicBool::new(false) };
+        let (sentences, sources) = checked(&packed, &mut Session::default(), &expired, d, &places)?;
         assert_eq!(sources.len(), 1);
         assert_eq!(sentences[0]["checked"], false);
         assert!(sentences[0]["citations"][0]["quote"].is_null());
@@ -357,13 +387,10 @@ mod tests {
         assert_eq!(sentences[1]["citations"][0]["quote"]["start_byte"], 4);
         Ok(())
     }
+
     #[test]
     fn exact_quote_prefers_cited_passage_and_keeps_utf8_offsets() {
-        let p = Place {
-            doc: 1,
-            start: 6,
-            text: "별 빛".into(),
-        };
+        let p = Place { doc_id: 1, document: 0, start: 6, text: "별 빛".into() };
         assert_eq!(locate(&p, "별 빛", "별   별 빛"), Some(6));
         assert_eq!(locate(&p, "별빛", "별   별 빛"), None);
         assert!(

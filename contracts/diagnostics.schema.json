@@ -43,7 +43,7 @@
             "kind": { "const": "copy" },
             "first": { "type": "boolean" },
             "what": { "enum": ["documents", "search"] },
-            "bytes": { "$ref": "#/$defs/Bytes", "description": "Bytes received for this file in this attempt, including its block manifest and any fallback, excluding local reuse." },
+            "bytes": { "$ref": "#/$defs/Bytes", "description": "Bytes received in this attempt of the parts (documents) or the meaning model (search), without what was on the PC already." },
             "seconds": { "$ref": "#/$defs/Seconds" }
           }
         },
@@ -57,11 +57,13 @@
             "seconds": {
               "type": "object",
               "description": "Elapsed seconds per reader progress step. Only visited steps are present.",
-              "propertyNames": { "enum": ["prepare", "understand", "search", "write", "check", "log"] },
+              "propertyNames": { "enum": ["prepare", "wait", "understand", "search", "write", "check", "log"] },
               "additionalProperties": { "$ref": "#/$defs/Seconds" }
             },
             "ai_program": { "enum": ["claude", "codex", null], "description": "The program that wrote the answer or the last one tried on failure, null if unavailable." },
-            "outcome": { "enum": ["answer", "timeout", "error"] }
+            "outcome": { "enum": ["answer", "timeout", "error"] },
+            "from_server": { "const": true, "description": "The version was not complete on the PC, so the question read from the file server." },
+            "words_only": { "const": true, "description": "Answered by words alone, before the meaning model was there. The answer that takes its place is an event of its own with the same question_id." }
           }
         },
         {

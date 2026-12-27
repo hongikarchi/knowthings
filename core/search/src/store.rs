@@ -119,50 +119,13 @@ fn connect(file: &Path) -> Result<Connection> {
 
 impl WorkingDatabase {
     pub fn open(file: &Path) -> Result<WorkingDatabase> {
-        WorkingDatabase::new(connect(file)?)
-    }
-
-    pub fn new(db: Connection) -> Result<WorkingDatabase> {
+        let db = connect(file)?;
         let layout: Option<String> =
             db.query_row("SELECT value FROM meta WHERE key = 'layout_version'", [], |r| r.get(0)).optional()?;
         if layout.as_deref() != Some(LAYOUT_VERSION) {
             bail!("database layout {layout:?} is not {LAYOUT_VERSION}");
         }
         Ok(WorkingDatabase { db, pool: Vec::new(), bits: Vec::new(), documents: Vec::new(), projects: Vec::new() })
-    }
-
-    /// Projects, files and documents, under the names of `contracts/database.sql`.
-    pub fn catalogue(&self) -> &Connection {
-        &self.db
-    }
-
-    pub fn passage_text(&self, passage_id: i64) -> Result<String> {
-        Ok(self.db.prepare_cached("SELECT text FROM passage WHERE passage_id = ?1")?.query_row([passage_id], |r| r.get(0))?)
-    }
-
-    /// The whole text of a document: its passages in order.
-    pub fn document_text(&self, doc_id: i64) -> Result<String> {
-        self.db
-            .query_row(
-                "SELECT (SELECT coalesce(group_concat(p.text, '' ORDER BY start_byte), '')
-                 FROM passage_place JOIN passage p USING (passage_id) WHERE text_id = d.text_id)
-                 FROM document d WHERE d.doc_id = ?1",
-                [doc_id],
-                |r| r.get(0),
-            )
-            .optional()?
-            .context("not_found")
-    }
-
-    /// Where a document first holds a passage, in bytes of its text.
-    pub fn start_byte(&self, doc_id: i64, passage_id: i64) -> Result<usize> {
-        Ok(self
-            .db
-            .prepare_cached(
-                "SELECT min(start_byte) FROM passage_place
-                 WHERE passage_id = ?2 AND text_id = (SELECT text_id FROM document WHERE doc_id = ?1)",
-            )?
-            .query_row([doc_id, passage_id], |r| r.get(0))?)
     }
 }
 
@@ -316,7 +279,8 @@ impl Store for WorkingDatabase {
     }
 
     fn texts(&self, passages: &[u32]) -> Result<Vec<String>> {
-        passages.iter().map(|&p| self.passage_text(p as i64 + 1)).collect()
+        let mut text = self.db.prepare_cached("SELECT text FROM passage WHERE passage_id = ?1")?;
+        passages.iter().map(|&p| Ok(text.query_row([p as i64 + 1], |r| r.get(0))?)).collect()
     }
 
     fn names(&self, documents: &[u32]) -> Result<Vec<Name>> {

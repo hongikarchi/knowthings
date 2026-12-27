@@ -219,10 +219,10 @@
     "/api/copy_database": {
       "post": {
         "operationId": "copy_database",
-        "summary": "Window only. Starts the initial copy of the database and model.",
+        "summary": "Window only. Starts receiving the data and the meaning model.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Empty" } } } },
         "responses": {
-          "200": { "description": "One CopyEvent per line. Progress for documents then search, ending with the active database after verification or an error. A failed copy never replaces the active version.", "content": { "application/x-ndjson": { "schema": { "$ref": "#/components/schemas/CopyEvent" } } } },
+          "200": { "description": "One CopyEvent per line. Ends with the state of the data as soon as the file server has answered and a version can answer questions, or with an error. The rest arrives in the background, with its progress in get_database.", "content": { "application/x-ndjson": { "schema": { "$ref": "#/components/schemas/CopyEvent" } } } },
           "403": { "$ref": "#/components/responses/OriginRefused" },
           "503": { "$ref": "#/components/responses/Unavailable" }
         }
@@ -393,7 +393,8 @@
           "projects": { "type": "array", "items": { "$ref": "#/components/schemas/ProjectRef" }, "description": "Projects the question names (step 2), best first." },
           "documents": { "type": "array", "items": { "$ref": "#/components/schemas/RankedDocument" } },
           "project_facts": { "type": "array", "items": { "$ref": "#/components/schemas/Card" }, "description": "Basic facts of the named project, when the question names one." },
-          "weak_match": { "type": "boolean", "description": "Neither the words nor the meaning matched strongly; the answer call is told so." }
+          "weak_match": { "type": "boolean", "description": "Neither the words nor the meaning matched strongly; the answer call is told so." },
+          "words_only": { "const": true, "description": "The meaning model has not arrived on this PC yet, so only the words of the question were searched. Absent otherwise." }
         }
       },
       "GetDocumentInput": {
@@ -666,7 +667,7 @@
           },
           "copying": { "type": ["string", "null"], "description": "Target version during any copy. Null when idle, as is progress." },
           "partial": { "type": "boolean", "description": "True while the version is not complete on this PC: a question reads what is missing from the file server. Complete when absent." },
-          "problem": { "$ref": "#/components/schemas/Error", "description": "Why the data stopped arriving, as no_space with the missing room in its message. Absent while it arrives or is complete." }
+          "problem": { "$ref": "#/components/schemas/Error", "description": "Why the data or the meaning model stopped arriving: no_space with the missing room in its message, or no_server when the model could not be downloaded. Absent while they arrive or are there." }
         },
         "oneOf": [
           { "properties": { "copying": { "type": "null" }, "progress": { "type": "null" } } },

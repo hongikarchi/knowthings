@@ -45,8 +45,15 @@ pub struct ModelFile {
     pub sha256: String,
 }
 
+impl ModelFile {
+    /// The name of the model itself: a name that ends in `.zst` is that of its packed form.
+    pub fn unpacked(&self) -> &str {
+        self.name.strip_suffix(".zst").unwrap_or(&self.name)
+    }
+}
+
 /// Why a version cannot be received or read.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Trouble {
     NoServer,
     /// The folder is there, but holds no parts yet.

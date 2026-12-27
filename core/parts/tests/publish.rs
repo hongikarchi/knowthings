@@ -1,5 +1,6 @@
 //! Publishes made-up offices and reads back what stands in the folder.
 
+#[allow(dead_code)]
 mod office;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -406,7 +407,7 @@ fn the_catalogue_is_read_page_by_page() -> Result<()> {
         Ok(())
     };
     packs(&folder, &away)?;
-    assert!(store.follow(&folder, |_| {}).is_err());
+    assert!(store.follow(&folder, |_| Ok(())).is_err());
     let view = View::new(store.clone(), store.current().unwrap());
     let trouble = |e: anyhow::Error| e.downcast::<Trouble>().unwrap();
     assert_eq!(trouble(Catalogue::open(&view).and_then(|c| c.ask(|db| Ok(db.execute_batch("SELECT * FROM file")?))).err().unwrap()), Trouble::Damaged);

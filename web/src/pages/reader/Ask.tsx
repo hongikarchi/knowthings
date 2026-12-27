@@ -117,7 +117,11 @@ export function Ask(props: AskProps) {
         <Banner
           type="warn"
           hasAction="false"
-          detail="그동안에도 물어볼 수 있습니다. 사무실 네트워크에 연결되어 있어야 합니다."
+          detail={
+            database.partial
+              ? '그동안에도 물어볼 수 있습니다. 사무실 네트워크에 연결되어 있어야 합니다.'
+              : '그동안에도 물어볼 수 있습니다.'
+          }
         >
           {database.problem.message}
         </Banner>

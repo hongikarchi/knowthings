@@ -47,6 +47,7 @@ jobs:
       - name: Pack and inspect the reader
         env:
           KNOWTHINGS_DATABASE_FOLDER: ${{ vars.KNOWTHINGS_DATABASE_FOLDER }}
+          KNOWTHINGS_MODEL_ADDRESS: ${{ vars.KNOWTHINGS_MODEL_ADDRESS }}
         run: node scripts/program/pack-reader.mjs $env:VERSION
       - uses: actions/upload-artifact@v4
         with:

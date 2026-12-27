@@ -162,6 +162,8 @@ A person can ask from the first minute. What a question does depends on what the
 - A question runs on one version from start to end, and so do its citations and the quote check. A new version, or a part that finishes arriving, counts from the next question on.
 - A read that fails is tried again for a few seconds. When the file server stays away, the question ends with `no_server`. It is never answered from the pieces that happen to be there.
 - Quotes are checked word for word against the original text in every row of the table.
+- An answer found by words alone goes into the question log like any other. The new answer takes its place there too, and the question keeps the time at which it was first answered. Until then a follow-up goes on from the first answer.
+- `search_documents` of the tools waits for the model in the same way, and then says in its result that only the words were searched. It does not search again by itself.
 
 ### Settings of the search
 
@@ -252,7 +254,7 @@ A skill for each program tells the AI program when to use which tool. The [reade
 
 ### Server and core
 
-Each TypeScript server starts its own Rust executable as a long-lived child (ADR-015). Only UTF-8 JSON lines cross the boundary, requests on stdin and progress, results or errors on stdout, matched by id as defined in the core's `contracts/core.schema.json`. The server handles settings, local file opening, the log, and when the reader looks for a new version. The core keeps the data, model and AI session open, receives the parts and the model, because questions and the copy fill the same store, runs the search and answer or the keeper's build and publication, and accepts stops while work is running. A reader switch leaves in-flight answers on their original version.
+Each TypeScript server starts its own Rust executable as a long-lived child (ADR-015). Only UTF-8 JSON lines cross the boundary, requests on stdin and progress, results or errors on stdout, matched by id as defined in the core's `contracts/core.schema.json`. The server handles settings, local file opening, the log, and when the reader looks for a new version. The reader's server also downloads the meaning model. The core keeps the data, model and AI session open, receives the parts, because questions and the copy fill the same store, runs the search and answer or the keeper's build and publication, and accepts stops while work is running. A reader switch leaves in-flight answers on their original version.
 
 ## Conversations
 

@@ -6,12 +6,12 @@ mod report;
 mod small_model;
 
 use std::io::Write;
-use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
+use common::analyzer::Analyzer;
 use common::model::{Device, Model};
 use parts::store::{Store, View};
 use search::packed::Packed;
@@ -111,6 +111,7 @@ fn receive(a: &[String]) -> Result<()> {
             eprintln!("{seconds} s: {} of {} MB left", p.left / 1_000_000, p.total / 1_000_000);
             told = seconds + 5;
         }
+        Ok(())
     })?;
     println!("version {} received in {:.1} s", version.pointer.version, start.elapsed().as_secs_f64());
     Ok(())
@@ -126,19 +127,14 @@ fn database(data: &str) -> PathBuf {
 
 /// Receives the parts up to one, and then stops the copy.
 fn receive_until(store: &Arc<Store>, folder: &str, part: &str) -> Result<()> {
-    struct Arrived;
-    // the copy knows no other end than its last block or a failure
-    let stop = |_| {
+    let mut arrived = false;
+    let copy = store.follow(&PathBuf::from(folder), |_| {
         let view = View::new(store.clone(), store.current().unwrap());
-        if view.version().part(part).is_ok_and(|p| view.holds(p)) {
-            resume_unwind(Box::new(Arrived));
-        }
-    };
-    match catch_unwind(AssertUnwindSafe(|| store.follow(&PathBuf::from(folder), stop))) {
-        Ok(done) => done.map(|_| ()),
-        Err(why) if why.is::<Arrived>() => Ok(()),
-        Err(why) => resume_unwind(why),
-    }
+        arrived = view.version().part(part).is_ok_and(|p| view.holds(p));
+        ensure!(!arrived, "enough has arrived");
+        Ok(())
+    });
+    if arrived { Ok(()) } else { copy.map(|_| ()) }
 }
 
 /// Opens the reader on `<data>` with the files under `data\build`.
@@ -155,7 +151,7 @@ fn open_reader(data: &str, build: &str) -> Result<search::reader::Reader> {
         }
         _ => Box::new(search::store::WorkingDatabase::open(&database(data))?),
     };
-    let language = search::reader::Language::load(&b.join("kiwi"))?;
+    let language = search::reader::Language::new(Analyzer::load(&b.join("kiwi"))?.into());
     language.load_model(&b.join("model").join("bge-m3-int8.onnx"), &b.join("model").join("tokenizer.json"))?;
     search::reader::Reader::open(
         store,

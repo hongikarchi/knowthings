@@ -1,8 +1,8 @@
 import { appendFileSync, mkdirSync, readdirSync } from 'node:fs';
-import { access, appendFile, mkdir, readFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
-import { pointerFile } from './contracts.ts';
+import { noServer, published } from './contracts.ts';
 
 export const pc = hostname();
 export function day(at: string) {
@@ -62,7 +62,7 @@ export function daily(
       for (const file of waiting) {
         waiting.delete(file);
         try {
-          await access(join(source, pointerFile));
+          if (!(await published(source))) throw noServer;
           await mkdir(remote, { recursive: true });
           const known = new Set(await lines(join(remote, file)));
           const missing = (await lines(join(local, file))).filter((line) => !known.has(line));

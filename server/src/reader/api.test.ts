@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hash } from 'node:crypto';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import {
   appendFile,
   mkdir,
@@ -14,7 +13,7 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import type { Call, Progress } from '../shared/core.ts';
-import { pointerFile, schema, validLog } from '../shared/contracts.ts';
+import { partsPointer, schema, validLog } from '../shared/contracts.ts';
 import { readerApi } from './api.ts';
 
 test('store completed turns and one rating, restore the dialogue and sync offline lines once', async (t) => {
@@ -22,11 +21,7 @@ test('store completed turns and one rating, restore the dialogue and sync offlin
   t.after(() => rm(home, { recursive: true, force: true }));
   const folder = join(home, 'office');
   await mkdir(folder);
-  const file = (name: string) => ({ name, sha256: '0'.repeat(64) });
-  await writeFile(
-    join(folder, pointerFile),
-    JSON.stringify({ database: file('db'), model: file('model') }),
-  );
+  await writeFile(join(folder, partsPointer), '{}');
   let historyCount = 0;
   const call: Call = async <T>(op: string, input: any, progress?: Progress) => {
     assert.equal(op, 'create_answer');
@@ -174,23 +169,16 @@ test('guard manual and automatic copies from folder lookup through exit', async 
 test('a lost connection is tried again after 1, 2, 4 minutes; a bad file is not', async (t) => {
   const home = await mkdtemp(join(tmpdir(), 'retry-'));
   t.after(() => rm(home, { recursive: true, force: true }));
-  const opened: string[] = [];
-  const call: Call = async <T>(_op: string, input: any) => {
-    const database_version = basename(input.database_file);
-    opened.push(database_version);
-    return { database_version } as T;
+  let damaged = false;
+  const call: Call = async <T>(op: string) => {
+    if (op === 'load_model') return {} as T;
+    assert.equal(op, 'copy_database');
+    if (damaged) throw { code: 'core_failed', message: '원본과 다릅니다.' };
+    return { database: { database_version: 'v1' }, received_bytes: 0 } as T;
   };
   const api = readerApi(home, call);
   const use = (op: string, input: unknown = {}) => api.handle(op, input, () => {});
-  const file = (name: string, sha256 = hash('sha256', name)) => ({ name, sha256 });
-  async function publish(name: string, sha256?: string) {
-    await writeFile(join(home, name), name);
-    await writeFile(join(home, 'model'), 'model');
-    await writeFile(
-      join(home, pointerFile),
-      JSON.stringify({ database: file(name, sha256), model: file('model') }),
-    );
-  }
+  const version = async () => ((await use('get_database')) as any).database_version;
   // Failed tries, as the diagnostics count them.
   const tries = async () => (await api.diagnostics()).split('"kind":"error"').length - 1;
   async function until(done: () => Promise<boolean>, ms = 5000) {
@@ -208,12 +196,18 @@ test('a lost connection is tried again after 1, 2, 4 minutes; a bad file is not'
     await until(async () => (await tries()) === failed + 2);
     assert.equal(await tries(), failed + 2);
   }
-  await publish('v1');
+  // The model is on this PC already.
+  await mkdir(join(home, 'model'));
+  await writeFile(join(home, 'model', 'm.onnx'), 'model');
+  const sha256 = '0'.repeat(64);
+  const pointer = { version: 'v1', sha256, model: { name: 'm.onnx', size: 5, sha256 } };
+  await writeFile(join(home, partsPointer), JSON.stringify(pointer));
   t.mock.timers.tick(4 * 60000);
-  await until(async () => opened.length === 1);
-  assert.deepEqual(opened, ['v1']);
-  await publish('v2', '0'.repeat(64));
-  await assert.rejects(use('copy_database'), { code: 'no_server', message: /원본/ });
+  await until(async () => (await version()) === 'v1');
+  assert.equal(await version(), 'v1');
+  await until(async () => false, 50);
+  damaged = true;
+  await assert.rejects(use('copy_database'), { code: 'core_failed', message: /원본/ });
   t.mock.timers.tick(3600000);
   await until(async () => false, 50);
   assert.equal(await tries(), 4);
@@ -281,5 +275,89 @@ test('only the conversation the AI still remembers goes on without its history',
   await assert.rejects(ask(first), { code: 'not_found' });
   await set('견본');
   assert.equal(await sent(first), 13);
+  await api.syncDiagnostics();
+});
+
+test('an answer by words alone is out and in the log until the next one takes its place', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'draft-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  let turns: number | undefined;
+  let second = Promise.withResolvers<void>();
+  const call: Call = async <T>(_op: string, input: any, progress?: Progress) => {
+    const { question_id, request, history } = input;
+    turns = history?.length;
+    const answer = (text: string) => ({
+      question_id,
+      conversation_id: request.conversation_id ?? question_id,
+      read_up_to: '2026-01-01',
+      database_version: 'v1',
+      status: 'answered',
+      sentences: [{ text, checked: true, citations: [] }],
+      sources: [],
+      found: [],
+      ai_program: 'claude',
+      can_widen: false,
+    });
+    if (request.question !== '낱말') return answer('답') as T;
+    progress!({ draft: answer('첫 답') });
+    await second.promise;
+    return answer('새 답') as T;
+  };
+  const api = readerApi(home, call);
+  const use = (op: string, input: unknown = {}, progress: Progress = () => {}) =>
+    api.handle(op, input, progress) as Promise<any>;
+  await use('update_settings', { person: '견본', database_folder: home });
+  // Resolves with the first answer. The second one follows.
+  async function ask(request_id: string, conversation_id?: string) {
+    const draft = Promise.withResolvers<any>();
+    const input = { request_id, question: '낱말', conversation_id };
+    const last = use('create_answer', input, (p) => draft.resolve(p.draft));
+    last.catch(() => {});
+    return { draft: await draft.promise, last };
+  }
+  const follow = async (conversation_id: string) => {
+    await use('create_answer', { request_id: 'f', question: '그다음은?', conversation_id });
+    return turns;
+  };
+  const logged = async () =>
+    (await use('list_questions')).entries.map((e: any) => [e.question, e.sentences[0].text]);
+
+  const { draft, last } = await ask('a');
+  const id = draft.conversation_id;
+  assert.deepEqual(await logged(), [['낱말', '첫 답']]);
+  // The AI wrote the first answer in this conversation, and a question after it goes on from there.
+  assert.equal(await follow(id), undefined);
+  second.resolve();
+  assert.equal((await last).sentences[0].text, '새 답');
+  // The question keeps its place before the one that followed.
+  assert.deepEqual(await logged(), [
+    ['그다음은?', '답'],
+    ['낱말', '새 답'],
+  ]);
+  assert.equal(await follow(id), undefined);
+
+  // The conversation does not know the second answer, so the next question brings it along.
+  await (
+    await ask('b', id)
+  ).last;
+  assert.equal(await follow(id), 4);
+
+  // When no second answer comes, the first one stays.
+  second = Promise.withResolvers();
+  const failing = await ask('c', id);
+  second.reject({ code: 'no_server' });
+  await assert.rejects(failing.last, { code: 'no_server' });
+  assert.deepEqual((await logged())[0], ['낱말', '첫 답']);
+  assert.equal(await follow(id), undefined);
+
+  // Waiting for a second answer does not keep the program open.
+  second = Promise.withResolvers();
+  const waiting = await ask('d', id);
+  assert.equal(api.prepareQuit(), true);
+  second.resolve();
+  await waiting.last;
+  const events = (await api.diagnostics()).trim().split('\n');
+  const words = events.map((line) => JSON.parse(line).event).filter((e) => e.words_only);
+  assert.equal(words.length, 4);
   await api.syncDiagnostics();
 });

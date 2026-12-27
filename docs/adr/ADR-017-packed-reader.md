@@ -36,6 +36,10 @@ Only supply office network paths. The build cannot verify drive mappings on
 staff PCs. The public installer contains these addresses in clear text.
 Never supply credentials.
 
+The repository variable `KNOWTHINGS_MODEL_ADDRESS` is required: the web address, without the file's
+name, from which the reader downloads the meaning model
+([ADR-020](ADR-020-packed-parts-on-the-pc.md)).
+
 The [diagnostics contract](../../contracts/diagnostics.schema.json) separates beta
 measurements from the office question log so staff can send a copy without content.
 AccountSwitch installs and updates the reader using the installer name `KnowThings.Reader-win-Setup.exe`, package ID `KnowThings.Reader`, executable `KnowThings.exe` and tag format `vX.Y.Z`. Update AccountSwitch first before changing any of them.

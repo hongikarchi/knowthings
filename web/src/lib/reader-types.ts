@@ -59,6 +59,8 @@ export interface SearchDocumentsOutput {
   documents: RankedDocument[];
   project_facts: Card[];
   weak_match: boolean;
+  /** The meaning model has not arrived, so only the words were searched. */
+  words_only?: true;
 }
 
 export interface GetDocumentInput {

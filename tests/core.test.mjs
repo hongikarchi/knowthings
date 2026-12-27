@@ -63,6 +63,9 @@ test('reader: the window gets the rewrite and the documents before the checked a
   assert.deepEqual(event('create_answer', { answer }), []);
   invalid({ ...turn, progress: { step: 'write' } });
   invalid({ ...turn, result: answer, progress: { step: 'check' } });
+  // An answer found by words alone goes ahead of the one that takes its place.
+  valid({ ...turn, progress: { draft: answer } });
+  assert.deepEqual(event('create_answer', { draft: answer }), []);
   delete answer.sentences[0].citations[0].passage;
   invalid({ ...turn, result: answer });
 });
@@ -125,16 +128,20 @@ test('each program selects its own file page and shares the response', () => {
   invalid({ ...list, result: { files: [] } });
 });
 
-test('published names stay in the folder and copy progress is bounded', () => {
-  const name = 'current.schema.json';
-  const pointer = { database: { name: 'v1.sqlite', sha256: 'a'.repeat(64) }, model: { name: 'm.onnx', sha256: 'b'.repeat(64) } };
-  assert.deepEqual(check(name, files[name], pointer), []);
-  pointer.database.name = '../v1.sqlite';
-  assert.notDeepEqual(check(name, files[name], pointer), []);
+test('the copy reports the whole state, and its percent is bounded', () => {
   const progress = { what: 'search', percent: 50 };
   assert.deepEqual(event('copy_database', { progress }), []);
   assert.notDeepEqual(event('copy_database', { progress: { ...progress, percent: 101 } }), []);
+  const none = { database_version: null, built_at: null, read_up_to: null, copying: null, progress: null };
   const open = { id: 'v', op: 'open_database' };
-  valid({ ...open, input: { database_file: 'v1.sqlite', model_file: 'm.onnx' } });
-  valid({ ...open, result: { database_version: 'v1.sqlite', built_at: '2026-12-15T10:00:00Z', read_up_to: '2026-12-15', copying: null, progress: null } });
+  valid({ ...open, input: { home: 'parts' } });
+  valid({ ...open, result: none });
+  valid({ id: 'm', op: 'load_model', input: { model: 'model-1.onnx', model_file: 'm.onnx' } });
+  const copy = { id: 'c', op: 'copy_database' };
+  valid({ ...copy, input: { folder: 'office' } });
+  const database = { ...none, database_version: 'v1', built_at: '2026-12-15T10:00:00Z', read_up_to: '2026-12-15' };
+  valid({ ...copy, progress: { ...database, partial: true, copying: 'v1', progress: { what: 'documents', percent: 3 } } });
+  invalid({ ...copy, progress: { ...database, copying: 'v1' } });
+  valid({ ...copy, result: { database, received_bytes: 3 } });
+  invalid({ ...copy, result: database });
 });

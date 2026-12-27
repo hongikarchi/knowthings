@@ -33,15 +33,15 @@ struct Project {
     strings: Vec<String>,
 }
 
-/// What reads a question, the same for every version of the data.
+/// What reads a question, the same for all versions of the data that were made with the model.
 pub struct Language {
-    analyzer: Analyzer,
+    analyzer: Arc<Analyzer>,
     model: Mutex<Option<Model>>,
 }
 
 impl Language {
-    pub fn load(kiwi_dir: &Path) -> Result<Language> {
-        Ok(Language { analyzer: Analyzer::load(kiwi_dir)?, model: Mutex::default() })
+    pub fn new(analyzer: Arc<Analyzer>) -> Language {
+        Language { analyzer, model: Mutex::default() }
     }
 
     /// Before that, questions are searched by their words alone.
@@ -110,6 +110,8 @@ pub struct Timings {
 pub struct SearchResult {
     /// ADR-005's warning to the answer call. Never a ranking filter.
     pub weak_match: bool,
+    /// The meaning model was not there yet.
+    pub words_only: bool,
     /// Documents in the fused order, copies shown once.
     pub ranked: Vec<u32>,
     /// Passages handed to the AI, in reading order.
@@ -171,6 +173,11 @@ impl<S: Store + ?Sized> Reader<S> {
         }
         let d_words = documents.text.iter().zip(&first.names_words).map(|(&t, own)| t_words[t as usize] + own).collect();
         Ok(Reader { store, language, first, texts, copies, p_places, d_words, projects, name_idf, settings, read_up_to: outline.read_up_to })
+    }
+
+    /// Whether the meaning model is there.
+    pub fn knows_meaning(&self) -> bool {
+        self.language.model.lock().unwrap().is_some()
     }
 
     /// The whole text of a document.
@@ -352,7 +359,8 @@ impl<S: Store + ?Sized> Reader<S> {
         tm.total_ms = ms(t0);
         let top_project = top.map(|(i, v)| (self.projects[i].id, *v));
         let weak_match = pass_lex.iter().all(|&v| v < 21.5) && nearest.best.iter().all(|&(v, _)| v < 0.54);
-        Ok(SearchResult { weak_match, ranked, picked, headers, next, chars: used, project_facts, word_list: word, meaning_list: meaning, top_project, timings: tm })
+        let words_only = qv.is_none();
+        Ok(SearchResult { weak_match, words_only, ranked, picked, headers, next, chars: used, project_facts, word_list: word, meaning_list: meaning, top_project, timings: tm })
     }
 
     fn project_of(&self, document: u32) -> Option<&Project> {

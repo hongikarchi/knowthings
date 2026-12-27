@@ -10,6 +10,7 @@ export function configure() {
   process.env.KNOWTHINGS_BUILD = root;
   process.env.KNOWTHINGS_VERSION = defaults.version;
   process.env.KNOWTHINGS_DATABASE_FOLDER = defaults.folder;
+  process.env.KNOWTHINGS_MODEL_ADDRESS = defaults.model;
   const port = process.env.KNOWTHINGS_TEST_PORT;
   if (port) reader.servers[0].url = 'http://127.0.0.1:' + Number(port);
   return root;

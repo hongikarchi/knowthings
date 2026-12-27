@@ -1,12 +1,12 @@
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
+import { published } from '../shared/contracts.ts';
 import { read, save } from '../shared/settings.ts';
-import { reachable } from './database.ts';
 import { addresses } from './folders.ts';
 
 // Share one in-flight probe between copies, log delivery and connection checks.
 // A Windows network read may outlive our timeout. Do not queue another behind it.
-export function publication(home: string, value: string, probe = reachable) {
+export function publication(home: string, value: string, probe = published) {
   const folders = [...new Set(addresses(value).filter(Boolean))];
   const file = join(home, 'address.json');
   let preferred = read(file, '');

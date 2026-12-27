@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { access } from 'node:fs/promises';
+import { join } from 'node:path';
 import { getAsset, isSea } from 'node:sea';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
@@ -23,7 +25,7 @@ export const reader = load('reader.openapi.json');
 export const admin = isSea() ? undefined : load('admin.openapi.json');
 load('diagnostics.schema.json');
 load('question-log.schema.json');
-export const pointerFile: string = load('current.schema.json').title;
+export const partsPointer: string = load('parts.schema.json').title;
 load('core.schema.json');
 // Where npm puts Codex. The core starts the program that the sign-in check asks.
 export const codexPath: string = read('codex.json').pathInAppData;
@@ -37,7 +39,10 @@ export const validReply = schema<{
   result?: unknown;
 }>('core.schema.json#/$defs/Reply');
 export const validLog = schema('question-log.schema.json');
-export const validPointer = schema('current.schema.json');
+export const validPointer = schema<{
+  version: string;
+  model: { name: string; size: number; sha256: string };
+}>('parts.schema.json');
 export const validError = schema('reader.openapi.json#/components/schemas/Error');
 
 export const badInput = { code: 'bad_input', message: '입력한 내용을 확인해 주세요.' };
@@ -51,3 +56,13 @@ export const noSpace = {
   message: 'PC에 남은 공간이 부족합니다. 공간을 비운 뒤 다시 받아 주세요.',
 };
 export const notFound = { code: 'not_found', message: '요청한 항목을 찾을 수 없습니다.' };
+
+/**
+ * Whether the office's folder is in reach. Until the first parts are published it has the pointer
+ * that readers before them follow.
+ */
+export const published = (folder: string) =>
+  Promise.any([partsPointer, 'current.json'].map((name) => access(join(folder, name)))).then(
+    () => true,
+    () => false,
+  );

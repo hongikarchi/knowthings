@@ -76,10 +76,45 @@
             "op": { "const": "open_database" },
             "input": {
               "type": "object",
-              "required": ["database_file", "model_file"],
+              "required": ["home"],
               "additionalProperties": false,
-              "properties": { "database_file": { "type": "string", "minLength": 1 }, "model_file": { "type": "string", "minLength": 1 } },
-              "description": "Local checked copies on startup or switch. The database file name identifies its version. Keep the old version active on failure and pin in-flight requests to their starting version."
+              "properties": { "home": { "type": "string", "minLength": 1 } },
+              "description": "At startup. The folder in which this PC keeps the parts, made when missing."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "input"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "op": { "const": "load_model" },
+            "input": {
+              "type": "object",
+              "required": ["model", "model_file"],
+              "additionalProperties": false,
+              "properties": {
+                "model": { "type": "string", "minLength": 1, "description": "Its name in the pointer of the parts, without the .zst of its packed form." },
+                "model_file": { "type": "string", "minLength": 1 }
+              },
+              "description": "The checked and unpacked meaning model on this PC. Versions made with it search by meaning from then on."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "input"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "op": { "const": "copy_database" },
+            "input": {
+              "type": "object",
+              "required": ["folder"],
+              "additionalProperties": false,
+              "properties": { "folder": { "type": "string", "minLength": 1 } },
+              "description": "Receives the version that the pointer in this publication folder names. A version answers as soon as SPEC \"While the data arrives\" allows, and requests under way stay on the version they began with. One at a time. A copy that was cut off goes on with what is missing."
             }
           }
         },
@@ -136,7 +171,38 @@
           "properties": {
             "id": { "$ref": "#/$defs/Id" },
             "op": { "const": "open_database" },
-            "result": { "$ref": "reader.openapi.json#/components/schemas/DatabaseState", "description": "New active version and dates, copying and progress null." }
+            "result": { "$ref": "reader.openapi.json#/components/schemas/DatabaseState", "description": "The version on this PC that can answer. All null when there is none." }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "result"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "load_model" }, "result": { "$ref": "reader.openapi.json#/components/schemas/Empty" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "progress"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "op": { "const": "copy_database" },
+            "progress": { "$ref": "reader.openapi.json#/components/schemas/DatabaseState", "description": "Sent once a version can answer, then for every percent. None when nothing was missing." }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "result"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "op": { "const": "copy_database" },
+            "result": {
+              "type": "object",
+              "required": ["database", "received_bytes"],
+              "additionalProperties": false,
+              "properties": { "database": { "$ref": "reader.openapi.json#/components/schemas/DatabaseState" }, "received_bytes": { "type": "integer", "minimum": 0 } }
+            }
           }
         },
         {
@@ -176,6 +242,7 @@
           "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "create_answer" }, "progress": {
             "oneOf": [
               { "$ref": "reader.openapi.json#/components/schemas/AnswerProgress" },
+              { "type": "object", "description": "The answer found by words alone, as in AnswerEvent. The same request goes on.", "required": ["draft"], "additionalProperties": false, "properties": { "draft": { "$ref": "reader.openapi.json#/components/schemas/Answer" } } },
               { "type": "object", "description": "Diagnostics only, after a failed or timed-out write.", "required": ["attempted"], "additionalProperties": false, "properties": { "attempted": { "enum": ["claude", "codex"] } } }
             ]
           } }
