@@ -136,6 +136,20 @@ Updates of the same archive, first made without its 336 newest documents:
 - **Layers and dead numbers do not change an answer.** After both updates, the parts were made anew from the same content with the same learned values. Lists, order, passages and texts were equal on 406 of 406 questions.
 - The learned values come from a sample of the passages, so parts made anew from another content have others. Then the lists by meaning share 97.5% of their documents, and the same 295 questions find their document.
 
+The packed program: the files of an installer built from `main`, in a folder of their own, started with empty settings. The parts came through the same throttled wire, the model from a web server on the same PC at 30 MB/s:
+
+| From the start of the program | After |
+|---|---|
+| The first part is there, and the question is asked | 4.2 s |
+| Answer from the documents found by words | 24 s, 12 of them waiting for the model |
+| Answer from the whole search | 35 s |
+| All parts are there | 3 min 35 s |
+
+- **The goal of about one minute from installing to the first answer holds.** The download of the installer (175 MB) and the name screen add about 15 s at 30 MB/s. With the model at 8 MB/s the words-only answer came 19 s after the question and the full one 50 s after it. Then the download of the installer takes 22 s, and the full answer comes after about a minute and a half.
+- **The data on the PC takes 2.80 GB**: 2.385 for the parts and 0.419 for the model. The program takes another 0.33, as it does today, and the updater keeps the last package (0.17).
+- The search of the package gives the same documents and the same warning on 406 of 406 questions.
+- A folder of settings in the shape of a 0.9.2 PC answered 13 to 16 s after the start, from an unthrottled folder, and the old copy was gone. In a publication folder without parts such a PC keeps its old copy but cannot answer. So the parts are published before the reader is released, as SPEC "Changing the layout" says.
+
 ## Size
 
 Full archive, measured:
@@ -177,8 +191,8 @@ Publishing while a program reads was tried on a Windows share: 11,719 reads of t
 | Quality of questions about drawings. 1,284,722 passages stand only in drawings, and none of the made questions asks about one | about 100 drawing questions, planned in #71 |
 | Search time while copying in office hours. The runs above were at 06:25 on a Saturday, when the server gave its full 11.5 MB/s | a working day |
 | Search time at full size on a real office PC with a slow disk (1.25 GB is read once after a restart) | an office PC |
-| The office server's own behaviour when a part is replaced, a PC sleeps or the network drops | the first build |
-| The installer's own steps and the sign-in check of the AI program | the first build |
+| The office server's own behaviour when a part is replaced, a PC sleeps or the network drops | the first publication |
+| The installer's own steps. The package was unpacked and not installed, because its id is that of the reader in use on the keeper's PC | the release |
 
 ## Consequences
 
