@@ -34,10 +34,6 @@ pub enum Device {
 
 impl Model {
     pub fn load(model_file: &Path, tokenizer_file: &Path, threads: usize, device: Device) -> Result<Model> {
-        let mut tokenizer = Tokenizer::from_file(tokenizer_file).map_err(|e| anyhow!("tokenizer: {e}"))?;
-        tokenizer
-            .with_truncation(Some(TruncationParams { max_length: MAX_TOKENS, ..Default::default() }))
-            .map_err(|e| anyhow!("tokenizer: {e}"))?;
         let env = ENV.as_ref().map_err(|e| anyhow!("{e}"))?;
         let mut builder = Session::builder(env)?
             .with_optimization_level(GraphOptimizationLevel::Level3)
@@ -48,6 +44,15 @@ impl Model {
             builder = gpu(builder)?;
         }
         let session = builder.commit_from_file(model_file)?;
+        // The file for office PCs has a shorter word table and brings the tokenizer that fits it.
+        let mut tokenizer = match session.metadata()?.custom("tokenizer") {
+            Some(own) => Tokenizer::from_bytes(own),
+            None => Tokenizer::from_file(tokenizer_file),
+        }
+        .map_err(|e| anyhow!("tokenizer: {e}"))?;
+        tokenizer
+            .with_truncation(Some(TruncationParams { max_length: MAX_TOKENS, ..Default::default() }))
+            .map_err(|e| anyhow!("tokenizer: {e}"))?;
         Ok(Model { session, tokenizer })
     }
 
