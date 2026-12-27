@@ -118,9 +118,10 @@ pub struct Asker {
 impl Asker {
     /// Claude Code first, Codex when Claude Code is missing or fails (ADR-010).
     pub fn default_programs(workdir: &Path) -> Asker {
+        // The server's sign-in check asks the same program.
+        let place: serde_json::Value = serde_json::from_str(include_str!("../../../contracts/codex.json")).unwrap();
         let codex = std::env::var_os("APPDATA")
-            .map(PathBuf::from)
-            .map(|a| a.join(r"npm\node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe"))
+            .map(|a| PathBuf::from(a).join(place["pathInAppData"].as_str().unwrap()))
             .filter(|p| p.is_file())
             .unwrap_or_else(|| PathBuf::from("codex"));
         Asker { programs: vec![Program::Claude, Program::Codex], claude: PathBuf::from("claude"), codex, workdir: workdir.to_path_buf(), allow_more: true }
