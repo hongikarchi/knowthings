@@ -26,6 +26,24 @@ test('interleaved progress, errors and a terminal stop acknowledgement', async (
   assert.deepEqual(steps, [{ step: 'search' }]);
 });
 
+test('a reply is one line, whatever separators its text holds and however it arrives', async (t) => {
+  const child = startCore(process.execPath, () => {}, [
+    '-e',
+    `
+    const error = {code:'stopped', message:'가\\u2028나\\u2029다'};
+    const reply = Buffer.from(JSON.stringify({id:'a',error}) + '\\n');
+    process.stdout.write(reply.subarray(0, 52));
+    setTimeout(() => process.stdout.write(reply.subarray(52)), 50);
+    process.stdin.resume();`,
+  ]);
+  t.after(() => {
+    child.close();
+  });
+  await assert.rejects(child.call('stop', { target_id: 'b' }, undefined, 'a'), {
+    message: '가\u2028나\u2029다',
+  });
+});
+
 test('invalid output or an unexpected child exit rejects every pending request', async () => {
   for (const script of [
     'process.exit(1)',
