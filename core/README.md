@@ -89,16 +89,22 @@ cargo build --release -p harness --features gpu --target-dir target-gpu   # buil
 
 harness build <corpus dir> <build>\kiwi <out.sqlite> "import|<vectors.npy>|<order.tsv>"
 harness build <corpus dir> <build>\kiwi <out.sqlite> "model|<model.onnx>|<tokenizer.json>|gpu|32"
-harness ask <db> <build> <claude|codex|both> "<question>"
-harness judge <db> <build> <questions dir> <budget> <none|claude|codex|both> <out.jsonl> [half] [first n]
+harness ask <data> <build> <claude|codex|both> "<question>"
+harness judge <data> <build> <questions dir> <budget> <none|claude|codex|both> <out.jsonl> [half] [first n]
 harness report <out.jsonl> ...
 harness vector-check <db> <build> <count> <cpu|gpu>
-harness passages <db> <build> <questions dir> <gold spans.tsv> <budget> <out.jsonl>   # where the answering passage ranks (ADR-012)
-harness recall <db> <build> <questions dir> <out.jsonl>                                # where the answering document ranks (ADR-013)
-harness results <db> <build> <questions dir> <out.jsonl>                               # the whole search result of every question, to compare two searches
+harness passages <data> <build> <questions dir> <gold spans.tsv> <budget> <out.jsonl>  # where the answering passage ranks (ADR-012)
+harness recall <data> <build> <questions dir> <out.jsonl>                              # where the answering document ranks (ADR-013)
+harness results <data> <build> <questions dir> <out.jsonl>                             # the whole search result of every question, to compare two searches
 harness parts <db> <folder> <model.onnx> [anew]                                        # publishes the packed parts into a folder of this PC, going on from what is there (ADR-020)
-harness small-model <model.onnx> <tokenizer.json> <questions dir> <out folder>           # the meaning model for office PCs, and whether it gives the same vectors (ADR-020)
+harness receive <folder> <home>                                                        # receives the published parts into a folder of this PC, or goes on receiving (ADR-020)
+harness small-model <model.onnx> <tokenizer.json> <questions dir> <out folder>         # the meaning model for office PCs, and whether it gives the same vectors (ADR-020)
 ```
+
+`<data>` is the working database `<db>`. `<db>|<home>` searches the parts in `<home>` instead (quoted,
+because of the bar); the working database then only says which document answers a question.
+`<db>|<home>|<folder>|<part>` searches as a PC does on which the parts have arrived only up to
+`<part>` (`first`, `scale`), and reads the rest from the folder they are published in.
 
 `judge` appends one JSON line per question and skips questions already in the file, so a run
 that stops can be started again. The Kiwi test runs when `KNOWTHINGS_KIWI_DIR` names the Kiwi folder.

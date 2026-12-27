@@ -44,8 +44,13 @@ pub struct Settings {
     pub year_bonus_meaning_share: f64,
     pub project_facts_min_score: f64,
     pub passage_candidates_words: usize,
+    /// Passages that the working database scores again with the fine vectors, and the parts with both
+    /// bits (ADR-020).
     pub bits_candidates: usize,
+    pub high_candidates: usize,
     pub meaning_passages: usize,
+    /// Groups of vectors that a question reads from the file server until the vectors have arrived.
+    pub groups_read: usize,
     pub passage_order_constant: f64,
     pub max_sources: usize,
     pub answer_timeout_seconds: f64,
