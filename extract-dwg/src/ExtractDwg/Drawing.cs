@@ -6,32 +6,11 @@ using ACadSharp.IO;
 
 static class Drawing
 {
-    // KS X 1001 assigns the 2,350 common syllables to rows B0..C8 of CP949.
-    static readonly HashSet<char> Common = new();
-
-    static Drawing()
-    {
-        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-        var korean = Encoding.GetEncoding(949);
-        for (int row = 0xB0; row <= 0xC8; row++)
-            for (int col = 0xA1; col <= 0xFE; col++)
-                Common.Add(korean.GetString([(byte)row, (byte)col])[0]);
-    }
-
-    static bool BrokenKorean(string text)
-    {
-        int total = 0, rare = 0;
-        foreach (var c in text)
-        {
-            if (c is < '가' or > '힣') continue;
-            total++;
-            if (!Common.Contains(c)) rare++;
-        }
-        return rare * 10 > total;
-    }
+    static Drawing() => Korean.Register();
 
     static string Decode(string value)
     {
+        value = Korean.Repair(value);
         if (!value.Contains(@"\M+")) return value;
         int[] pages = [932, 950, 949, 1361, 936];
         return Regex.Replace(value, @"\\M\+[1-5][0-9a-fA-F]{4}", m =>
@@ -117,7 +96,7 @@ static class Drawing
         if (text.Length == 0) return Unread(id, "empty");
         var updated = drawing.Header.UpdateDateTime;
         DateOnly? date = updated == default ? null : DateOnly.FromDateTime(updated);
-        string[] flags = BrokenKorean(text) ? ["broken_korean"] : [];
+        string[] flags = Korean.Broken(text) ? ["broken_korean"] : [];
         var doc = new { name = (string?)null, kind = "dwg", text, pages = (int?)null, flags };
         return new { id, state = "read", reason = (string?)null, date, documents = new[] { doc } };
     }
