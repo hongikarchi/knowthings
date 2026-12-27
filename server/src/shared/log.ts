@@ -1,18 +1,13 @@
 import { createHash } from 'node:crypto';
-import { appendFile, mkdir, readFile, readdir, access } from 'node:fs/promises';
-import { hostname } from 'node:os';
+import { access, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
-import { validLog, badInput, notFound, noServer, pointerFile } from './contracts.ts';
+import { validLog, badInput, notFound, noServer } from './contracts.ts';
+import { daily, pc, rows } from './daily.ts';
 
-const pc = hostname();
 let counter = 0;
 export const questionId = () =>
   [pc.toLowerCase().replace(/[^a-z0-9-]/g, '-'), Date.now(), ++counter].join('-');
-export function day(at: string) {
-  const date = new Date(at);
-  return new Date(+date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-}
 
 type Rating = 'good' | 'bad';
 export type Question = {
@@ -42,30 +37,9 @@ export type Entry = Question & {
   resolution: { resolved_at: string; doc_id: number | null } | null;
 };
 
-async function rows(path: string) {
-  let data: string;
-  try {
-    data = await readFile(path, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
-    throw error;
-  }
-  const result: Row[] = [];
-  for (const line of data.split('\n')) {
-    if (!line) continue;
-    try {
-      const row = JSON.parse(line);
-      if (validLog(row)) result.push(row as Row);
-    } catch {
-      /* A concurrent writer can leave a partial last line. */
-    }
-  }
-  return result;
-}
-
 async function load(dir: string) {
   const files = (await readdir(dir)).filter((name) => /^\d{4}-\d{2}-\d{2}_.+\.jsonl$/.test(name));
-  return (await Promise.all(files.map((file) => rows(join(dir, file))))).flat();
+  return (await Promise.all(files.map((file) => rows<Row>(join(dir, file), validLog)))).flat();
 }
 
 function entries(records: Row[]) {
@@ -108,10 +82,10 @@ function entries(records: Row[]) {
   return [...byId.values()].reverse();
 }
 
-// Keep this PC's own lines locally, scoped to the publication folder. Replay only missing
-// lines on reconnect, including after an exit between the local and remote appends.
+// This PC's own lines are scoped to the publication folder.
 export function questionLog(home: string, folder: string, locate = async () => folder) {
   const local = join(home, 'log', createHash('sha256').update(folder).digest('hex'));
+  const { append, sync } = daily(local, 'questions', validLog, locate);
   let tail = Promise.resolve();
   function serial<T>(fn: () => Promise<T>) {
     const next = tail.then(fn);
@@ -120,40 +94,6 @@ export function questionLog(home: string, folder: string, locate = async () => f
       () => {},
     );
     return next;
-  }
-  async function publish(file: string) {
-    const source = await locate();
-    if (!source) throw noServer;
-    const office = join(source, 'questions');
-    await access(join(source, pointerFile));
-    await mkdir(office, { recursive: true });
-    const target = join(office, file);
-    const known = new Set((await rows(target)).map((r) => JSON.stringify(r)));
-    const missing = (await rows(join(local, file)))
-      .map((r) => JSON.stringify(r))
-      .filter((line) => !known.has(line));
-    if (missing.length) await appendFile(target, missing.join('\n') + '\n');
-  }
-  const waiting = new Set<string>();
-  let delivery = readdir(local).then(
-    (files) => {
-      for (const file of files) if (file.endsWith('_' + pc + '.jsonl')) waiting.add(file);
-    },
-    () => {},
-  );
-  function sync() {
-    delivery = delivery.then(async () => {
-      for (const file of waiting) {
-        waiting.delete(file);
-        try {
-          await publish(file);
-        } catch {
-          waiting.add(file);
-          break;
-        }
-      }
-    });
-    return delivery;
   }
   async function list(all = false) {
     const own = await load(local).catch(() => []);
@@ -179,12 +119,8 @@ export function questionLog(home: string, folder: string, locate = async () => f
     const at = new Date().toISOString();
     const row = { ...event, person, pc, at };
     if (!validLog(row)) throw badInput;
-    const file = day(at) + '_' + pc + '.jsonl';
-    await mkdir(local, { recursive: true });
-    await appendFile(join(local, file), JSON.stringify(row) + '\n');
-    waiting.add(file);
     // A network stall must not keep a completed answer from the screen.
-    await Promise.race([sync(), setTimeout(250, undefined, { ref: false })]);
+    await Promise.race([append(row), setTimeout(250, undefined, { ref: false })]);
     return at;
   }
   function rate(person: string, question_id: string, rating: Rating) {
