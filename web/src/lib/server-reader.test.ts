@@ -38,6 +38,17 @@ test('delivers progress before the answer, even across a split Korean character'
   expect(progress).toHaveBeenLastCalledWith({ step: 'check' });
 });
 
+test('a draft is handed on, and the answer after it ends the question', async () => {
+  const lines = '{"draft":{"question_id":"a"}}\n{"answer":{"question_id":"b"}}\n';
+  vi.stubGlobal('fetch', async () => new Response(lines));
+  const draft = vi.fn();
+  const input = { request_id: 'id', question: '언제?' };
+  await expect(serverReader.create_answer(input, vi.fn(), draft)).resolves.toEqual({
+    question_id: 'b',
+  });
+  expect(draft).toHaveBeenCalledExactlyOnceWith({ question_id: 'a' });
+});
+
 test('reaching 100 percent is not a successful switch when verification fails or disconnects', async () => {
   const progress = '{"progress":{"what":"search","percent":100}}\n';
   const error = { code: 'core_failed', message: '검사에 실패했습니다.' };

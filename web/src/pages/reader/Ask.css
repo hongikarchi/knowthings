@@ -64,6 +64,10 @@
   color: var(--color-ink-3);
   text-align: right;
 }
+.kt-turn__draft {
+  font-size: var(--type-label);
+  color: var(--color-ink-3);
+}
 .kt-turn__say {
   display: flex;
   flex-direction: column;

@@ -10,26 +10,28 @@ import type { CopyProgress, ReaderSettings } from '../../lib/reader-types';
 import { errorWords, useLoaded } from '../../lib/use-loaded';
 import '../page.css';
 
-/** The first start: where the archive's data lies, who asks, whether an AI program is signed in, the first copy. */
+/** The first start: where the archive's data lies, who asks, whether an AI program is signed in, and the button that
+    begins to receive the data. */
 export function FirstStart({ onDone }: { onDone: () => void }) {
   const loaded = useLoaded(() => readerApi.get_settings(), []);
   const connection = useLoaded(() => readerApi.get_connection(), []);
   const [edited, setEdited] = useState<ReaderSettings | null>(null);
-  const [copied, setCopied] = useState<CopyProgress | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<CopyProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const value = edited ?? loaded.data;
-  const [done, setDone] = useState(false);
 
-  const copy = async () => {
+  const start = async () => {
     if (!value) return;
     setError(null);
-    setCopied({ what: 'documents', percent: 0 });
+    setBusy(true);
     try {
       await readerApi.update_settings(value);
-      await readerApi.copy_database(setCopied);
-      setDone(true);
+      await readerApi.copy_database(setProgress);
+      onDone();
     } catch (e) {
-      setCopied(null);
+      setBusy(false);
+      setProgress(null);
       setError(errorWords(e));
     }
   };
@@ -51,13 +53,7 @@ export function FirstStart({ onDone }: { onDone: () => void }) {
           </Button>
         )}
       </div>
-      {copied && (
-        <>
-          {copied.what === 'search' && <CopyBar what="documents" percent={100} />}
-          <CopyBar {...copied} />
-          {copied.what === 'documents' && <CopyBar what="search" percent={0} />}
-        </>
-      )}
+      {progress && <CopyBar {...progress} />}
       {(error || loaded.error || connection.error) && (
         <InlineError>{error ?? loaded.error ?? connection.error}</InlineError>
       )}
@@ -66,19 +62,9 @@ export function FirstStart({ onDone }: { onDone: () => void }) {
           설정에서 진단 기록 저장
         </Button>
       )}
-      {done ? (
-        <Button variant="primary" onClick={onDone}>
-          시작하기
-        </Button>
-      ) : (
-        <Button
-          variant="primary"
-          disabled={!value || !complete(value) || copied !== null}
-          onClick={copy}
-        >
-          {copied ? '자료를 받는 중' : '자료 받기'}
-        </Button>
-      )}
+      <Button variant="primary" disabled={!value || !complete(value) || busy} onClick={start}>
+        {busy ? '준비하는 중' : '시작하기'}
+      </Button>
     </SingleColumnFrame>
   );
 }

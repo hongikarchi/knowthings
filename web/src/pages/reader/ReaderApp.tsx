@@ -116,7 +116,8 @@ export function ReaderApp() {
           person: past.data?.person,
           note: archiveNote({
             readUpTo: database?.read_up_to ?? null,
-            copying: !!database?.copying,
+            percent: database?.progress?.percent ?? null,
+            partial: !!database?.partial,
             serverDown: connection?.file_server === false,
           }),
           onSettings: () => go('settings'),
@@ -162,7 +163,7 @@ export function ReaderApp() {
           <Settings
             shell={shell}
             connection={connection}
-            progress={database?.progress ?? null}
+            database={database}
             onSaved={() => {
               refresh();
               past.reload();

@@ -41,6 +41,23 @@ test('the documents found are kept while the answer is written and shown when th
   expect(late.id).toBe('c1');
 });
 
+test('an answer found by words alone gives way to the real one, and stays when that fails', () => {
+  const waiting = conversation(asked, {
+    type: 'progress',
+    key: 'a',
+    progress: { step: 'wait', for: 'model' },
+  });
+  expect(waiting.turns[0]).toMatchObject({ step: 'wait', waitedFor: 'model' });
+  const draft = conversation(waiting, { type: 'drafted', key: 'a', answer: answer('answered') });
+  expect(isRunning(draft)).toBe(false);
+  expect(draft.turns[0]!.draft).toBe('replaced');
+  const failed = conversation(draft, { type: 'failed', key: 'a', error: '연결 끊김' });
+  expect(failed.turns[0]).toMatchObject({ draft: 'stays', error: null });
+  const real = { ...answer('answered'), question_id: 'q2' };
+  const last = conversation(draft, { type: 'answered', key: 'a', answer: real }).turns[0]!;
+  expect([last.draft, last.answer?.question_id]).toEqual([null, 'q2']);
+});
+
 test('an answer that comes after the conversation was left does not enter the new one', () => {
   const left = conversation(asked, { type: 'closed' });
   expect(conversation(left, { type: 'answered', key: 'a', answer: answer('answered') })).toEqual(

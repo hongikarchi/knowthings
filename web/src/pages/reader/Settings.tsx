@@ -9,18 +9,18 @@ import { SignedIn } from '../../components/signed-in/SignedIn';
 import { Switch } from '../../components/switch/Switch';
 import { readerApi } from '../../lib/reader-api';
 import { tell, type ShellState } from '../../lib/reader-shell';
-import type { Connection, CopyProgress, ReaderSettings } from '../../lib/reader-types';
+import type { Connection, DatabaseState, ReaderSettings } from '../../lib/reader-types';
 import { errorWords, useLoaded } from '../../lib/use-loaded';
 
 export function Settings({
   shell,
   connection,
-  progress,
+  database,
   onSaved,
 }: {
   shell: ShellState | null;
   connection: Connection | null;
-  progress: CopyProgress | null;
+  database: DatabaseState | null;
   onSaved: () => void;
 }) {
   const loaded = useLoaded(readerApi.get_settings, []);
@@ -45,7 +45,8 @@ export function Settings({
   return (
     <div className="kt-page" data-width="text">
       <PageHeader>설정</PageHeader>
-      {progress && <CopyBar {...progress} />}
+      {database?.progress && <CopyBar {...database.progress} />}
+      {database?.problem && <InlineError>{database.problem.message}</InlineError>}
       {shell && (
         <div className="kt-part">
           <div className="kt-row" aria-live="polite">

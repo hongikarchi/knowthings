@@ -19,11 +19,13 @@ test('a day is said with its year only when it is not this year', () => {
 });
 
 test('while a new version is being copied the line says that', () => {
-  const state = { readUpTo: '2026-12-14', copying: true, serverDown: false };
-  expect(archiveNote(state)).toBe('새 자료를 받는 중');
-  expect(archiveNote({ ...state, copying: false })).toContain('까지의 자료');
+  const state = { readUpTo: '2026-12-14', percent: 42, partial: false, serverDown: false };
+  expect(archiveNote(state)).toBe('새 자료 받는 중 42%');
+  expect(archiveNote({ ...state, partial: true })).toBe('자료 받는 중 42%');
+  expect(archiveNote({ ...state, partial: true, serverDown: true })).toContain('네트워크');
+  expect(archiveNote({ ...state, percent: null })).toContain('까지의 자료');
   expect(archiveNote({ ...state, readUpTo: null })).toBe('받은 자료 없음');
-  expect(archiveNote({ ...state, copying: false, serverDown: true })).toBe(
+  expect(archiveNote({ ...state, percent: null, serverDown: true })).toBe(
     '사무실 네트워크 연결 필요',
   );
 });

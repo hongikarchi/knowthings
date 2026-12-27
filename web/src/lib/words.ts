@@ -76,11 +76,15 @@ export const archiveDate = (readUpTo: string) => `${spokenDay(readUpTo)}까지�
 /** The line that says how the archive's data on this PC stands. */
 export function archiveNote(state: {
   readUpTo: string | null;
-  copying: boolean;
+  /** How much has arrived, while data arrives. */
+  percent: number | null;
+  /** The first data is not complete yet. */
+  partial: boolean;
   serverDown: boolean;
 }): string {
   if (!state.readUpTo) return '받은 자료 없음';
-  if (state.copying) return '새 자료를 받는 중';
+  if (state.percent !== null && !(state.partial && state.serverDown))
+    return `${state.partial ? '자료' : '새 자료'} 받는 중 ${state.percent}%`;
   if (state.serverDown) return '사무실 네트워크 연결 필요';
   return archiveDate(state.readUpTo);
 }

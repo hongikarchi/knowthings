@@ -20,11 +20,15 @@ export interface Turn {
   /** The question a follow-up was turned into before the search. */
   standalone: string | null;
   step: AnswerProgress['step'];
+  /** What had to arrive on this PC before the search. */
+  waitedFor: 'data' | 'model' | null;
   found: RankedDocument[];
   answer: Pick<
     Answer,
     'database_version' | 'question_id' | 'status' | 'sentences' | 'sources' | 'can_widen'
   > | null;
+  /** The answer was found by words alone. It is replaced when the search is ready, or stays when that fails. */
+  draft: 'replaced' | 'stays' | null;
   /** No answer because no AI program was signed in when it was asked. */
   signedOut: boolean;
   error: string | null;
@@ -42,6 +46,7 @@ export type ConversationAction =
   | { type: 'asked'; key: string; question: string; widened?: boolean }
   | { type: 'progress'; key: string; progress: AnswerProgress }
   | { type: 'answered'; key: string; answer: Answer; signedOut?: boolean }
+  | { type: 'drafted'; key: string; answer: Answer }
   | { type: 'failed'; key: string; error: string }
   | { type: 'rated'; question_id: string; rating: Rating }
   | { type: 'opened'; entries: QuestionEntry[] }
@@ -64,8 +69,10 @@ export function conversation(state: Conversation, action: ConversationAction): C
             widened: action.widened ?? false,
             standalone: null,
             step: state.turns.length ? 'understand' : 'search',
+            waitedFor: null,
             found: [],
             answer: null,
+            draft: null,
             signedOut: false,
             error: null,
             rating: null,
@@ -77,21 +84,24 @@ export function conversation(state: Conversation, action: ConversationAction): C
         step: action.progress.step,
         standalone:
           action.progress.step === 'search' ? (action.progress.standalone ?? null) : t.standalone,
+        waitedFor: action.progress.step === 'wait' ? action.progress.for : t.waitedFor,
         found: action.progress.step === 'write' ? action.progress.documents : t.found,
       }));
-    case 'answered': {
+    case 'answered':
+    case 'drafted': {
       // an answer to a conversation that was left meanwhile belongs to the log, not to the one now open
       if (!state.turns.some((t) => t.key === action.key)) return state;
       return {
         ...change(action.key, () => ({
           answer: action.answer,
-          signedOut: action.signedOut ?? false,
+          draft: action.type === 'drafted' ? 'replaced' : null,
+          signedOut: action.type === 'answered' && !!action.signedOut,
         })),
         id: state.id ?? action.answer.conversation_id,
       };
     }
     case 'failed':
-      return change(action.key, () => ({ error: action.error }));
+      return change(action.key, (t) => (t.draft ? { draft: 'stays' } : { error: action.error }));
     case 'rated':
       return {
         ...state,
@@ -108,8 +118,10 @@ export function conversation(state: Conversation, action: ConversationAction): C
           widened: false,
           standalone: e.standalone ?? null,
           step: 'check',
+          waitedFor: null,
           found: [],
           answer: { ...e, can_widen: false },
+          draft: null,
           signedOut: false,
           error: null,
           rating: e.rating,

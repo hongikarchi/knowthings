@@ -29,6 +29,7 @@ import { go } from '../../lib/use-route';
 import { useTarget } from '../../lib/use-target';
 import './Ask.css';
 
+const waits = { data: '자료의 첫 부분 받기', model: '검색 준비 기다리기' };
 const steps = [
   { id: 'understand', label: '앞 질문과 이어서 이해하기' },
   { id: 'search', label: '문서 찾기' },
@@ -96,8 +97,29 @@ export function Ask(props: AskProps) {
         </Banner>
       )}
       {connection?.file_server === false && !noData && (
-        <Banner type="warn" hasAction="false">
+        <Banner
+          type="warn"
+          hasAction="false"
+          detail={
+            database?.partial &&
+            '자료를 다 받을 때까지는 연결되어 있어야 답할 수 있습니다. 연결되면 저절로 이어집니다.'
+          }
+        >
           사무실 네트워크에 연결해 주세요.
+        </Banner>
+      )}
+      {connection?.file_server !== false && database?.partial && database.progress && (
+        <Banner hasAction="false" detail="지금도 물어볼 수 있습니다. 답이 조금 더 걸립니다.">
+          자료를 받는 중입니다({database.progress.percent}%).
+        </Banner>
+      )}
+      {database?.problem && (
+        <Banner
+          type="warn"
+          hasAction="false"
+          detail="그동안에도 물어볼 수 있습니다. 사무실 네트워크에 연결되어 있어야 합니다."
+        >
+          {database.problem.message}
         </Banner>
       )}
     </>
@@ -211,6 +233,12 @@ function TurnView({ turn, ref, followUp, busy, followed, onPick, onAsk, onRate }
             {again}
           </Say>
         )}
+        {turn.draft && (
+          <p className="kt-turn__draft">
+            검색 준비가 끝나지 않아 같은 낱말이 든 문서만 찾아 답했습니다.
+            {turn.draft === 'replaced' && ' 준비되면 다시 찾아 이 답을 바꿉니다.'}
+          </p>
+        )}
         {answer?.status === 'answered' && (
           <AnswerView
             sentences={answer.sentences}
@@ -279,36 +307,40 @@ function TurnView({ turn, ref, followUp, busy, followed, onPick, onAsk, onRate }
             {materialLabel(material)}
           </Button>
         )}
-        {answer && ['answered', 'not_in_passages', 'no_match'].includes(answer.status) && (
-          <>
-            {turn.rating ? (
-              <span className="ui-quiet">
-                {turn.rating === 'good' ? '좋은 답으로 평가했습니다.' : '나쁜 답으로 평가했습니다.'}
-              </span>
-            ) : (
-              <>
-                <Button
-                  variant="ghost"
-                  size="s"
-                  icon="start"
-                  iconContent={uiIcon('thumb-up')}
-                  onClick={() => onRate(answer.question_id, 'good')}
-                >
-                  좋은 답
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="s"
-                  icon="start"
-                  iconContent={uiIcon('thumb-down')}
-                  onClick={() => onRate(answer.question_id, 'bad')}
-                >
-                  나쁜 답
-                </Button>
-              </>
-            )}
-          </>
-        )}
+        {answer &&
+          turn.draft !== 'replaced' &&
+          ['answered', 'not_in_passages', 'no_match'].includes(answer.status) && (
+            <>
+              {turn.rating ? (
+                <span className="ui-quiet">
+                  {turn.rating === 'good'
+                    ? '좋은 답으로 평가했습니다.'
+                    : '나쁜 답으로 평가했습니다.'}
+                </span>
+              ) : (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="s"
+                    icon="start"
+                    iconContent={uiIcon('thumb-up')}
+                    onClick={() => onRate(answer.question_id, 'good')}
+                  >
+                    좋은 답
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="s"
+                    icon="start"
+                    iconContent={uiIcon('thumb-down')}
+                    onClick={() => onRate(answer.question_id, 'bad')}
+                  >
+                    나쁜 답
+                  </Button>
+                </>
+              )}
+            </>
+          )}
       </div>
     </section>
   );
@@ -343,7 +375,10 @@ function Waiting({ turn, followUp }: { turn: Turn; followUp: boolean }) {
     <div className="kt-turn__wait">
       <StepList
         label="답을 만드는 순서"
-        steps={followUp && !turn.widened ? steps : steps.slice(1)}
+        steps={[
+          ...(turn.waitedFor ? [{ id: 'wait', label: waits[turn.waitedFor] }] : []),
+          ...(followUp && !turn.widened ? steps : steps.slice(1)),
+        ]}
         current={turn.step}
       />
       <span className="ui-quiet ui-tabular" aria-hidden="true">
