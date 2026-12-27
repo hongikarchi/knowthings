@@ -15,9 +15,11 @@ use parts::codes::HALF;
 use parts::first::First;
 use parts::folder::Folder;
 use parts::make::{Report, Settings, publish, read_first};
+use parts::pages::Catalogue;
+use parts::store::{Store, View};
 use parts::version::Version;
 use parts::words::{Index, read_list};
-use parts::{ModelFile, POINTER};
+use parts::{ModelFile, POINTER, Trouble};
 use rusqlite::Connection;
 
 fn make(papers: &[Paper], turn: i64, folder: &Path, anew: bool) -> Result<Report> {
@@ -370,5 +372,41 @@ fn many_passages_added_are_put_into_the_groups() -> Result<()> {
         seen.push(now);
     }
     assert!(seen[1] > 0 && seen[2..].contains(&0), "{seen:?}");
+    Ok(())
+}
+
+#[test]
+fn the_catalogue_is_read_page_by_page() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let (folder, away) = (dir.path().join("published"), dir.path().join("away"));
+    let papers = papers(60, 1);
+    make(&papers, 5, &folder, false)?;
+    let store = Store::open(&dir.path().join("pc"))?;
+
+    // The version is known, and its packs are gone.
+    fs::create_dir(&away)?;
+    let packs = |from: &Path, to: &Path| -> Result<()> {
+        for entry in fs::read_dir(from)? {
+            let path = entry?.path();
+            if path.extension().is_some_and(|e| e == "pack") {
+                fs::rename(&path, to.join(path.file_name().unwrap()))?;
+            }
+        }
+        Ok(())
+    };
+    packs(&folder, &away)?;
+    assert!(store.follow(&folder, |_| {}).is_err());
+    let view = View::new(store.clone(), store.current().unwrap());
+    let trouble = |e: anyhow::Error| e.downcast::<Trouble>().unwrap();
+    assert_eq!(trouble(Catalogue::open(&view).and_then(|c| c.ask(|db| Ok(db.execute_batch("SELECT * FROM file")?))).err().unwrap()), Trouble::Damaged);
+
+    packs(&away, &folder)?;
+    let catalogue = Catalogue::open(&view)?;
+    let count = |sql: &str| catalogue.ask(|db| Ok(db.query_row(sql, [], |r| r.get::<_, usize>(0))?));
+    assert_eq!(count("SELECT count(*) FROM file JOIN document USING (file)")?, papers.len());
+    assert_eq!(count("SELECT count(*) FROM (SELECT name FROM file ORDER BY name || size_bytes)")?, papers.len());
+    assert!(catalogue.ask(|db| Ok(db.execute_batch("DELETE FROM file")?)).is_err());
+    let whole: String = catalogue.ask(|db| Ok(db.query_row("PRAGMA integrity_check", [], |r| r.get(0))?))?;
+    assert_eq!(whole, "ok");
     Ok(())
 }
