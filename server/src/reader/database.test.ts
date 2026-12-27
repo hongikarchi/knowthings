@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { hash } from 'node:crypto';
+import { once } from 'node:events';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -146,4 +148,44 @@ test('old data makes room when the disk is too small for both', async (t) => {
   await assert.rejects(db.update(async () => home).done, { code: 'core_failed' });
   assert.equal(tries, 2);
   assert.equal(db.state().database_version, 'v1');
+});
+
+test('old data in use by another program stays until a later update', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'busy-'));
+  const old = join(home, 'copies');
+  await mkdir(old);
+  await writeFile(join(home, partsPointer), '{}');
+  // Windows does not remove the folder that a program works in.
+  const wait = 'process.stdin.resume(); console.log()';
+  const other = spawn(process.execPath, ['-e', wait], {
+    cwd: old,
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  t.after(async () => {
+    other.kill();
+    await rm(home, { recursive: true, force: true });
+  });
+  await once(other.stdout, 'data');
+  const reported: string[] = [];
+  const metrics = { error: (e: any) => reported.push(e.code), copy() {} };
+  let full = true;
+  const call: Call = async <T>(_op: string, _input: unknown, progress?: Progress) => {
+    const documents = { what: 'documents', percent: 1 };
+    if (full) progress!(version('v1', { partial: true, copying: 'v1', progress: documents }));
+    if (full) throw { code: 'no_space', message: '1GB' };
+    return { database: version('v1'), received_bytes: 0 } as T;
+  };
+  const db = database(home, call, '', metrics as any);
+  await assert.rejects(db.update(async () => home).done, { code: 'no_space' });
+  assert.ok(existsSync(old));
+  assert.equal(reported[0], 'EBUSY');
+
+  // Everything is on this PC, and nothing more is told of a copy.
+  full = false;
+  await assert.rejects(db.update(async () => home).done, { code: 'core_failed' });
+  assert.ok(existsSync(old));
+  other.stdin.end();
+  await once(other, 'exit');
+  await assert.rejects(db.update(async () => home).done, { code: 'core_failed' });
+  assert.ok(!existsSync(old));
 });

@@ -7,6 +7,21 @@ import { noServer } from '../shared/contracts.ts';
 import type { Call, Progress } from '../shared/core.ts';
 import { archive } from './archive.ts';
 
+test('data that cannot be opened is received again', async (t) => {
+  const asked: string[] = [];
+  const search: Call = async <T>(op: string) => {
+    asked.push(op);
+    if (op === 'open_database') throw { ...noServer };
+    return {} as T;
+  };
+  const error = t.mock.method(console, 'error', () => {});
+  const data = archive('', '', search);
+  await data.open('office');
+  await data.count();
+  assert.deepEqual(asked, ['open_database', 'copy_database', 'count_files']);
+  assert.equal(error.mock.callCount(), 1);
+});
+
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 test('the published version is asked as soon as it can answer, and the model is loaded once', async (t) => {

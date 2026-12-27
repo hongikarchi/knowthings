@@ -163,6 +163,7 @@ A person can ask from the first minute. What a question does depends on what the
 - A read that fails is tried again for a few seconds. When the file server stays away, the question ends with `no_server`. It is never answered from the pieces that happen to be there.
 - Quotes are checked word for word against the original text in every row of the table.
 - An answer found by words alone goes into the question log like any other. The new answer takes its place there too, and the question keeps the time at which it was first answered. Until then a follow-up goes on from the first answer.
+- When the AI wrote the first answer but fails or is late with the new one, the first answer stays, on the screen and in the log. The same holds when the new search ends with an error.
 - `search_documents` of the tools waits for the model in the same way, and then says in its result that only the words were searched. It does not search again by itself.
 
 ### Settings of the search
