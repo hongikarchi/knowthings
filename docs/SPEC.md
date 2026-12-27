@@ -86,6 +86,10 @@ The keeper checks the working drive before and during an update. With less than 
 
 An unreadable file, invalid extractor reply, crashed worker or worker exceeding the extraction deadline counts as one file error. Replace a failed worker before the next file. A file recorded as `error` is read once more in the next update, even when its size and time match. If it fails again, leave it until it changes.
 
+macOS resource forks and the lock files Office leaves beside an open document (`~$`) are not documents. They are skipped by path and have no row; the next update removes the row of one recorded before.
+
+A file is read as what its name says, with one exception: a file named `pdf` that begins as a PNG is read as a picture. A picture in which character recognition finds no text is `empty`. It is an `error` only when it cannot be opened or the recognition itself fails.
+
 A broken extractor is not a file error. Each extractor must recognize an empty file of the keeper's own when it starts and after every failure. When it cannot in three starts, or when it gives no valid reply for 20 files in a row, stop the update, leave those files unrecorded and say which extractor does not work. Also stop when a file failed and its archive folder no longer answers.
 
 Files with the same content are read once. A file to read whose type and size match a file already read whole is hashed first. When every byte is the same, it takes that file's text, parts, pages and document date and keeps its own path, file time and project. Only a complete reading by the same extractor version and settings is taken over, never a failed or partial one, nor one with a page whose text recognition failed, nor a mail with an attachment that could not be read. Pictures always go to the extractor, because their names decide whether they are read. Among the files to read, those that share type and size with an earlier one come after it.

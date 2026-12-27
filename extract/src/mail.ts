@@ -1,7 +1,7 @@
 import { win32 } from 'node:path'
 import { htmlToText } from 'html-to-text'
 import { simpleParser } from 'mailparser'
-import { isResourceFork, type Document, type Progress } from './document.ts'
+import { isSidecar, type Document, type Progress } from './document.ts'
 
 export async function readMail(
   data: Buffer,
@@ -26,7 +26,7 @@ export async function readMail(
 
   const names = new Set<string>()
   for (const part of mail.attachments) {
-    if (part.filename && isResourceFork(part.filename)) continue
+    if (part.filename && isSidecar(part.filename)) continue
     const fallback = part.contentType === 'message/rfc822' ? 'attachment.eml'
       : part.contentType === 'application/pdf' ? 'attachment.pdf' : 'attachment'
     const file = win32.basename(part.filename ?? '').replace(/[\x00-\x1f:]/g, '_') || fallback

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Both extractors read UTF-8 JSON lines until EOF. One request per stdin line, one result in order on stdout, logs only on stderr. Skip macOS resource forks before dispatch (no database row).",
+  "description": "Both extractors read UTF-8 JSON lines until EOF. One request per stdin line, one result in order on stdout, logs only on stderr. Skip macOS resource forks and Office lock files before dispatch (no database row).",
   "oneOf": [{ "$ref": "#/$defs/request" }, { "$ref": "#/$defs/result" }],
   "$defs": {
     "id": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
@@ -21,7 +21,7 @@
         "id": { "$ref": "#/$defs/id" },
         "state": { "enum": ["read", "not_read"] },
         "reason": {
-          "description": "database.sql file.reason. Locks, timeouts and parser failures are error. Resource forks sent by mistake return no_reader.",
+          "description": "database.sql file.reason. Locks, timeouts and parser failures are error. A picture without text is empty. Resource forks sent by mistake return no_reader.",
           "enum": [null, "model", "photograph", "render", "duplicate", "too_large", "error", "no_reader", "empty"]
         },
         "date": {

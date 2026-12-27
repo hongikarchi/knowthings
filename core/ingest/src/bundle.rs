@@ -70,9 +70,11 @@ pub fn doc_text(body: &[u8], off: usize, len: usize) -> String {
     }
 }
 
-/// macOS resource forks are skipped by path (SPEC, ADR-009).
-pub fn is_resource_fork(key: &str) -> bool {
-    key.split(['\\', '/']).any(|s| s.eq_ignore_ascii_case(".AppleDouble") || s.eq_ignore_ascii_case("__MACOSX") || s.starts_with("._"))
+/// macOS resource forks (ADR-009) and Office lock files are skipped by path (SPEC).
+pub fn is_sidecar(key: &str) -> bool {
+    key.split(['\\', '/']).any(|s| {
+        s.eq_ignore_ascii_case(".AppleDouble") || s.eq_ignore_ascii_case("__MACOSX") || s.starts_with("._") || s.starts_with("~$")
+    })
 }
 
 /// Date and precision from the corpus' `date` field (`YYYY-MM-DD`, `YYYY-MM`, `YYYY`, `-`).
@@ -122,10 +124,12 @@ mod tests {
     }
 
     #[test]
-    fn resource_forks_by_path() {
-        assert!(is_resource_fork(r"share\proj\.AppleDouble\a.pdf"));
-        assert!(is_resource_fork("share/proj/._a.pdf"));
-        assert!(!is_resource_fork("share/proj/a.pdf"));
+    fn sidecars_by_path() {
+        assert!(is_sidecar(r"share\proj\.AppleDouble\a.pdf"));
+        assert!(is_sidecar("share/proj/._a.pdf"));
+        assert!(is_sidecar("share/proj/~$a.docx"));
+        assert!(!is_sidecar("share/proj/a.pdf"));
+        assert!(!is_sidecar("share/proj/a~$.pdf"));
     }
 
     #[test]

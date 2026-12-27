@@ -11,7 +11,7 @@ class TooLarge extends Error {}
 const maxBytes = (kind: string) => kind === 'pdf' ? limits.pdfMaxBytes : limits.maxBytes
 
 async function read(kind: string, data: Buffer, depth: number, save: Progress): Promise<Content> {
-  if (kind === 'pdf') return readPdf(data, save)
+  if (kind === 'pdf') return data.toString('latin1', 1, 4) === 'PNG' ? read('png', data, depth, save) : readPdf(data, save)
   if (kind === 'eml') {
     return readMail(data, async (name, bytes, progress) => {
       const ext = extname(name).slice(1).toLowerCase()
@@ -61,7 +61,8 @@ async function read(kind: string, data: Buffer, depth: number, save: Progress): 
     const text = result.markdown.trim()
     const pages = metadata?.pageMode === 'section' ? null : result.pageCount || null
     if (text) documents.push({ name: null, kind, text, pages, flags })
-    else if (flags.includes('ocr_failed')) throw new Error()
+    // kordoc gives the same warning for a picture without text. One it cannot read is no success.
+    else if (result.fileType !== 'image' && flags.includes('ocr_failed')) throw new Error()
   }
   return { date, documents }
 }
