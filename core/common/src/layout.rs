@@ -1,5 +1,7 @@
 //! The database layout of `contracts/database.sql`, read from there and never copied.
 
+use anyhow::Result;
+use rusqlite::Connection;
 use sha2::{Digest, Sha256};
 
 pub const DATABASE_SQL: &str = include_str!("../../../contracts/database.sql");
@@ -17,6 +19,25 @@ pub fn stable_id(text: &str) -> i64 {
 /// Normalizes a name for `project_alias.alias`: lower case, no spaces or punctuation.
 pub fn normalize_alias(s: &str) -> String {
     s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+}
+
+/// The words of every row of a word index, all columns together.
+pub fn each_length(db: &Connection, index: &str, mut take: impl FnMut(i64, u32)) -> Result<()> {
+    let mut st = db.prepare(&format!("SELECT id, sz FROM {index}_docsize"))?;
+    let mut rows = st.query([])?;
+    while let Some(r) = rows.next()? {
+        // one SQLite varint per column: seven bits a byte, high bit set on all but the last
+        let (mut sum, mut n) = (0, 0u32);
+        for &b in r.get_ref(1)?.as_blob()? {
+            n = n << 7 | (b & 0x7f) as u32;
+            if b < 0x80 {
+                sum += n;
+                n = 0;
+            }
+        }
+        take(r.get(0)?, sum);
+    }
+    Ok(())
 }
 
 #[cfg(test)]

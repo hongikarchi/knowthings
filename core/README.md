@@ -1,9 +1,9 @@
 # core
 
 The search core in Rust (ADR-006): `common` (Kiwi binding, word parts, meaning model, layout),
-`ingest` (builds the database), `search` (steps 1 to 9 of SPEC "Answering a question"), and
-`harness`, a command line that drives them without a screen. Tunable numbers are in
-`search/settings.json`.
+`ingest` (builds the database), `parts` (the packed form a reader's PC holds, ADR-020), `search`
+(steps 1 to 9 of SPEC "Answering a question"), and `harness`, a command line that drives them
+without a screen. Tunable numbers are in `search/settings.json`.
 
 ## What it needs
 
@@ -96,6 +96,7 @@ harness vector-check <db> <build> <count> <cpu|gpu>
 harness passages <db> <build> <questions dir> <gold spans.tsv> <budget> <out.jsonl>   # where the answering passage ranks (ADR-012)
 harness recall <db> <build> <questions dir> <out.jsonl>                                # where the answering document ranks (ADR-013)
 harness results <db> <build> <questions dir> <out.jsonl>                               # the whole search result of every question, to compare two searches
+harness parts <db> <folder> <model.onnx> [anew]                                        # publishes the packed parts into a folder of this PC, going on from what is there (ADR-020)
 harness small-model <model.onnx> <tokenizer.json> <questions dir> <out folder>           # the meaning model for office PCs, and whether it gives the same vectors (ADR-020)
 ```
 

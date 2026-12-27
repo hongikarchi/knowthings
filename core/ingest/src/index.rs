@@ -561,4 +561,49 @@ mod tests {
         assert_eq!([count(&db, "passage"), count(&db, "document_text"), next], [2, 1, 4]);
         Ok(())
     }
+
+    /// The parts keep the project and the date once per file (`contracts/catalogue.sql`). Needs Kiwi:
+    /// set KNOWTHINGS_KIWI_DIR to a folder with `kiwi.dll` and `model/`.
+    #[test]
+    fn documents_have_the_project_and_date_of_their_file() -> Result<()> {
+        let Some(kiwi) = std::env::var_os("KNOWTHINGS_KIWI_DIR") else {
+            eprintln!("skipped: KNOWTHINGS_KIWI_DIR not set");
+            return Ok(());
+        };
+        let analyzer = Analyzer::load(Path::new(&kiwi))?;
+        let dir = tempfile::tempdir()?;
+        let mut db = open(dir.path(), false)?;
+        let db = db.transaction()?;
+        for name in ["one", "two"] {
+            let id = stable_id(&format!("project/{name}"));
+            db.execute("INSERT INTO project(project_id,folder_name,name) VALUES(?1,?2,?2)", params![id, name])?;
+        }
+        let document = |name| serde_json::json!({"name":name,"kind":"mail","text":"a letter","pages":null,"flags":[]});
+        let mut out: Output = serde_json::from_value(serde_json::json!({
+            "id":1,"state":"read","reason":null,"date":"2024-05-06","documents":[document(None),document(Some("plan.pdf"))]
+        }))?;
+        let entry = |project: &str| Entry {
+            size: 1,
+            modified: "2025-01-02T03:04:05+00:00".into(),
+            project: (!project.is_empty()).then(|| project.into()),
+        };
+        let is_in = |project: &str| -> Result<()> {
+            let (documents, same, name): (i64, i64, Option<String>) = db.query_row(
+                "SELECT count(*), sum((d.project_id,d.date,d.date_precision) IS (f.project_id,f.date,f.date_precision)), max(p.name)
+                 FROM document d JOIN file f USING(file_id) LEFT JOIN project p ON p.project_id=f.project_id
+                 WHERE f.date='2024-05-06'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )?;
+            assert_eq!((documents, same, name.unwrap_or_default().as_str()), (2, 2, project));
+            Ok(())
+        };
+        let docs = prepare(&analyzer, "share/one/a.eml", &entry("one"), &mut out)?;
+        insert(&db, "share/one/a.eml", &entry("one"), &out, docs, None, &mut 1)?;
+        is_in("one")?;
+        relocate(&db, "share/one/a.eml", "share/two/b.eml", &entry("two"), &analyzer)?;
+        is_in("two")?;
+        relocate(&db, "share/two/b.eml", "share/b.eml", &entry(""), &analyzer)?;
+        is_in("")
+    }
 }

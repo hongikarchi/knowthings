@@ -12,6 +12,7 @@ gpu = ["common/gpu"]
 anyhow.workspace = true
 common = { path = "../common" }
 ingest = { path = "../ingest" }
+parts = { path = "../parts" }
 search = { path = "../search" }
 rusqlite.workspace = true
 serde.workspace = true

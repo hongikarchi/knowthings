@@ -7,10 +7,12 @@ mod small_model;
 
 use std::io::Write;
 use std::path::PathBuf;
+use std::sync::Mutex;
 use std::time::Instant;
 
 use anyhow::{Result, bail};
 use common::model::{Device, Model};
+use sha2::{Digest, Sha256};
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -26,6 +28,7 @@ fn main() -> Result<()> {
         "report" => report::print(&args[1..]),
         "vector-check" => vector_check(&args[1..]),
         "small-model" => small_model::make(&args[1..]),
+        "parts" => make_parts(&args[1..]),
         _ => bail!("unknown command {cmd}"),
     }
 }
@@ -75,6 +78,22 @@ fn build(a: &[String]) -> Result<()> {
     };
     let rep = ingest::build(&opt)?;
     println!("{}", serde_json::to_string_pretty(&rep)?);
+    Ok(())
+}
+
+/// parts <db> <folder> <model.onnx> [anew]: publishes the packed parts of a database into a folder of
+/// this PC, going on from what is there.
+fn make_parts(a: &[String]) -> Result<()> {
+    let model = PathBuf::from(&a[2]);
+    let bytes = std::fs::read(&model)?;
+    let model = parts::ModelFile {
+        name: model.file_name().unwrap_or_default().to_string_lossy().into(),
+        size: bytes.len() as u64,
+        sha256: format!("{:x}", Sha256::digest(&bytes)),
+    };
+    let settings = parts::make::Settings { groups: 8192, loose: 10_000, anew: a.get(3).is_some_and(|x| x == "anew") };
+    let report = parts::make::publish(&PathBuf::from(&a[0]), &PathBuf::from(&a[1]), &model, &settings, &Mutex::new(false))?;
+    println!("{}", serde_json::to_string_pretty(&report)?);
     Ok(())
 }
 

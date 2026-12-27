@@ -4,5 +4,6 @@
 pub mod analyzer;
 pub mod kiwi;
 pub mod layout;
+pub mod lists;
 pub mod model;
 pub mod vectors;

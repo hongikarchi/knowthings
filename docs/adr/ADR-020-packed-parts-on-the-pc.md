@@ -71,6 +71,7 @@ Settled while building:
 
 - **The numbers have no store of their own.** The publisher reads the version it published last and compares its texts with the working database by hash. An assignment that could be lost or belong to another version does not exist.
 - **Equal scores are decided by the document's id**, today's rule. Its top 16 bits are therefore in the first part (1.1 MB). Without them the order of equal documents would depend on when they arrived, and layers would not rank like parts made anew.
+- **The times of going through the vectors, 31 and 76 ms, were measured with a program compiled for AVX2.** The released program is compiled for every PC, and would take about 51 ms with 4 threads. So both scores exist twice, and the program takes the AVX2 one when the processor has it. A test holds both to the same numbers, to the last bit.
 - **Nothing the tools show is lost for files that were not read.** Name and reason alone would take 8.6 MB for 1,722,553 files, everything 13.7 MB. Only fractions of a second of the time a file was changed are gone.
 
 ## Quality
