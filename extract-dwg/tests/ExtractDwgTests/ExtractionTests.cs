@@ -87,6 +87,48 @@ public class ExtractionTests : IDisposable
             Assert.Contains(word, (string?)doc["text"]);
     }
 
+    [Theory]
+    [InlineData(ACadVersion.AC1015)]
+    [InlineData(ACadVersion.AC1018)]
+    [InlineData(ACadVersion.AC1027)]
+    public async Task ReadsBothKoreanCodes(ACadVersion version)
+    {
+        var pages = CodePagesEncodingProvider.Instance;
+        Encoding named = pages.GetEncoding(949)!, combination = pages.GetEncoding(1361)!;
+        bool unicode = version >= ACadVersion.AC1021;
+        // The writer stores code 1252 before Unicode, which carries any bytes. A newer drawing holds the misread text.
+        string Stored(string text, Encoding code) => (unicode ? named : pages.GetEncoding(1252)!).GetString(code.GetBytes(text));
+        var drawing = new CadDocument(version);
+        drawing.Entities.Add(new TextEntity(Stored("설계 도면", combination)));
+        drawing.Entities.Add(new MText(Stored("승인", combination) + @"\P" + Stored("담당", combination)));
+        drawing.Entities.Add(new TextEntity(Stored("전 ", combination) + @"\M+3AFA9"));
+        drawing.Entities.Add(new TextEntity(Stored("콘크리트틑 타설", named)));
+        // These bytes are common Korean in either code.
+        drawing.Entities.Add(new TextEntity(Stored("위치", named)));
+        string[] expected = ["설계 도면", "승인", "담당", "전 실", "콘크리트틑 타설", "위치"];
+        if (!unicode)
+        {
+            // Code 949 has no character for some of these bytes.
+            drawing.Entities.Add(new TextEntity(Stored("콘크리트 옹벽", combination)));
+            // "축척" as the fonts with moved lead bytes keep it.
+            drawing.Entities.Add(new TextEntity(pages.GetEncoding(1252)!.GetString([0xEE, 0x82, 0xEC, 0xE2])));
+            expected = [.. expected, "콘크리트 옹벽", "축척"];
+        }
+        string file = Path.Combine(folder.FullName, "old.dwg");
+        DwgWriter.Write(file, drawing);
+        if (!unicode)
+        {
+            using var stream = File.OpenWrite(file);
+            stream.Position = 0x13;
+            stream.WriteByte(40); // The file header's number for code 949.
+        }
+        using var process = Start();
+        await process.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { id = 1, path = file }));
+        var doc = (await Response(process, 1))["documents"]![0]!;
+        Assert.Empty(doc["flags"]!.AsArray());
+        Assert.Equal(expected, ((string)doc["text"]!).Split('\n').Select(line => line.Trim()).Where(line => line != "Layout1"));
+    }
+
     [Fact]
     public async Task FlagsBadKoreanInMailAttachment()
     {
