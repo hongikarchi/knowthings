@@ -2,9 +2,9 @@
 //! `contracts/parts.md` has their bytes, `contracts/parts.schema.json` the names.
 
 use std::fs;
+use std::io;
 use std::path::Path;
 
-use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -49,6 +49,8 @@ pub struct ModelFile {
 #[derive(Debug, PartialEq)]
 pub enum Trouble {
     NoServer,
+    /// The folder is there, but holds no parts yet.
+    Unpublished,
     /// Bytes that do not fit on the disk.
     NoSpace {
         missing: u64,
@@ -61,6 +63,7 @@ impl std::fmt::Display for Trouble {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         f.write_str(match self {
             Trouble::NoServer => "no_server",
+            Trouble::Unpublished => "unpublished",
             Trouble::NoSpace { .. } => "no_space",
             Trouble::Damaged => "damaged",
         })
@@ -86,8 +89,15 @@ pub(crate) fn pack_name(pack: u32) -> String {
     format!("parts-{pack}.pack")
 }
 
-pub fn read_pointer(folder: &Path) -> Result<Pointer> {
-    let pointer: Pointer = serde_json::from_slice(&fs::read(folder.join(POINTER))?).context("bad pointer")?;
-    ensure!(plain(&pointer.version) && plain(&pointer.model.name), "bad pointer");
-    Ok(pointer)
+/// Whether a file of the folder is truly not there. A lost share gives the same `ErrorKind`.
+pub(crate) fn missing(folder: &Path, error: &io::Error) -> bool {
+    // no such file, no such path
+    matches!(error.raw_os_error(), Some(2 | 3)) && fs::read_dir(folder).is_ok()
+}
+
+/// The pointer in a publication folder.
+pub fn read_pointer(folder: &Path) -> Result<Pointer, Trouble> {
+    let bytes = fs::read(folder.join(POINTER)).map_err(|e| if missing(folder, &e) { Trouble::Unpublished } else { Trouble::NoServer })?;
+    let pointer: Option<Pointer> = serde_json::from_slice(&bytes).ok();
+    pointer.filter(|p| plain(&p.version) && plain(&p.model.name)).ok_or(Trouble::Damaged)
 }

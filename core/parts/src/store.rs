@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::{self, File};
+use std::io;
 use std::ops::{Deref, Range};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -17,7 +18,7 @@ use rayon::prelude::*;
 
 use crate::folder::unpack;
 use crate::version::{Block, Hash, Packing, Version, hash};
-use crate::{Pointer, Trouble, disk, hex, pack_name, read_pointer, version_name};
+use crate::{Pointer, Trouble, disk, hex, missing, pack_name, read_pointer, version_name};
 
 /// Bytes of one read on the file server.
 const READ: usize = 256 * 1024;
@@ -167,7 +168,7 @@ impl Store {
         let _alone = self.following.lock().unwrap();
         *self.folder.lock().unwrap() = folder.into();
         self.packs.lock().unwrap().clear();
-        let pointer = read_pointer(folder).map_err(|_| Trouble::NoServer)?;
+        let pointer = read_pointer(folder)?;
         let newest = self.versions.lock().unwrap().first().filter(|v| v.pointer == pointer).cloned();
         let version = match newest {
             Some(version) => version,
@@ -224,7 +225,7 @@ impl Store {
 
     fn adopt(&self, folder: &Path, pointer: Pointer) -> Result<Arc<Adopted>> {
         let name = version_name(&pointer.version);
-        let bytes = fs::read(folder.join(&name)).map_err(|_| Trouble::NoServer)?;
+        let bytes = fs::read(folder.join(&name)).map_err(|e| unread(folder, &e))?;
         ensure!(hex(&bytes) == pointer.sha256, Trouble::Damaged);
         let version = self.version(pointer, &bytes)?;
         fs::write(self.home.join(&name), &bytes)?;
@@ -266,7 +267,8 @@ impl Store {
         let end = slots.values().map(Slot::end).max().unwrap_or(0).max(1);
         self.data.set_len(self.data.metadata()?.len().max(end))?;
         // SAFETY: the file is this program's alone (`_lock`) and never gets shorter while it is open.
-        // A place is written before it counts as held, and not again while a version uses it.
+        // A place is written before it counts as held, and not again while a version uses it, but to
+        // put right a packed block, whose hash is asked for at every use.
         let held = unsafe { Mmap::map(&self.data)? };
         let version = Arc::new(Adopted { pointer, version, complete: complete.into(), held });
         self.alive.lock().unwrap().push(Arc::downgrade(&version));
@@ -401,11 +403,20 @@ impl Store {
                     damaged = true;
                 }
                 Err(_) if started.elapsed() < RETRY => thread::sleep(RETRY / 20),
-                // With the pointer in reach, it is the pack that is missing or too short.
-                Err(_) if read_pointer(&folder).is_ok() => bail!(Trouble::Damaged),
-                Err(_) => bail!(Trouble::NoServer),
+                Err(e) => bail!(unread(&folder, &e)),
             }
         }
+    }
+
+    /// Gives up blocks whose bytes on this PC went bad. Whoever reads them next receives them again.
+    fn give_up(&self, bad: &[Hash]) {
+        let mut slots = self.slots.lock().unwrap();
+        for hash in bad {
+            if let Some(slot) = slots.get_mut(hash) {
+                slot.held = false;
+            }
+        }
+        self.unrecorded.store(true, Ordering::Release);
     }
 
     /// Whether the store holds the block now: not when it has no place for it or the disk no room.
@@ -426,6 +437,12 @@ impl Store {
         let (reading, last) = *self.asking.lock().unwrap();
         reading > 0 || last.is_some_and(|t| t.elapsed() < time)
     }
+}
+
+/// Why a file that the version names could not be read: it is missing or too short, or the file
+/// server is out of reach.
+fn unread(folder: &Path, error: &io::Error) -> Trouble {
+    if missing(folder, error) || error.kind() == io::ErrorKind::UnexpectedEof { Trouble::Damaged } else { Trouble::NoServer }
 }
 
 /// Joins blocks that lie side by side in a pack into one read.
@@ -529,6 +546,15 @@ impl View {
                 } else {
                     missing.insert(b.hash, (*packing, **b));
                 }
+            }
+        }
+        // A packed block is as it was sent, so its hash shows whether its bytes went bad on this PC.
+        let bad: Vec<Hash> = sent.par_iter().filter(|(own, bytes)| hash(bytes) != **own).map(|(own, _)| *own).collect();
+        if !bad.is_empty() {
+            store.give_up(&bad);
+            for (packing, b) in blocks.iter().filter(|(_, b)| bad.contains(&b.hash)) {
+                sent.remove(&b.hash);
+                missing.insert(b.hash, (*packing, **b));
             }
         }
         if !missing.is_empty() {
@@ -675,10 +701,16 @@ mod tests {
         assert_eq!(setup.refused(&store), Trouble::Damaged);
         let asked = view(&store, store.current());
         assert_eq!(trouble(asked.get(&[(0, 0)]).err().unwrap()), Trouble::Damaged);
-        let pointer = setup.folder().join(POINTER);
-        fs::rename(&pointer, pointer.with_extension("away"))?;
+        let gone = setup.dir.path().join("gone");
+        fs::rename(setup.folder(), &gone)?;
         assert_eq!(trouble(asked.get(&[(0, 0)]).err().unwrap()), Trouble::NoServer);
-        fs::rename(pointer.with_extension("away"), &pointer)?;
+        assert_eq!(setup.refused(&store), Trouble::NoServer);
+        fs::rename(&gone, setup.folder())?;
+        // A folder without a pointer is another matter.
+        let pointer = setup.folder().join(POINTER);
+        fs::rename(&pointer, &gone)?;
+        assert_eq!(setup.refused(&store), Trouble::Unpublished);
+        fs::rename(&gone, &pointer)?;
         fs::rename(&away, &pack)?;
 
         // A question reads what it needs, across blocks, before the copy has brought anything.
@@ -768,6 +800,43 @@ mod tests {
         let index = fs::read(store.home.join("blocks.idx"))?;
         let named: HashSet<Hash> = index.as_chunks::<ROW>().0.iter().map(|r| r[..16].try_into().unwrap()).collect();
         assert_eq!(named, store.current().unwrap().kept().map(|b| b.hash).collect());
+        Ok(())
+    }
+
+    #[test]
+    fn a_block_that_went_bad_on_the_pc_is_received_again() -> Result<()> {
+        let setup = Setup::new()?;
+        let first = [noise(1, SIZE), noise(2, 100)].concat();
+        setup.publish([&first, &noise(3, SIZE), &[]])?;
+        let store = setup.store()?;
+        let version = store.follow(&setup.folder(), |_| {})?;
+        drop(store);
+        let spoil = |store: &Store| disk::write(&store.data, &[0; 9], store.slots.lock().unwrap()[&version.version.of(0)[1].hash].place + 50);
+        let gone = setup.dir.path().join("gone");
+
+        // Without the file server the question fails, and the next copy brings the block.
+        let store = setup.store()?;
+        spoil(&store)?;
+        fs::rename(setup.folder(), &gone)?;
+        assert_eq!(trouble(whole(&view(&store, store.current()), "first").err().unwrap()), Trouble::NoServer);
+        fs::rename(&gone, setup.folder())?;
+        let mut progress = Vec::new();
+        store.follow(&setup.folder(), |p| progress.push(p))?;
+        assert_eq!(progress[0].left, version.version.of(0)[1].length as u64);
+        assert_eq!(whole(&view(&store, store.current()), "first")?, first);
+        drop(store);
+
+        // With it, the question itself repairs the store.
+        let store = setup.store()?;
+        store.follow(&setup.folder(), |_| {})?;
+        spoil(&store)?;
+        assert_eq!(whole(&view(&store, store.current()), "first")?, first);
+        store.record()?;
+        drop(store);
+        fs::rename(setup.folder(), &gone)?;
+        let store = setup.store()?;
+        assert!(store.current().unwrap().complete());
+        assert_eq!(whole(&view(&store, store.current()), "first")?, first);
         Ok(())
     }
 

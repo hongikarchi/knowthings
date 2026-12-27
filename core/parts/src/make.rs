@@ -5,7 +5,7 @@
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::io::{self, Write};
+use std::io::Write;
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::Instant;
@@ -277,8 +277,8 @@ pub fn publish(database: &Path, folder: &Path, model: &ModelFile, settings: &Set
         parts: Vec::new(),
     };
 
-    // What is published, unless everything is to be made anew. A fault of the file server ends the
-    // run: only what the published version holds may decide that every PC receives all again.
+    // What is published, unless everything is to be made anew. Only what the published version holds
+    // may decide that every PC receives all again: any other fault ends the run.
     let before = folder.newest();
     let usable = |before: Result<Option<Version>>| -> Result<(Base, Numbers)> {
         let base = Base::read(folder, before?.context("nothing is published")?)?;
@@ -291,7 +291,7 @@ pub fn publish(database: &Path, folder: &Path, model: &ModelFile, settings: &Set
     let mut why = None;
     let (base, numbers) = match if settings.anew { Err(anyhow::anyhow!("asked for")) } else { usable(before) } {
         Ok((base, numbers)) => (Some(base), numbers),
-        Err(e) if e.root_cause().downcast_ref::<io::Error>().is_some_and(|e| e.kind() != io::ErrorKind::NotFound) => return Err(e),
+        Err(e) if !settings.anew && !folder.caused(&e) => return Err(e),
         Err(e) => {
             why = Some(format!("{e:#}"));
             (None, number(source, None)?)

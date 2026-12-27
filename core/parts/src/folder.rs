@@ -8,13 +8,13 @@ use std::sync::{Arc, Mutex};
 use std::thread::sleep;
 use std::time::Duration;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Error, Result, ensure};
 use rayon::prelude::*;
 use serde::Serialize;
 use tempfile::{NamedTempFile, TempPath};
 
 use crate::version::{Block, Hash, Packing, Version, hash};
-use crate::{ModelFile, POINTER, Pointer, Trouble, disk, hex, pack_name, read_pointer, version_name};
+use crate::{ModelFile, POINTER, Pointer, Trouble, disk, hex, missing, pack_name, read_pointer, version_name};
 
 /// Unpacks a block of a part that is packed with zstd.
 pub fn unpack(stored: &[u8]) -> Result<Vec<u8>> {
@@ -68,13 +68,23 @@ impl Folder {
 
     /// The version that the pointer names, or none when nothing is published.
     pub fn newest(&self) -> Result<Option<Version>> {
-        if !self.path.join(POINTER).try_exists()? {
-            return Ok(None);
-        }
-        let pointer = read_pointer(&self.path)?;
+        let pointer = match read_pointer(&self.path) {
+            Err(Trouble::Unpublished) => return Ok(None),
+            pointer => pointer?,
+        };
         let bytes = fs::read(self.path.join(version_name(&pointer.version)))?;
         ensure!(hex(&bytes) == pointer.sha256, Trouble::Damaged);
         Ok(Some(Version::read(&bytes)?))
+    }
+
+    /// Whether an error is about what the folder holds. After any other, as when the share is lost,
+    /// nobody knows what is published.
+    pub fn caused(&self, error: &Error) -> bool {
+        let cause = error.root_cause();
+        match cause.downcast_ref::<io::Error>() {
+            Some(e) => missing(&self.path, e),
+            None => !error.chain().any(|e| e.is::<rusqlite::Error>()) && cause.downcast_ref() != Some(&Trouble::NoServer),
+        }
     }
 
     /// The number of the last pack or version in the folder.
@@ -212,5 +222,29 @@ fn replace(mut file: TempPath, path: &Path) -> Result<()> {
         }
         tries += 1;
         sleep(Duration::from_millis(200));
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_lost_share_is_not_an_empty_folder() -> Result<()> {
+        // No such share on this PC: Windows says so in the words of a file server out of reach.
+        let lost = Folder::new(Path::new(r"\\127.0.0.1\knowthings-no-such-share"));
+        let error = lost.newest().unwrap_err();
+        assert!(!lost.caused(&error), "{error}");
+
+        let dir = tempfile::tempdir()?;
+        let there = Folder::new(dir.path());
+        assert!(there.newest()?.is_none());
+        let caused = |code: &i32| there.caused(&io::Error::from_raw_os_error(*code).into());
+        assert!([2, 3].iter().all(caused));
+        // The network path or name is not found, the network name is gone, access is denied.
+        assert!(![53, 67, 64, 5].iter().any(caused));
+        drop(dir);
+        assert!(!there.caused(&io::Error::from_raw_os_error(3).into()));
+        Ok(())
     }
 }
