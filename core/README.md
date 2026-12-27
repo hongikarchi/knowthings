@@ -71,8 +71,13 @@ core/target-gpu/release/ingest.exe fill-vectors <build folder> [<other>\working.
 ```
 
 The GPU integration test uses made-up files. From `core`, set `KNOWTHINGS_TEST_MODELS` to the
-absolute path of the local model folder containing `kiwi` and `model` on the worktree volume, then run
-`cargo test --release --target-dir target-gpu -p ingest --features gpu --test keeper resume_with_real_models`.
+absolute path of the local model folder containing `kiwi` and `model` on the worktree volume. Build the
+`search` program that `ingest` starts, then run the test:
+
+```powershell
+cargo build --release --target-dir target-gpu -p search
+cargo test --release --target-dir target-gpu -p ingest --features gpu --test keeper resume_with_real_models
+```
 
 ## Running the harness alone
 
