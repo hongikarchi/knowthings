@@ -2,7 +2,8 @@
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::{Mutex, mpsc::sync_channel};
+use std::sync::Mutex;
+use std::sync::mpsc::{RecvTimeoutError, SyncSender, sync_channel};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, ensure};
@@ -133,6 +134,8 @@ impl std::fmt::Display for Broken {
     }
 }
 
+// At most, of each kind.
+const EXTRACTORS: usize = 4;
 const SILENT_IN_A_ROW: usize = 20;
 // What one extractor can grow to while it recognizes text.
 const EXTRACTOR_MEMORY: u64 = 2 << 30;
@@ -220,6 +223,154 @@ impl<'a> Worker<'a> {
     }
 }
 
+/// The files one kind of extractor still has to read, and the processes that read them.
+struct Pool {
+    drawing: bool,
+    jobs: Mutex<std::vec::IntoIter<String>>,
+    slots: [Mutex<Option<Process>>; EXTRACTORS],
+}
+
+impl Pool {
+    fn new(drawing: bool, paths: Vec<String>) -> Self {
+        Self { drawing, jobs: Mutex::new(paths.into_iter()), slots: std::array::from_fn(|_| Mutex::new(None)) }
+    }
+
+    fn command(&self, script: &Path) -> Result<Command> {
+        if self.drawing {
+            let program = std::env::var_os("EXTRACT_DWG").map(PathBuf::from).unwrap_or_else(|| "ExtractDwg.exe".into());
+            return Ok(Command::new(program));
+        }
+        ensure!(script.is_file(), "missing document extractor");
+        let mut node = Command::new("node");
+        node.arg(script);
+        Ok(node)
+    }
+}
+
+/// What all workers of one run share.
+struct Shared<'a> {
+    scan: &'a crate::walk::Scan,
+    script: &'a Path,
+    gate: &'a Mutex<bool>,
+    known: &'a Known,
+    timeout: Duration,
+    free: fn() -> u64,
+    probe: &'a Path,
+}
+
+/// A file with its kind and its reading, which is missing when the extractor gave no valid reply.
+type Reading = (String, bool, Option<Output>);
+
+impl Shared<'_> {
+    /// Reads files of one kind with one extractor, the `n`th of that kind, until none is left.
+    fn work(&self, pool: &Pool, n: usize, send: SyncSender<Result<Reading>>) {
+        let slot = &pool.slots[n];
+        let mut worker = None;
+        while !*self.gate.lock().unwrap() {
+            if self.short_of_memory(n, worker.is_some()) {
+                worker = None;
+                slot.lock().unwrap().take();
+                if pool.jobs.lock().unwrap().len() == 0 {
+                    break;
+                }
+                std::thread::sleep(Duration::from_secs(1));
+                continue;
+            }
+            let Some(path) = pool.jobs.lock().unwrap().next() else { break };
+            let out = match self.known.content(self.scan, &path, self.gate) {
+                Some(hash) => Ok(Some(Output::copy(hash, None, vec![]))),
+                None => self.read(pool, slot, &mut worker, &path),
+            };
+            let failed = out.is_err();
+            if send.send(out.map(|out| (path, pool.drawing, out))).is_err() || failed {
+                break;
+            }
+        }
+        slot.lock().unwrap().take();
+    }
+
+    /// The first of each kind always runs. The others leave memory for the rest of the PC.
+    fn short_of_memory(&self, n: usize, running: bool) -> bool {
+        let spare = if running { 1 } else { n as u64 + 2 };
+        n > 0 && (self.free)() < spare * EXTRACTOR_MEMORY
+    }
+
+    fn start<'s>(&self, pool: &Pool, slot: &'s Mutex<Option<Process>>) -> Result<Worker<'s>> {
+        let start = || {
+            let mut worker = Worker::start(&mut pool.command(self.script)?, slot, self.timeout)?;
+            ensure!(!*self.gate.lock().unwrap(), "stopped");
+            worker.check(self.probe)?;
+            Ok(worker)
+        };
+        // A PC short of memory can fail one start of an extractor that works.
+        start().or_else(|_| start()).or_else(|_| start()).context(Broken { drawing: pool.drawing })
+    }
+
+    /// Without a valid reply the result is none, and a new worker is ready for the next file.
+    fn read<'s>(
+        &self,
+        pool: &Pool,
+        slot: &'s Mutex<Option<Process>>,
+        worker: &mut Option<Worker<'s>>,
+        path: &str,
+    ) -> Result<Option<Output>> {
+        if worker.is_none() {
+            *worker = Some(self.start(pool, slot)?);
+        }
+        let reader = worker.as_mut().unwrap();
+        let reply = reader.read(&self.scan.original(path), stable_id(path)).and_then(|out| {
+            // The supervisor can outlive a parser that no longer starts.
+            if out.reason.as_deref() == Some("error") {
+                reader.check(self.probe)?;
+            }
+            Ok(out)
+        });
+        match reply {
+            Ok(out) => Ok(Some(out)),
+            Err(err) => {
+                slot.lock().unwrap().take();
+                ensure!(!*self.gate.lock().unwrap(), "stopped");
+                crate::log_failure("extract", &err.context(path.to_owned()));
+                *worker = Some(self.start(pool, slot)?);
+                Ok(None)
+            }
+        }
+    }
+}
+
+/// Kills the processes that `which` picks. A worker sees it as a missing reply.
+fn kill(pools: &[Pool], which: impl Fn(&Process) -> bool) {
+    for slot in pools.iter().flat_map(|pool| &pool.slots) {
+        if let Some(p) = slot.lock().unwrap().as_mut()
+            && which(p)
+        {
+            p.kill();
+        }
+    }
+}
+
+/// Passes a reading on. Files without a reply wait in `silent` until another file shows that the
+/// extractor works.
+fn settle(
+    (path, drawing, out): Reading,
+    silent: &mut Vec<String>,
+    accept: &mut impl FnMut(String, Output) -> Result<()>,
+) -> Result<()> {
+    let Some(out) = out else {
+        silent.push(path);
+        ensure!(
+            silent.len() < SILENT_IN_A_ROW,
+            anyhow!("no reply for {SILENT_IN_A_ROW} files in a row").context(Broken { drawing })
+        );
+        return Ok(());
+    };
+    // A copy says nothing about the extractor.
+    if out.hash.is_none() {
+        silent.drain(..).try_for_each(|path| accept(path, Output::failed()))?;
+    }
+    accept(path, out)
+}
+
 pub fn run(
     scan: &crate::walk::Scan,
     paths: Vec<String>,
@@ -246,118 +397,27 @@ pub(crate) fn run_workers(
     mut accept: impl FnMut(String, Output) -> Result<()>,
 ) -> Result<()> {
     let (drawings, others): (Vec<_>, Vec<_>) = paths.into_iter().partition(|p| extension(Path::new(p)) == "dwg");
-    let groups = [(true, Mutex::new(drawings.into_iter())), (false, Mutex::new(others.into_iter()))];
-    let slots = groups.each_ref().map(|_| std::array::from_fn::<_, 4, _>(|_| Mutex::new(None::<Process>)));
+    let pools = [Pool::new(true, drawings), Pool::new(false, others)];
     // Close it. The drawing extractor shares a file for reading only.
     let probe = tempfile::Builder::new().suffix(".dwg").tempfile()?.into_temp_path();
-    let probe = probe.as_ref();
+    let shared = Shared { scan, script, gate, known, timeout, free, probe: &probe };
     std::thread::scope(|scope| {
         let (send, recv) = sync_channel(8);
-        for ((drawing, jobs), pool) in groups.iter().zip(&slots) {
-            for (n, slot) in pool.iter().enumerate() {
-                let send = send.clone();
-                scope.spawn(move || {
-                    let start = || {
-                        let mut command = if *drawing {
-                            Command::new(
-                                std::env::var_os("EXTRACT_DWG")
-                                    .map(PathBuf::from)
-                                    .unwrap_or_else(|| "ExtractDwg.exe".into()),
-                            )
-                        } else {
-                            ensure!(script.is_file(), "missing document extractor");
-                            let mut node = Command::new("node");
-                            node.arg(script);
-                            node
-                        };
-                        let mut worker = Worker::start(&mut command, slot, timeout)?;
-                        ensure!(!*gate.lock().unwrap(), "stopped");
-                        worker.check(probe)?;
-                        Ok(worker)
-                    };
-                    // A PC short of memory can fail one start of an extractor that works.
-                    let start = || start().or_else(|_| start()).or_else(|_| start()).context(Broken { drawing: *drawing });
-                    let mut worker = None;
-                    while !*gate.lock().unwrap() {
-                        // The first of each kind always runs. The others leave memory for the rest of the PC.
-                        let spare = if worker.is_some() { 1 } else { n as u64 + 2 };
-                        if n > 0 && free() < spare * EXTRACTOR_MEMORY {
-                            worker = None;
-                            slot.lock().unwrap().take();
-                            if jobs.lock().unwrap().len() == 0 {
-                                break;
-                            }
-                            std::thread::sleep(Duration::from_secs(1));
-                            continue;
-                        }
-                        let Some(path) = jobs.lock().unwrap().next() else { break };
-                        if let Some(hash) = known.content(scan, &path, gate) {
-                            if send.send(Ok((path, *drawing, Some(Output::copy(hash, None, vec![]))))).is_err() {
-                                break;
-                            }
-                            continue;
-                        }
-                        let result = (|| {
-                            if worker.is_none() {
-                                worker = Some(start()?);
-                            }
-                            let reader = worker.as_mut().unwrap();
-                            let reply = reader.read(&scan.original(&path), stable_id(&path)).and_then(|out| {
-                                // The supervisor can outlive a parser that no longer starts.
-                                if out.reason.as_deref() == Some("error") {
-                                    reader.check(probe)?;
-                                }
-                                Ok(out)
-                            });
-                            let output = match reply {
-                                Ok(out) => Some(out),
-                                Err(err) => {
-                                    slot.lock().unwrap().take();
-                                    ensure!(!*gate.lock().unwrap(), "stopped");
-                                    crate::log_failure("extract", &err.context(path.clone()));
-                                    worker = Some(start()?);
-                                    None
-                                }
-                            };
-                            Ok::<_, anyhow::Error>((path, *drawing, output))
-                        })();
-                        let failed = result.is_err();
-                        if send.send(result).is_err() || failed {
-                            break;
-                        }
-                    }
-                    slot.lock().unwrap().take();
-                });
+        for pool in &pools {
+            for n in 0..EXTRACTORS {
+                let (shared, send) = (&shared, send.clone());
+                scope.spawn(move || shared.work(pool, n, send));
             }
         }
         drop(send);
-        // Files without a reply wait here until another file shows that the extractor works.
         let mut silent = [Vec::new(), Vec::new()];
         loop {
-            use std::sync::mpsc::RecvTimeoutError;
-            for slot in slots.iter().flatten() {
-                if let Some(p) = slot.lock().unwrap().as_mut()
-                    && p.deadline.is_some_and(|at| Instant::now() >= at) {
-                    p.kill();
-                }
-            }
-            let result = match recv.recv_timeout(std::time::Duration::from_millis(200)) {
-                _ if *gate.lock().unwrap() => Err(anyhow::anyhow!("stopped")),
-                Ok(item) => item.and_then(|(path, drawing, out)| {
-                    let silent = &mut silent[drawing as usize];
-                    let Some(out) = out else {
-                        silent.push(path);
-                        ensure!(
-                            silent.len() < SILENT_IN_A_ROW,
-                            anyhow!("no reply for {SILENT_IN_A_ROW} files in a row").context(Broken { drawing })
-                        );
-                        return Ok(());
-                    };
-                    // A copy says nothing about the extractor.
-                    if out.hash.is_none() {
-                        silent.drain(..).try_for_each(|path| accept(path, Output::failed()))?;
-                    }
-                    accept(path, out)
+            kill(&pools, |p| p.deadline.is_some_and(|at| Instant::now() >= at));
+            let result = match recv.recv_timeout(Duration::from_millis(200)) {
+                _ if *gate.lock().unwrap() => Err(anyhow!("stopped")),
+                Ok(reading) => reading.and_then(|r| {
+                    let silent = &mut silent[r.1 as usize];
+                    settle(r, silent, &mut accept)
                 }),
                 Err(RecvTimeoutError::Timeout) => continue,
                 Err(RecvTimeoutError::Disconnected) => {
@@ -365,14 +425,10 @@ pub(crate) fn run_workers(
                 }
             };
             if result.is_err() {
-                for (_, jobs) in &groups {
-                    *jobs.lock().unwrap() = Vec::new().into_iter();
+                for pool in &pools {
+                    *pool.jobs.lock().unwrap() = Vec::new().into_iter();
                 }
-                for slot in slots.iter().flatten() {
-                    if let Some(p) = slot.lock().unwrap().as_mut() {
-                        p.kill();
-                    }
-                }
+                kill(&pools, |_| true);
                 return result;
             }
         }
