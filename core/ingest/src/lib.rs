@@ -5,6 +5,7 @@
 
 pub mod bundle;
 pub mod convert;
+pub mod fill;
 pub mod passages;
 pub mod publish;
 pub mod queries;

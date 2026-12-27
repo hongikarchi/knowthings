@@ -131,6 +131,12 @@ fn main() -> Result<()> {
         };
         return ingest::convert::convert(working, cache, kiwi, out);
     }
+    if first == "fill-vectors" {
+        let paths: Vec<PathBuf> = args.map(PathBuf::from).collect();
+        let [build, other @ ..] = &paths[..] else { anyhow::bail!("usage: ingest fill-vectors <build folder> [<other working.sqlite>]") };
+        ensure!(other.len() < 2, "expected one other database");
+        return ingest::fill::fill(build, other.first().map(PathBuf::as_path));
+    }
     if first == "pack-current" || first == "prune-packs" {
         let folder = args.next().context("missing publication folder")?;
         ensure!(args.next().is_none(), "expected one publication folder");

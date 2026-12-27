@@ -25,6 +25,14 @@ struct Old {
     text: String,
 }
 
+/// Attaches a database that must only be read.
+pub(crate) fn attach(db: &Connection, name: &str, path: &Path) -> Result<()> {
+    let path = std::path::absolute(path)?.to_string_lossy().replace('\\', "/");
+    let path = path.replace('%', "%25").replace('?', "%3f").replace('#', "%23");
+    db.execute(&format!("ATTACH DATABASE ?1 AS {name}"), [format!("file:///{path}?mode=ro")])?;
+    Ok(())
+}
+
 /// Writes `working.sqlite` and `cache.sqlite` into the empty folder `out`. The old files are only read.
 pub fn convert(working: &Path, cache: &Path, kiwi: &Path, out: &Path) -> Result<()> {
     let (new, local) = (out.join("working.sqlite"), out.join("cache.sqlite"));
@@ -49,11 +57,8 @@ pub fn convert(working: &Path, cache: &Path, kiwi: &Path, out: &Path) -> Result<
     db.execute_batch("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; PRAGMA cache_size=-300000; PRAGMA foreign_keys=OFF;")?;
     db.execute_batch(DATABASE_SQL)?;
     db.execute("ATTACH DATABASE ?1 AS local", [parts[1].to_string_lossy()])?;
-    for (name, path) in [("old", working), ("old_local", cache)] {
-        let path = std::path::absolute(path)?.to_string_lossy().replace('\\', "/");
-        let path = path.replace('%', "%25").replace('?', "%3f").replace('#', "%23");
-        db.execute(&format!("ATTACH DATABASE ?1 AS {name}"), [format!("file:///{path}?mode=ro")])?;
-    }
+    attach(&db, "old", working)?;
+    attach(&db, "old_local", cache)?;
     db.execute_batch("PRAGMA local.journal_mode=OFF; PRAGMA local.synchronous=OFF; PRAGMA local.cache_size=-300000;")?;
     db.execute_batch(LOCAL_SQL)?;
     let last: i64 = old.query_row("SELECT coalesce(max(passage_id),0) FROM passage", [], |r| r.get(0))?;
