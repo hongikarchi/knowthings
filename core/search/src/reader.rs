@@ -108,6 +108,11 @@ pub struct Picked {
     pub text: String,
 }
 
+/// What the AI reads in place of a passage it already has from the source `label`.
+pub fn same_passage(label: &str) -> String {
+    format!("(the same passage as in {label})")
+}
+
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct Timings {
     pub analyse_ms: f64,
@@ -447,6 +452,8 @@ impl Reader {
         let mut picked = Vec::new();
         let mut next: HashMap<i64, Vec<i64>> = HashMap::new();
         let mut used = 0usize;
+        // a passage that several documents share is read once; the others only name that source
+        let mut given: HashSet<i64> = HashSet::new();
         'docs: for (rank, &di) in ranked.iter().enumerate() {
             let d = &self.docs[di];
             let header = self.header(d.doc_id).chars().count();
@@ -461,12 +468,14 @@ impl Reader {
                 let passage_id = id(position);
                 let text = self.passage_text(passage_id)?.trim().to_string();
                 // the header line is counted once per document
-                let n = text.chars().count() + if first_of_doc { header } else { 0 };
+                let read = if given.contains(&passage_id) { same_passage("S00") } else { text.clone() };
+                let n = read.chars().count() + if first_of_doc { header } else { 0 };
                 if used + n > s.reading_budget_chars {
                     break 'docs;
                 }
                 used += n;
                 first_of_doc = false;
+                given.insert(passage_id);
                 picked.push(Picked { doc_id: d.doc_id, passage_id, position, text });
             }
         }

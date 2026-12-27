@@ -45,7 +45,7 @@ A passage is stored, indexed and embedded once, however many files hold it, and 
 - A passage the search finds stands for every document whose text holds it. Project, date, file name and folder are read from those documents, never from the passage.
 - Sharing changes no score: a word is weighed as if every copy were stored.
 - The lists of the search count distinct passages, so copies no longer use up their places.
-- A passage repeated inside one document is given to the AI once, at its first place there.
+- A passage repeated inside one document is given to the AI once, at its first place there. A passage that several of the picked documents share is written out in the first of them; the others stay sources and name that one in its place.
 - When a file changes or goes, a text goes with its last document and a passage with its last place. A passage that stays or comes back during one update keeps its vector.
 
 ### Changing the layout
