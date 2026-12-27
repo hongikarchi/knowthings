@@ -306,8 +306,10 @@ after launch, every six hours and on demand. The action shows checking and
 downloading while disabled, allows another check when current or after failure,
 and offers to update and restart once downloaded, with one notification.
 Quit stops the server and its children and applies a downloaded update without
-restarting. If an answer or a database copy (including an automatic one) is
-under way, the reader explains that it must finish before quitting or restarting.
+restarting. If an answer is under way, the reader explains that it must finish
+before quitting or restarting. Data or a meaning model that is arriving holds
+nothing back: both end at once, the version in use stays, and the next start goes
+on with what is missing. Diagnostics do not count this as a failure.
 
 Settings explains automatic diagnostics in one sentence and saves a local copy on request.
 The reader keeps a daily JSON-lines file per PC locally and sends missing records to

@@ -21,14 +21,21 @@ const size = (path: string) =>
     () => 0,
   );
 
-async function digest(path: string) {
+async function digest(path: string, signal: AbortSignal) {
   const sum = createHash('sha256');
-  await pipeline(createReadStream(path), sum);
+  await pipeline(createReadStream(path), sum, { signal });
   return sum.digest('hex');
 }
 
 /** Goes on where the last download was cut off. */
-async function download(url: string, part: string, whole: number, silence: number, report: Report) {
+async function download(
+  url: string,
+  part: string,
+  whole: number,
+  quit: AbortSignal,
+  silence: number,
+  report: Report,
+) {
   let held = await size(part);
   if (held === whole) return;
   if (held > whole) held = 0;
@@ -37,7 +44,7 @@ async function download(url: string, part: string, whole: number, silence: numbe
   try {
     const reply = await fetch(url, {
       headers: held ? { range: `bytes=${held}-` } : {},
-      signal: stop.signal,
+      signal: AbortSignal.any([stop.signal, quit]),
     });
     if (!reply.ok || !reply.body) throw new Error(`Model: HTTP ${reply.status}`);
     // A server that knows no ranges sends the whole file again.
@@ -59,11 +66,13 @@ async function download(url: string, part: string, whole: number, silence: numbe
   }
 }
 
-/** The path of the meaning model on this PC, downloaded once and kept unpacked. */
+/** The path of the meaning model on this PC, downloaded once and kept unpacked. After `quit`, the
+ *  next call goes on from there. */
 export async function meaningModel(
   folder: string,
   address: string,
   file: ModelFile,
+  quit: AbortSignal,
   report: Report = () => {},
   silence = 30_000,
 ) {
@@ -75,13 +84,14 @@ export async function meaningModel(
   const url = address.replace(/\/*$/, '/') + file.name;
   try {
     for (let again = false; ; again = true) {
-      await download(url, part, file.size, silence, report);
-      if ((await digest(part)) === file.sha256) break;
+      await download(url, part, file.size, quit, silence, report);
+      if ((await digest(part, quit)) === file.sha256) break;
       await rm(part);
       if (again) throw damaged;
     }
     const unpacked = path + '.new';
-    await pipeline(createReadStream(part), createZstdDecompress(), createWriteStream(unpacked));
+    const target = createWriteStream(unpacked);
+    await pipeline(createReadStream(part), createZstdDecompress(), target, { signal: quit });
     await rename(unpacked, path);
     await rm(part);
   } catch (e) {

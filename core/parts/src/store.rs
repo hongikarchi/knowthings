@@ -794,6 +794,60 @@ mod tests {
     }
 
     #[test]
+    fn a_copy_that_was_cut_off_goes_on_after_the_next_start() -> Result<()> {
+        let setup = Setup::new()?;
+        let (first, long) = (noise(1, 100), (COPY_READS + 8) * READ);
+        // Quits after the first blocks. Reads under way hold the store for a moment longer.
+        let quit = |store: Arc<Store>| -> Result<Arc<Store>> {
+            let mut calls = 0;
+            let stopped = store.follow(&setup.folder(), |_| {
+                calls += 1;
+                ensure!(calls < 4, "stopped");
+                Ok(())
+            });
+            assert_eq!(stopped.err().unwrap().to_string(), "stopped");
+            drop(store);
+            let started = Instant::now();
+            loop {
+                match setup.store() {
+                    Err(_) if started.elapsed() < SILENCE => thread::sleep(PAUSE / 10),
+                    opened => return opened,
+                }
+            }
+        };
+        let finish = |store: &Arc<Store>| -> Result<Progress> {
+            let mut start = None;
+            store.follow(&setup.folder(), |p| {
+                start.get_or_insert(p);
+                Ok(())
+            })?;
+            Ok(start.unwrap())
+        };
+
+        // The first version.
+        let old = setup.publish([&first, &noise(2, long), &[]])?;
+        let store = quit(setup.store()?)?;
+        assert!(!store.current().unwrap().complete());
+        let start = finish(&store)?;
+        assert!(0 < start.left && start.left < start.total);
+        assert_eq!(whole(&view(&store, store.current()), "text")?, noise(2, long));
+
+        // The next one: the version in use stays, whole and without the file server.
+        let new = setup.publish([&first, &noise(3, long), &[]])?;
+        let store = quit(store)?;
+        assert_eq!(store.current().unwrap().pointer.version, old);
+        let gone = setup.dir.path().join("gone");
+        fs::rename(setup.folder(), &gone)?;
+        assert_eq!(whole(&view(&store, store.current()), "text")?, noise(2, long));
+        fs::rename(&gone, setup.folder())?;
+        let start = finish(&store)?;
+        assert!(0 < start.left && start.left < long as u64);
+        assert_eq!(store.current().unwrap().pointer.version, new);
+        assert_eq!(whole(&view(&store, store.current()), "text")?, noise(3, long));
+        Ok(())
+    }
+
+    #[test]
     fn the_index_names_no_block_that_was_given_up() -> Result<()> {
         let setup = Setup::new()?;
         setup.publish([&noise(1, 100), &noise(2, 3 * SIZE), &[]])?;

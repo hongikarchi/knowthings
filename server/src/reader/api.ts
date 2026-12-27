@@ -27,8 +27,9 @@ export function readerApi(home: string, call: Call) {
   let quitting = false;
   // Check and close both entry points in one turn, before the shell gets the reply.
   function prepareQuit() {
-    if (answering.busy() || db.busy()) return false;
+    if (answering.busy()) return false;
     quitting = true;
+    db.quit();
     return true;
   }
   let retry: NodeJS.Timeout | undefined;
