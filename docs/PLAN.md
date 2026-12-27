@@ -6,10 +6,11 @@ The order of the work and how each step is verified. Tasks and their status live
 
 `node scripts/check-structure.mjs` passes.
 
-For [block copies](adr/ADR-018-copy-by-blocks.md), test publication and backfill,
-an interrupted first copy, changed and skipped versions, damaged or missing
-sidecars and a legacy pointer. Compare the reader's byte counts with actual
-range reads on throttled local copies and verify the final whole-file hashes.
+For [block copies](adr/ADR-018-copy-by-blocks.md), test publication, an
+interrupted first copy, changed and skipped versions, damaged or missing blocks
+and packs, a full disk, and a question that holds its version while a new one is
+published. Compare the reader's byte counts with actual range reads on throttled
+local copies, and the received parts with the published ones byte for byte.
 
 ## Before the first code
 
@@ -44,6 +45,23 @@ In order. The contracts and the core verification (milestones 4 and 5) come befo
 | 11 | Beta | every Success item | the reader is installed on the office's PCs; once the staff set holds at least 50 answerable and 20 unanswerable questions, every Success item of the PRD is measured on it as "Measuring the Success items" says and holds |
 
 Milestone 3's rows that touch different things run at the same time: the search settings, Kiwi and the model in Rust, office files, the AI program, and the cost of a full build. Passages cut on line ends waits for the search settings.
+
+## Packed parts
+
+The order in which [ADR-020](adr/ADR-020-packed-parts-on-the-pc.md) is built, inside milestone 11. Each step goes to `main` by itself and leaves it working. Rows 1 to 3 do not depend on the byte layout of the parts.
+
+| # | Step | Needs | Verified by |
+|---|---|---|---|
+| 1 | The search asks for vectors, word lists, texts and names through one interface | – | the harness gives the same documents and passages in the same order as before on every made question |
+| 2 | Publishing parts as blocks, receiving them, reading a range that has not arrived yet, one version per question | – | "Before a pull request", block copies |
+| 3 | The meaning model outside the data, with its word table at 8 bits | – | the same vector as the whole model on every made question; a download from a local web server that is cut off, damaged or replaced |
+| 4 | The byte layout of the parts, in `contracts/` | the measurements of #100 | the user has seen the comparison |
+| 5 | Making the parts, and the search over them | 1, 2, 4 | in pairs on the made questions, not worse than the search on the working database; every document's text comes back byte for byte |
+| 6 | Answering from the file server while the parts arrive | 2, 5 | the made questions with only the first part and the model on the PC, against the values of ADR-020 |
+| 7 | First start, settings and the states of an answer | 2 | the user confirms the screens with sample data |
+| 8 | The built program as a whole | all | ADR-020's tables of quality and time again on the packed program, the size of a usual update, and a 0.9.2 PC with old data that is updated |
+
+Publishing the parts for the staff and releasing the reader that follows them wait for the user's yes, in the order of SPEC "Changing the layout".
 
 ## Measuring the Success items
 

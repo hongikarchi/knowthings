@@ -1,6 +1,8 @@
 # ADR-018 Copy by blocks
 
-Proposed for #62. See [Taking the database](../SPEC.md#taking-the-database)
+Status: accepted, 2026-12-28 (the user), for #62.
+
+The packed parts of [ADR-020](ADR-020-packed-parts-on-the-pc.md) are published as these blocks, without the whole files beside them. See [Taking the database](../SPEC.md#taking-the-database)
 for the wire format and compatibility rules.
 
 SQLite changes are scattered ([ADR-004](ADR-004-database.md)). Independent
