@@ -1,5 +1,4 @@
 import { spawn } from 'node:child_process';
-import { createInterface } from 'node:readline';
 import { randomUUID } from 'node:crypto';
 import { coreFailed, validReply } from './contracts.ts';
 
@@ -33,8 +32,19 @@ export function startCore(
   }
   child.once('error', fail).once('close', fail);
   child.stdin.on('error', fail);
-  const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
-  lines.on('error', fail).on('line', (line) => {
+  // Not readline: it also ends a line at U+2028, which the text of a document may hold.
+  let rest = '';
+  child.stdout
+    .setEncoding('utf8')
+    .on('error', fail)
+    .on('data', (chunk: string) => {
+      rest += chunk;
+      if (!chunk.includes('\n')) return;
+      const lines = rest.split('\n');
+      rest = lines.pop()!;
+      lines.forEach(take);
+    });
+  function take(line: string) {
     if (failed) return;
     try {
       const reply = JSON.parse(line);
@@ -47,7 +57,7 @@ export function startCore(
     } catch {
       fail();
     }
-  });
+  }
   const call: Call = <T>(
     op: string,
     input: unknown,
