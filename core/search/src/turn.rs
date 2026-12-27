@@ -188,7 +188,7 @@ fn write(
                 seen.push(doc);
                 more.push_str(&reader.header(doc));
                 for pid in found.next.get(&doc).into_iter().flatten() {
-                    let start = db.query_row("SELECT start_byte FROM passage WHERE passage_id=?1", [pid], |r| r.get(0))?;
+                    let start = catalog::start_byte(&db, doc, *pid)?;
                     add(
                         &mut more,
                         &mut places,
@@ -311,9 +311,10 @@ mod tests {
         db.execute_batch(include_str!("../../../contracts/database.sql"))?;
         db.execute_batch(
             "INSERT INTO file VALUES(1,NULL,'sky.txt','','sky.txt','txt',7,'2026-01-01T00:00:00Z','read',NULL,NULL,NULL);
-            INSERT INTO document VALUES(1,1,NULL,NULL,NULL,NULL,'txt',NULL,3,7,1,NULL);
-            INSERT INTO passage VALUES(1,1,NULL,NULL,0,7);
-            INSERT INTO passage_text VALUES(1,'별 빛');",
+            INSERT INTO document_text VALUES(1,3,7);
+            INSERT INTO document VALUES(1,1,NULL,NULL,NULL,NULL,'txt',NULL,1,1,NULL);
+            INSERT INTO passage VALUES(1,'별 빛');
+            INSERT INTO passage_place VALUES(1,0,1);",
         )?;
         let places = HashMap::from([(
             "S1".into(),

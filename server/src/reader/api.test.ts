@@ -14,7 +14,7 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import type { Call, Progress } from '../shared/core.ts';
-import { schema, validLog } from '../shared/contracts.ts';
+import { pointerFile, schema, validLog } from '../shared/contracts.ts';
 import { readerApi } from './api.ts';
 
 test('store completed turns and one rating, restore the dialogue and sync offline lines once', async (t) => {
@@ -24,7 +24,7 @@ test('store completed turns and one rating, restore the dialogue and sync offlin
   await mkdir(folder);
   const file = (name: string) => ({ name, sha256: '0'.repeat(64) });
   await writeFile(
-    join(folder, 'current.json'),
+    join(folder, pointerFile),
     JSON.stringify({ database: file('db'), model: file('model') }),
   );
   let historyCount = 0;
@@ -187,7 +187,7 @@ test('a lost connection is tried again after 1, 2, 4 minutes; a bad file is not'
     await writeFile(join(home, name), name);
     await writeFile(join(home, 'model'), 'model');
     await writeFile(
-      join(home, 'current.json'),
+      join(home, pointerFile),
       JSON.stringify({ database: file(name, sha256), model: file('model') }),
     );
   }

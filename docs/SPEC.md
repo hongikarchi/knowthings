@@ -18,7 +18,7 @@ An archive path starts with the share name, never a server or drive letter
 reachable publication folder when opening an original or its folder. Resolve a
 mapped drive to UNC first. Reject traversal, absolute paths and nested servers.
 
-One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The layout is the contract between the two programs; its exact form is `contracts/database.sql`, which follows this table. Ids of projects, files and documents are stable across versions; a passage's id is not and never leaves one version.
+One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The layout is the contract between the two programs; its exact form is `contracts/database.sql`, which follows this table. Ids of projects, files and documents are stable across versions; the ids of a passage and of a text are not and never leave one version.
 
 | Table | One row is | Main columns |
 |---|---|---|
@@ -28,13 +28,39 @@ One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). The l
 | `card` | one basic fact of a project | project_id, field, text; the documents it rests on are rows of `card_source` (card, document) |
 | `file` | every file of the archive, read or not | file_id (stable hash of its address), project_id, path, folder, name, extension, size, modification time, state (read, not read), reason (model, photograph, render, duplicate, too large, error, no reader, empty), date, date precision |
 | `partial_file` | a read file for which the extractor returned only part of the text | file_id. The keeper lists these paths separately from failures. Exclude documents marked `broken_korean` before indexing. If no usable document remains, record an error. |
-| `document` | a file whose text was read, or one part of a file: a sheet of the shared spreadsheet, an attachment of a mail | doc_id (= file_id for a whole file, a stable hash of the file and the part's name for a part), file_id, part, project_id, date, kind, pages, character count, byte count, copy_group (same text), version_group (same project and file-name skeleton) |
-| `passage` | a cut of a document | passage_id, doc_id, project_id, date, start byte, byte length |
-| `passage_text` | the text of a passage, as extracted | passage_id, text. A document's text is its passages in order; quotes are checked against it |
-| `document_index` | word index of a document | full-text index without stored content: file name, folder path, first line, body, body bigrams |
+| `document_text` | a distinct text: documents with the same bytes share one | text_id, character count, byte count |
+| `document` | a file whose text was read, or one part of a file: a sheet of the shared spreadsheet, an attachment of a mail | doc_id (= file_id for a whole file, a stable hash of the file and the part's name for a part), file_id, part, project_id, date, kind, pages, text_id, copy_group (same words, spacing apart), version_group (same project and file-name skeleton) |
+| `passage` | a distinct cut of the texts | passage_id, text as extracted. Quotes are checked against it |
+| `passage_place` | a place where a passage stands in a text | text_id, start byte, passage_id. A text is the passages of its places in order |
+| `document_index` | word index of a document outside its text | full-text index without stored content: file name, folder path, first line |
 | `passage_index` | word index of a passage | full-text index without stored content: body, body bigrams |
 | `passage_vector` | the meaning vector of a passage | passage_id, 1,024 bytes |
 | `passage_bits` | the same vectors as bits, in blocks | first passage_id of the block, bits of 4,096 passages; read once when the reader starts |
+
+### One passage, many places
+
+A passage is stored, indexed and embedded once, however many files hold it, and every place it stands in stays known (ADR-019).
+
+- Two passages are one when their bytes are the same. Nothing is folded, so a document's text comes back to the byte.
+- A passage the search finds stands for every document whose text holds it. Project, date, file name and folder are read from those documents, never from the passage.
+- Sharing changes no score: a word is weighed as if every copy were stored.
+- The lists of the search count distinct passages, so copies no longer use up their places.
+- A passage repeated inside one document is given to the AI once, at its first place there.
+- When a file changes or goes, a text goes with its last document and a passage with its last place. A passage that stays or comes back during one update keeps its vector.
+
+### Changing the layout
+
+Each layout has its own pointer in the publication folder, `current-<layout_version>.json`, and a reader follows only the pointer of the layout it knows. Layout 1, which came before this rule, has `current.json`. It keeps naming the last layout 1 database, so 0.9.x readers go on searching that one.
+
+A new layout reaches the office in this order:
+
+1. The working database is moved to the new layout. For layout 2 the converter does it once, without reading the archive again ([core guide](../core/README.md#converting-a-layout-1-database)). The keeper refuses a working database of another layout.
+2. The keeper publishes it behind the new pointer. No reader in use follows that one yet.
+3. The reader that knows the new layout is released.
+
+A reader that has just been updated holds only a database of the old layout, which it cannot open. It searches again when its first copy of the new one is complete. A reader that is handed another layout refuses it and goes on with the database it has.
+
+Old files and packs stay in the folder until no reader of the old layout is left. The question logs and diagnostics are shared by all layouts.
 
 ## Taking the database
 
@@ -46,8 +72,8 @@ waiting records local when offline and say only that the office network is neede
 
 The keeper checkpoints completed batches locally, including their file stamps. A restart lists the folders again and finishes the remaining changes. For the handover database, which has placeholder stamps (ADR-011), it adopts real stamps for existing readable files no newer than the handover and retries deferred reads. Files outside the configured folders are left alone. Scanning a whole share excludes its recycle bin. A move needs matching content when a previous fingerprint exists. New projects get folder aliases and no generated card. The keeper reports their count in its local log. The spreadsheet setting is reserved until the sheet is identified.
 
-- The builder writes every version under a new file name in one folder on the file server, then atomically replaces the pointer `current.json` ([schema](../contracts/current.schema.json)). It never changes a file it has published. The meaning model file is published the same way, once.
-- Keep the whole files and pointer compatible with 0.9.0 and 0.9.1. Before switching, also publish `<name>.blocks.json` for each file (or backfill the current pair without changing the pointer). Each manifest has `sha256`, `size`, and `blocks` in file order. Each block is `[sha256, packId, offset, length]` for 65,536 uncompressed bytes (last may be shorter), stored as one zstd frame at that byte range in sibling `pack-<packId>.zst`. IDs are decimal strings. Hashes are lowercase SHA-256 of uncompressed bytes. Reuse existing blocks and append new ones in a new immutable pack. Retain packs while any published manifest references them, including past versions a reader might still have in flight. See [ADR-018](adr/ADR-018-copy-by-blocks.md).
+- The builder writes every version under a new file name in one folder on the file server, then atomically replaces the pointer of its layout, `current-2.json` ([schema](../contracts/current.schema.json)). It never changes a file it has published. The meaning model file is published the same way, once.
+- Keep the whole files beside the blocks. Before switching, also publish `<name>.blocks.json` for each file (or backfill the current pair without changing the pointer). Each manifest has `sha256`, `size`, and `blocks` in file order. Each block is `[sha256, packId, offset, length]` for 65,536 uncompressed bytes (last may be shorter), stored as one zstd frame at that byte range in sibling `pack-<packId>.zst`. IDs are decimal strings. Hashes are lowercase SHA-256 of uncompressed bytes. Reuse existing blocks and append new ones in a new immutable pack. Retain packs while any published manifest references them, including past versions a reader might still have in flight. See [ADR-018](adr/ADR-018-copy-by-blocks.md).
 - Reuse verified local blocks, including interrupted work, and fetch only missing ranges. Check the reconstructed file against the pointer before switching. Missing or invalid sidecars and failed checks fall back to the whole file. A disconnect preserves progress, and so does a stop between the last byte and the switch. Show progress per file by bytes to receive this attempt, with estimated minutes left at first start and in settings. Copy diagnostics count received bytes and elapsed seconds.
 - When the file server cannot be reached or a copy is cut off, try again after one minute, doubling the wait up to an hour. A failed check, a version the core cannot open and a full disk wait for the hourly refresh or the person.
 - Before receiving a file, check that what is missing of it fits on the disk. If it does not, or the disk fills up on the way, say that space is short (`no_space`), not that the network is missing, and leave no part behind that fills the disk.
@@ -76,7 +102,7 @@ AI is called once per question to write the answer, and a second time when it as
 |---|---|---|
 | 1. Read the question | code | the sentence is split into word parts; years are recognized (also 올해, 작년, 재작년) |
 | 2. Find the project | code | project names and aliases in the question give each project a score, which lifts its documents |
-| 3. Word list | code | the best documents by word match (starting value 100, ADR-007) on file name, folder, first line and body; copies of one text count once |
+| 3. Word list | code | the best documents by word match (starting value 100, ADR-007) on file name, folder, first line and body, whose words are those of its passages; copies of one text count once |
 | 4. Meaning list | code and the meaning model | the question is turned into a vector on the PC; the nearest passages give the best documents (starting value 300, ADR-007) |
 | 5. Fuse | code | the two lists are merged into one order |
 | 6. Reorder | code, on a PC with a graphics card only | a reordering model sorts the first documents again; a PC without one skips this step |

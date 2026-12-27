@@ -9,6 +9,7 @@ use common::layout::stable_id;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::extract::{Document, Output};
+use crate::index;
 use crate::walk::{Entry, Scan};
 
 /// The version of both extractors, their libraries and settings. Raise it when the same file can
@@ -22,16 +23,18 @@ const KINDS: [&str; 10] = ["hwp", "hwpx", "pdf", "doc", "docx", "xls", "xlsx", "
 const WHOLE: &str = "local.whole w JOIN local.fingerprint f ON f.file_id=w.file_id AND f.hash=w.hash
     JOIN file ON file.file_id=w.file_id WHERE state='read' AND w.reader=?";
 
+pub(crate) const TABLE: &str = "CREATE TABLE local.whole(file_id INTEGER PRIMARY KEY, hash BLOB NOT NULL, reader INTEGER NOT NULL);
+    CREATE INDEX local.whole_by_hash ON whole(hash);";
+
 pub fn open(db: &mut Connection) -> Result<()> {
     if db.table_exists(Some("local"), "whole")? {
         return Ok(());
     }
     let tx = db.transaction()?;
+    tx.execute_batch(TABLE)?;
     // Every earlier fingerprint is of reader 1. Mails left no trace of an unreadable attachment.
     tx.execute_batch(
-        "CREATE TABLE local.whole(file_id INTEGER PRIMARY KEY, hash BLOB NOT NULL, reader INTEGER NOT NULL);
-        CREATE INDEX local.whole_by_hash ON whole(hash);
-        INSERT INTO local.whole SELECT file_id,hash,1 FROM local.fingerprint JOIN file USING(file_id)
+        "INSERT INTO local.whole SELECT file_id,hash,1 FROM local.fingerprint JOIN file USING(file_id)
         WHERE hash IS NOT NULL AND state='read' AND extension<>'eml'
         AND file_id NOT IN (SELECT file_id FROM partial_file)",
     )?;
@@ -50,8 +53,7 @@ pub fn note(db: &Connection, file: i64, whole: Option<&[u8]>) -> Result<()> {
     Ok(())
 }
 
-/// The reading of a file with this content, as the extractor would give it again. Only the
-/// subquery for the text depends on the layout.
+/// The reading of a file with this content, as the extractor would give it again.
 pub fn by_content(db: &Connection, extension: &str, hash: &[u8]) -> Result<Option<Output>> {
     let found = db
         .prepare_cached(&format!("SELECT w.file_id,file.date FROM {WHOLE} AND w.hash=? AND extension=? LIMIT 1"))?
@@ -59,11 +61,10 @@ pub fn by_content(db: &Connection, extension: &str, hash: &[u8]) -> Result<Optio
         .optional()?;
     let Some((file, date)) = found else { return Ok(None) };
     let documents = db
-        .prepare_cached(
-            "SELECT part,kind,pages,(SELECT group_concat(text,'' ORDER BY start_byte)
-            FROM passage JOIN passage_text USING(passage_id) WHERE doc_id=d.doc_id)
-            FROM document d WHERE file_id=?",
-        )?
+        .prepare_cached(&format!(
+            "SELECT part,kind,pages,({}) FROM document d WHERE file_id=?",
+            index::TEXT.replace('?', "d.text_id")
+        ))?
         .query_map([file], |r| {
             Ok(Document { name: r.get(0)?, kind: r.get(1)?, pages: r.get(2)?, text: r.get(3)?, flags: vec![] })
         })?
@@ -118,7 +119,7 @@ impl Known {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{delta, extract, index, walk};
+    use crate::{delta, extract, walk};
     use std::fs;
     use std::time::Duration;
 
@@ -132,18 +133,16 @@ mod tests {
             params![id, path, key(path, e).0, e.size, e.modified],
         )?;
         db.execute("INSERT INTO local.fingerprint VALUES(?,?)", params![id, hash])?;
+        db.execute("INSERT INTO document_text VALUES(?,1,1)", [id])?;
         db.execute(
-            "INSERT INTO document(doc_id,file_id,kind,pages,char_count,byte_count,copy_group) VALUES(?1,?1,'pdf',3,1,1,?1)",
+            "INSERT INTO document(doc_id,file_id,kind,pages,text_id,copy_group) VALUES(?1,?1,'pdf',3,?1,?1)",
             [id],
         )?;
         let mut start = 0;
         for part in text {
             let next: i64 = db.query_row("SELECT coalesce(max(passage_id),0)+1 FROM passage", [], |r| r.get(0))?;
-            db.execute(
-                "INSERT INTO passage(passage_id,doc_id,start_byte,byte_length) VALUES(?,?,?,?)",
-                params![next, id, start, part.len()],
-            )?;
-            db.execute("INSERT INTO passage_text(passage_id,text) VALUES(?,?)", params![next, part])?;
+            db.execute("INSERT INTO passage VALUES(?,?)", params![next, part])?;
+            db.execute("INSERT INTO passage_place VALUES(?,?,?)", params![id, start, next])?;
             start += part.len();
         }
         Ok(hash)

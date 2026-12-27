@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { schema } from '../shared/contracts.ts';
+import { pointerFile, schema } from '../shared/contracts.ts';
 import { diagnostics } from './diagnostics.ts';
 
 test('daily diagnostics survive restart offline, exclude content and replay once', async (t) => {
@@ -53,7 +53,7 @@ test('daily diagnostics survive restart offline, exclude content and replay once
   );
   assert.ok(events.at(-1).stack.length);
   await mkdir(folder);
-  await writeFile(join(folder, 'current.json'), '{}');
+  await writeFile(join(folder, pointerFile), '{}');
   const restarted = diagnostics(home, () => folder);
   await restarted.sync();
   await restarted.sync();

@@ -202,7 +202,8 @@ fn document(db: &Connection, version: &str, input: &Value) -> Result<Value> {
     let id = input["doc_id"].as_i64().unwrap();
     let mut doc = reference(db, id)?;
     let (folder, pages, chars, bytes, group) = db.query_row(
-        "SELECT folder, pages, char_count, byte_count, version_group FROM document JOIN file USING(file_id) WHERE doc_id=?1",
+        "SELECT folder, pages, char_count, byte_count, version_group
+        FROM document JOIN file USING(file_id) JOIN document_text USING(text_id) WHERE doc_id=?1",
         [id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<i64>>(1)?, r.get::<_, i64>(2)?, r.get::<_, usize>(3)?, r.get::<_, Option<i64>>(4)?)))?;
     let root: String = db.query_row("SELECT value FROM meta WHERE key='archive_root'", [], |r| r.get(0))?;
     let folder =
@@ -212,8 +213,8 @@ fn document(db: &Connection, version: &str, input: &Value) -> Result<Value> {
     ensure!(start <= end && end <= bytes, "bad_input");
     let mut text = String::new();
     let mut st = db.prepare(
-        "SELECT start_byte, text FROM passage JOIN passage_text USING(passage_id)
-        WHERE doc_id=?1 AND start_byte<=?2 AND start_byte+byte_length>?3 ORDER BY start_byte",
+        "SELECT start_byte, text FROM document JOIN passage_place USING(text_id) JOIN passage USING(passage_id)
+        WHERE doc_id=?1 AND start_byte<=?2 AND start_byte+octet_length(text)>?3 ORDER BY start_byte",
     )?;
     let mut parts = st.query(params![id, end, start])?;
     while let Some(row) = parts.next()? {
@@ -314,11 +315,12 @@ mod tests {
                 (1,1,'example/a.txt','example','a.txt','txt',7,'2026-01-01T01:00:00Z','read',null,null,null),
                 (2,1,'example/b.txt','example','b.txt','txt',0,'2026-01-01T01:00:00Z','not_read','empty',null,null),
                 (3,null,'c.txt','','c.txt','txt',7,'2026-01-01T01:00:00Z','read',null,null,null);
+            INSERT INTO document_text VALUES(1,3,7);
             INSERT INTO document VALUES
-                (1,1,null,1,null,null,'txt',null,3,7,1,null),
-                (3,3,null,null,null,null,'txt',null,3,7,1,null);
-            INSERT INTO passage VALUES(1,1,1,null,0,3),(2,1,1,null,3,4),(3,3,null,null,0,7);
-            INSERT INTO passage_text VALUES(1,'가'),(2,'나.'),(3,'가나.');
+                (1,1,null,1,null,null,'txt',null,1,1,null),
+                (3,3,null,null,null,null,'txt',null,1,1,null);
+            INSERT INTO passage VALUES(1,'가'),(2,'나.');
+            INSERT INTO passage_place VALUES(1,0,1),(1,3,2);
         ")?;
         drop(db);
         let mut query = |op: &str, input: Value| queries.query(op, &input, Some(&path), dir.path(), Value::Null);

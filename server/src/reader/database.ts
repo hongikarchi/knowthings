@@ -4,7 +4,7 @@ import { access, mkdir, readdir, readFile, rename, rm, stat, statfs } from 'node
 import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import type { Call, Progress } from '../shared/core.ts';
-import { coreFailed, noServer, noSpace, validPointer } from '../shared/contracts.ts';
+import { coreFailed, noServer, noSpace, pointerFile, validPointer } from '../shared/contracts.ts';
 import { read, save } from '../shared/settings.ts';
 import type { diagnostics } from './diagnostics.ts';
 import { digest, rebuild } from './blocks.ts';
@@ -20,7 +20,7 @@ type State = {
 async function pointer(folder: string): Promise<Pointer> {
   if (!folder) throw noServer;
   const info = JSON.parse(
-    (await readFile(join(folder, 'current.json'), 'utf8')).replace(/^\uFEFF/, ''),
+    (await readFile(join(folder, pointerFile), 'utf8')).replace(/^\uFEFF/, ''),
   );
   if (!validPointer(info)) throw noServer;
   return info as Pointer;

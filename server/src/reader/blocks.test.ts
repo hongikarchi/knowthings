@@ -8,7 +8,7 @@ import { basename, join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { zstdCompressSync } from 'node:zlib';
 import type { Call } from '../shared/core.ts';
-import { schema } from '../shared/contracts.ts';
+import { pointerFile, schema } from '../shared/contracts.ts';
 import { database } from './database.ts';
 import { diagnostics } from './diagnostics.ts';
 
@@ -41,7 +41,7 @@ async function fixture(t: TestContext) {
       await writeFile(pack(id), Buffer.concat([Buffer.alloc(1), frames[i]]));
     await writeFile(join(folder, name), data);
     await writeFile(join(folder, name + '.blocks.json'), manifest);
-    await writeFile(join(folder, 'current.json'), JSON.stringify({ database: file, model }));
+    await writeFile(join(folder, pointerFile), JSON.stringify({ database: file, model }));
     return { data, meta: manifest.length, frame: frames[0].length };
   }
   async function received() {

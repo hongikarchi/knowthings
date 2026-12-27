@@ -22,7 +22,7 @@ $env:KNOWTHINGS_BUILD = (Resolve-Path .\data\build).Path
 npm.cmd --prefix server start
 ```
 
-[알것 열기](http://127.0.0.1:47190). 처음에는 **자료 받기**를 눌러 이름과 [current.json](../contracts/current.schema.json)이 있는 자료 폴더의 전체 경로를 입력하세요. 이 폴더에는 질문 기록을 쓸 수 있어야 합니다. 종료할 때는 실행한 PowerShell에서 Ctrl+C를 누르세요.
+[알것 열기](http://127.0.0.1:47190). 처음에는 **자료 받기**를 눌러 이름과 [current-2.json](../contracts/current.schema.json)이 있는 자료 폴더의 전체 경로를 입력하세요. 이 폴더에는 질문 기록을 쓸 수 있어야 합니다. 종료할 때는 실행한 PowerShell에서 Ctrl+C를 누르세요.
 
 설정과 받은 자료는 기본으로 `%LOCALAPPDATA%\knowthings\reader`에 둡니다. 다른 곳을 쓰려면 시작 전에 `KNOWTHINGS_HOME`에 전용 폴더의 전체 경로를 지정하세요. 이 PC에서 쓴 기록도 여기에 남습니다. 회사 서버에 연결되면 같은 자료 폴더에 빠진 기록만 더합니다.
 

@@ -127,7 +127,7 @@ fn vector_check(a: &[String]) -> Result<()> {
     let c = rusqlite::Connection::open(&a[0])?;
     let n: i64 = a[2].parse()?;
     let rows: Vec<(String, Vec<u8>)> = c
-        .prepare("SELECT t.text, v.vector FROM passage_text t JOIN passage_vector v ON v.passage_id = t.passage_id WHERE t.passage_id <= ?1 ORDER BY t.passage_id")?
+        .prepare("SELECT t.text, v.vector FROM passage t JOIN passage_vector v ON v.passage_id = t.passage_id WHERE t.passage_id <= ?1 ORDER BY t.passage_id")?
         .query_map([n], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?;
     let t = Instant::now();

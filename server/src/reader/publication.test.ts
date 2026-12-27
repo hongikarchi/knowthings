@@ -7,6 +7,7 @@ import { setTimeout } from 'node:timers/promises';
 import { readerApi } from './api.ts';
 import { publication } from './publication.ts';
 import { validFolders } from './folders.ts';
+import { pointerFile } from '../shared/contracts.ts';
 import type { Call } from '../shared/core.ts';
 
 const name = '\\\\example-host\\share\\data';
@@ -51,7 +52,7 @@ test('copies and both logs follow the working address after a disconnect', async
     name,
     sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
   });
-  const pointer = (path: string) => join(path, 'current.json');
+  const pointer = (path: string) => join(path, pointerFile);
   async function publish(path: string, version: string) {
     await mkdir(path);
     await writeFile(join(path, version), '');

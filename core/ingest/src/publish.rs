@@ -8,6 +8,7 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, ensure};
+use common::layout::POINTER;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -139,7 +140,7 @@ pub fn published_name(file: &serde_json::Value) -> Result<&str> {
 }
 
 pub fn pack_current(folder: &Path) -> Result<()> {
-    let text = fs::read_to_string(folder.join("current.json"))?;
+    let text = fs::read_to_string(folder.join(POINTER))?;
     let pointer: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))?;
     let published = |kind: &str| -> Result<_> {
         let file = &pointer[kind];
@@ -153,7 +154,7 @@ pub fn pack_current(folder: &Path) -> Result<()> {
 
 // Offline maintenance only. A sleeping reader may still hold a historical manifest.
 pub fn prune_packs(folder: &Path) -> Result<()> {
-    ensure!(folder.join("current.json").is_file(), "missing current.json");
+    ensure!(folder.join(POINTER).is_file(), "missing {POINTER}");
     let mut index = Index::new();
     let mut keep = HashSet::new();
     let mut packs = Vec::new();
@@ -215,7 +216,7 @@ pub fn publish(db: &Path, model: &Path, folder: &Path, gate: &Mutex<bool>) -> Re
     }
     database.persist_noclobber(folder.join(&name))?;
     packs.persist(folder)?;
-    pointer.persist(folder.join("current.json"))?;
+    pointer.persist(folder.join(POINTER))?;
     *closed = true;
     Ok(name)
 }
@@ -233,7 +234,7 @@ mod tests {
         let folder = dir.path();
         let db = folder.join("seed.sqlite");
         let model = folder.join("seed.onnx");
-        let current = folder.join("current.json");
+        let current = folder.join(POINTER);
         let seed = [vec![1; BLOCK], vec![2; BLOCK], vec![1; BLOCK], vec![3; 19]].concat();
         fs::write(&db, &seed)?;
         fs::write(&model, b"model")?;
@@ -282,7 +283,7 @@ mod tests {
         let db = dir.path().join("local.sqlite");
         let model = dir.path().join("local.onnx");
         let folder = dir.path().join("published");
-        let current = folder.join("current.json");
+        let current = folder.join(POINTER);
         fs::write(&model, b"test model")?;
         Connection::open(&db)?.execute_batch("PRAGMA user_version=1")?;
         let gate = Mutex::new(false);

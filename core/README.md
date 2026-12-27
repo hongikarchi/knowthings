@@ -37,7 +37,7 @@ An optional `knowthings-v1.sqlite` seeds the first update. Keep `working.sqlite`
 error include the count of new projects without cards. See [the update rules](../docs/SPEC.md#taking-the-database).
 
 After building the keeper above, add compressed blocks to an existing publication once,
-between updates. Use the folder containing `current.json` as `$folder`. This leaves the pointer
+between updates. Use the folder containing [the pointer](../contracts/current.schema.json) as `$folder`. This leaves the pointer
 and whole files unchanged. Subsequent updates publish both forms automatically.
 
 ```powershell
@@ -48,6 +48,19 @@ For offline maintenance only, with all readers and the keeper stopped (including
 sessions), `core/target-gpu/release/ingest.exe prune-packs $folder` rebuilds the keeper's
 `pack-index.json` and removes packs referenced by no retained manifest. It keeps all
 versions. See [the retention rule](../docs/adr/ADR-018-copy-by-blocks.md).
+
+### Converting a layout 1 database
+
+The keeper refuses a `working.sqlite` of layout 1. With the keeper stopped, convert it once
+([why](../docs/adr/ADR-019-shared-passages.md)). The old files are only read, and the output folder
+must hold no database yet:
+
+```powershell
+core/target-gpu/release/ingest.exe convert <old>\working.sqlite <old>\cache.sqlite $env:KNOWTHINGS_BUILD\kiwi <new folder>
+```
+
+Then put the new `working.sqlite` and `cache.sqlite` in the build folder in place of the old pair.
+Text and vectors come from the old database. The next update embeds the passages left without a vector.
 
 The GPU integration test uses made-up files. From `core`, set `KNOWTHINGS_TEST_MODELS` to the
 absolute path of the local model folder containing `kiwi` and `model` on the worktree volume, then run
