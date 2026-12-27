@@ -219,3 +219,67 @@ test('a lost connection is tried again after 1, 2, 4 minutes; a bad file is not'
   assert.equal(await tries(), 4);
   await api.syncDiagnostics();
 });
+
+test('only the conversation the AI still remembers goes on without its history', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'live-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  let turns: number | undefined;
+  let during = async () => {};
+  const call: Call = async <T>(_op: string, { question_id, request, history }: any) => {
+    turns = history?.length;
+    await during();
+    if (request.question === 'fail') throw { code: 'core_failed' };
+    return {
+      question_id,
+      conversation_id: request.conversation_id ?? question_id,
+      read_up_to: '2026-01-01',
+      database_version: 'v1',
+      status: 'not_in_passages',
+      sentences: [],
+      sources: [],
+      found: [],
+      ai_program: 'claude',
+      can_widen: true,
+    } as T;
+  };
+  const api = readerApi(home, call);
+  const use = (op: string, input: unknown = {}) => api.handle(op, input, () => {}) as Promise<any>;
+  const set = (person: string) => use('update_settings', { person, database_folder: home });
+  const ask = (conversation_id?: string, question = '언제?', widen?: string) =>
+    use('create_answer', { request_id: 'r', question, conversation_id, widen });
+  // The number of earlier turns sent along, none when the AI still has them.
+  const sent = async (conversation_id: string) => (await ask(conversation_id), turns);
+  await set('견본');
+  const { question_id: first } = await ask();
+  assert.equal(await sent(first), undefined);
+  assert.equal(await sent(first), undefined);
+  await ask(first, '언제?', first);
+  assert.equal(turns, 3);
+  assert.equal(await sent(first), undefined);
+
+  await use('get_conversation', { conversation_id: first });
+  assert.equal(await sent(first), 5);
+  await set('견본');
+  assert.equal(await sent(first), 6);
+  await api.restore();
+  assert.equal(await sent(first), 7);
+  await assert.rejects(ask(first, 'fail'), { code: 'core_failed' });
+  assert.equal(await sent(first), 8);
+
+  const { question_id: second } = await ask();
+  assert.equal(await sent(first), 9);
+  assert.equal(await sent(second), 1);
+
+  // Settings saved while an answer is being written.
+  during = () => set('견본');
+  await ask(first);
+  during = async () => {};
+  assert.equal(await sent(first), undefined);
+  during = () => set('다른 사람');
+  await ask(first);
+  during = async () => {};
+  await assert.rejects(ask(first), { code: 'not_found' });
+  await set('견본');
+  assert.equal(await sent(first), 13);
+  await api.syncDiagnostics();
+});
