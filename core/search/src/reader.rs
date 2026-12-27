@@ -599,7 +599,8 @@ pub fn choose(order: &[usize], take: usize, neighbours: usize, n: usize) -> Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::store::{each_length, each_word};
+    use crate::store::each_word;
+    use common::layout::each_length;
     use rusqlite::Connection;
 
     #[test]

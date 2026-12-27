@@ -5,7 +5,8 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use anyhow::{Context, Result, bail};
-use common::layout::LAYOUT_VERSION;
+use common::layout::{LAYOUT_VERSION, each_length};
+pub use common::lists::Lists;
 use common::vectors::{BITS_BYTES, bits_agreement, cosine_bytes, to_bits};
 use rayon::prelude::*;
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
@@ -73,47 +74,6 @@ pub struct Word<'a> {
 pub struct Found {
     pub passages: Vec<(u32, u32)>,
     pub documents: Vec<(i64, [u32; 3])>,
-}
-
-/// Rows of numbers of different lengths, kept end to end.
-#[derive(Default)]
-pub struct Lists {
-    ends: Vec<u32>,
-    items: Vec<u32>,
-}
-
-impl Lists {
-    /// `pairs` gives (row, item); items keep their order within a row.
-    pub fn new(rows: usize, pairs: impl Iterator<Item = (u32, u32)> + Clone) -> Lists {
-        let mut at = vec![0u32; rows + 1];
-        for (r, _) in pairs.clone() {
-            at[r as usize + 1] += 1;
-        }
-        for r in 0..rows {
-            at[r + 1] += at[r];
-        }
-        let mut items = vec![0; at[rows] as usize];
-        for (r, x) in pairs {
-            items[at[r as usize] as usize] = x;
-            at[r as usize] += 1;
-        }
-        at.pop();
-        Lists { ends: at, items }
-    }
-
-    pub fn row(&self, r: usize) -> &[u32] {
-        let start = if r == 0 { 0 } else { self.ends[r - 1] };
-        &self.items[start as usize..self.ends[r] as usize]
-    }
-
-    pub fn rows(&self) -> usize {
-        self.ends.len()
-    }
-
-    /// The same pairs the other way round, for items below `rows`.
-    pub fn turned(&self, rows: usize) -> Lists {
-        Lists::new(rows, (0..self.rows()).flat_map(|r| self.row(r).iter().map(move |&x| (x, r as u32))))
-    }
 }
 
 /// The keeper's database, `contracts/database.sql`.
@@ -321,40 +281,10 @@ pub(crate) fn each_word(db: &Connection, table: &str, word: &str, mut take: impl
     Ok(())
 }
 
-/// The words of every row of a word index, all columns together.
-pub(crate) fn each_length(db: &Connection, index: &str, mut take: impl FnMut(i64, u32)) -> Result<()> {
-    let mut st = db.prepare(&format!("SELECT id, sz FROM {index}_docsize"))?;
-    let mut rows = st.query([])?;
-    while let Some(r) = rows.next()? {
-        // one SQLite varint per column: seven bits a byte, high bit set on all but the last
-        let (mut sum, mut n) = (0, 0u32);
-        for &b in r.get_ref(1)?.as_blob()? {
-            n = n << 7 | (b & 0x7f) as u32;
-            if b < 0x80 {
-                sum += n;
-                n = 0;
-            }
-        }
-        take(r.get(0)?, sum);
-    }
-    Ok(())
-}
-
 /// Keeps the first `k` in the given order, themselves in no order.
 pub fn keep_first<T>(v: &mut Vec<T>, k: usize, order: impl FnMut(&T, &T) -> std::cmp::Ordering) {
     if k < v.len() {
         v.select_nth_unstable_by(k, order);
         v.truncate(k);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn lists_keep_rows_and_order() {
-        let l = Lists::new(3, [(2, 7), (0, 5), (2, 6)].into_iter());
-        assert_eq!((l.row(0), l.row(1), l.row(2)), (&[5][..], &[][..], &[7, 6][..]));
     }
 }

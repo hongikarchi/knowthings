@@ -460,6 +460,7 @@ dependencies = [
  "anyhow",
  "common",
  "ingest",
+ "parts",
  "rusqlite",
  "search",
  "serde",
@@ -859,6 +860,21 @@ dependencies = [
  "hmac-sha256",
  "lzma-rust2",
  "ureq",
+]
+
+[[package]]
+name = "parts"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "common",
+ "rayon",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zstd",
 ]
 
 [[package]]
