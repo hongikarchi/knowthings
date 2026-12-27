@@ -54,6 +54,11 @@ fn stamp(at: std::time::SystemTime) -> String {
     DateTime::<Utc>::from(at).to_rfc3339()
 }
 
+/// The type of a file by its name: the extension in lower case, empty without one.
+pub(crate) fn extension(path: &str) -> String {
+    Path::new(path).extension().unwrap_or_default().to_string_lossy().to_lowercase()
+}
+
 fn slash(path: &Path) -> Result<String> {
     Ok(path.to_str().context("invalid path")?.replace('\\', "/"))
 }

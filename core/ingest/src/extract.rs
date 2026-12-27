@@ -11,6 +11,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::reuse::Known;
+use crate::walk::extension;
 
 // An explicit stop must reach the parsers' children too, even while a
 // worker is blocked reading a response. Each supervisor owns a separate tree.
@@ -244,8 +245,7 @@ pub(crate) fn run_workers(
     free: fn() -> u64,
     mut accept: impl FnMut(String, Output) -> Result<()>,
 ) -> Result<()> {
-    let (drawings, others): (Vec<_>, Vec<_>) =
-        paths.into_iter().partition(|p| Path::new(p).extension().is_some_and(|e| e.eq_ignore_ascii_case("dwg")));
+    let (drawings, others): (Vec<_>, Vec<_>) = paths.into_iter().partition(|p| extension(p) == "dwg");
     let groups = [(true, Mutex::new(drawings.into_iter())), (false, Mutex::new(others.into_iter()))];
     let slots = groups.each_ref().map(|_| std::array::from_fn::<_, 4, _>(|_| Mutex::new(None::<Process>)));
     // Close it. The drawing extractor shares a file for reading only.

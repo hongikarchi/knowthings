@@ -6,7 +6,7 @@ use anyhow::{Result, ensure};
 use rusqlite::Connection;
 use serde::Serialize;
 
-use crate::walk::Scan;
+use crate::walk::{Scan, extension};
 
 #[derive(Default, Serialize)]
 pub struct Plan {
@@ -121,8 +121,7 @@ pub fn compare(db: &Connection, scan: &Scan, dry_run: bool, gate: &Mutex<bool>) 
     let mut seconds = 40.;
     let mut readable = 0;
     for path in plan.added.iter().chain(&plan.changed).chain(&plan.retry) {
-        let ext = Path::new(path).extension().unwrap_or_default().to_string_lossy().to_lowercase();
-        seconds += match ext.as_str() {
+        seconds += match extension(path).as_str() {
             "pdf" | "docx" | "doc" | "hwp" | "hwpx" | "pptx" | "eml" | "xls" | "xlsx" | "dwg" => {
                 readable += 1;
                 0.4 + scan.files[path].size as f64 / 10_000_000.

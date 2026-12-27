@@ -13,7 +13,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use sha2::{Digest, Sha256};
 
 use crate::extract::Output;
-use crate::walk::Entry;
+use crate::walk::{Entry, extension};
 use crate::{DocOut, doc_id, insert_doc, name_words, prepare_doc};
 
 /// The keeper's lookups by content, beside the working database and never shipped.
@@ -130,6 +130,26 @@ pub fn groups(db: &mut Connection, gate: &Mutex<bool>) -> Result<()> {
 }
 
 const BLOCK: i64 = BITS_BLOCK_PASSAGES as i64;
+
+/// The bits of a passage in `from`, a database of this connection. `block` keeps the last block read, so
+/// passages asked for in the order of their ids read each block once.
+pub(crate) fn bits_of<'a>(db: &Connection, from: &str, id: i64, block: &'a mut (i64, Vec<u8>)) -> Result<&'a [u8]> {
+    let at = |first: i64| (id - first) as usize * BITS_BYTES;
+    if block.0 == 0 || at(block.0) + BITS_BYTES > block.1.len() {
+        *block = db.query_row(
+            &format!("SELECT first_passage_id,bits FROM {from}.passage_bits WHERE first_passage_id<=? ORDER BY 1 DESC LIMIT 1"),
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+    }
+    Ok(&block.1[at(block.0)..at(block.0) + BITS_BYTES])
+}
+
+/// How many passages have no vector yet.
+pub fn without_vector(db: &Connection) -> Result<usize> {
+    Ok(db.query_row("SELECT (SELECT count(*) FROM passage)-(SELECT count(*) FROM passage_vector)", [], |r| r.get(0))?)
+}
+
 /// What a batch still has to settle before it commits: changed bit blocks, and the passages that
 /// lost a place. A passage goes only when the whole batch left it nowhere, so an edited or moved
 /// text keeps the vectors of the passages it still holds.
@@ -270,7 +290,7 @@ pub fn insert(
     next: &mut i64,
 ) -> Result<()> {
     let (folder, name) = path.rsplit_once('/').unwrap();
-    let ext = Path::new(name).extension().unwrap_or_default().to_string_lossy().to_lowercase();
+    let ext = extension(name);
     let file = stable_id(path);
     db.prepare_cached("INSERT INTO file VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")?.execute(params![
         file,
@@ -308,7 +328,7 @@ pub fn relocate(db: &Connection, from: &str, to: &str, e: &Entry, analyzer: &Ana
     let old = stable_id(from);
     let file = stable_id(to);
     let (folder, name) = to.rsplit_once('/').unwrap();
-    let ext = Path::new(name).extension().unwrap_or_default().to_string_lossy().to_lowercase();
+    let ext = extension(name);
     db.execute_batch("PRAGMA defer_foreign_keys=ON")?;
     db.execute(
         "UPDATE file SET file_id=?,project_id=?,path=?,folder=?,name=?,extension=?,modified_at=? WHERE file_id=?",
