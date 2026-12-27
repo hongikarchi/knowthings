@@ -23,7 +23,6 @@ export interface Archive {
   read_up_to: string | null;
   projects: ArchiveProject[];
   partial?: string[];
-  update: { started_at: string; files_done: number; files_to_do: number } | null;
 }
 
 export interface UpdateDatabaseOutput {

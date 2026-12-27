@@ -55,7 +55,6 @@ struct Job {
     id: String,
     live: bool,
     gate: Arc<Mutex<bool>>,
-    snapshot: Arc<Mutex<Value>>,
     handle: std::thread::JoinHandle<Option<update::Preview>>,
 }
 
@@ -103,17 +102,15 @@ impl Keeper {
                     "bad_input"
                 );
                 let gate = Arc::new(Mutex::new(false));
-                let snapshot = Arc::new(Mutex::new(Value::Null));
-                let (g, s, b, key) = (gate.clone(), snapshot.clone(), build.to_owned(), id.to_owned());
+                let (g, b, key) = (gate.clone(), build.to_owned(), id.to_owned());
                 let preview = self.preview.take();
-                let handle = std::thread::spawn(move || update::run(&key, &b, settings, dry, &g, &s, preview));
-                self.job = Some(Job { id: id.into(), live: !dry, gate, snapshot, handle });
+                let handle = std::thread::spawn(move || update::run(&key, &b, settings, dry, &g, preview));
+                self.job = Some(Job { id: id.into(), live: !dry, gate, handle });
                 return Ok(());
             }
             _ => {
-                let snapshot = self.job.as_ref().map(|j| j.snapshot.lock().unwrap().clone()).unwrap_or_default();
                 let path = self.settings.as_ref().map(Settings::published).transpose()?.flatten();
-                self.queries.query(op, input, path.as_deref(), build, snapshot)?
+                self.queries.query(op, input, path.as_deref(), build)?
             }
         };
         send(json!({"id":id,"op":op,"result":result}));
