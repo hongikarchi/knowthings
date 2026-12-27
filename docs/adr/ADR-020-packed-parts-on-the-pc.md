@@ -38,11 +38,40 @@ For the full archive:
 
 ## Decided for the build, 2026-12-28
 
-- **The byte layout of the parts follows from #100**, which measures the candidates first: a later change would make every PC receive everything again. Until then the sizes below stand for the layout of the throwaway programs.
+- **The byte layout is that of #100**, below under "The form". It replaces what decisions 2, 3 and 5 say about block sizes, about 1 bit for the groups and about 128 groups. The sizes and times further down were measured with the layout before it.
 - **The parts are published as ADR-018's blocks**, without whole files beside them. A block is also the smallest piece a question reads from the server, so copying, updating and answering during the download share one mechanism and one check.
 - **The core receives the parts, not the server program** (this changes ADR-015's split). A question and the background copy need the same blocks at the same time. With one store, filled by both, nothing is received twice.
 - **The model is one file.** Its word table keeps only the rows that Korean, English, Chinese characters, digits and signs use (106,467 of 250,002), and the tokenizer that fits those rows travels inside. So a model and a tokenizer that do not belong together cannot meet. Built, it takes 419 MB on the PC and 349 MB to download, and gives the same vector on 406 of 406 made questions. A word in another script falls apart into what is left of it or becomes an unknown one.
 - **The PC keeps blocks, not files.** Two versions share the blocks they have in common, so an update needs room only for what changed, and the version before can stay for its citations.
+
+## The form, 2026-12-28
+
+#100 measured the candidates on 4,855,457 passages and the same 361 questions, because a later change would make every PC receive everything again. The bytes are in [`contracts/parts.md`](../../contracts/parts.md).
+
+| | Layout above | Form 1 |
+|---|---|---|
+| On the PC, without the model | 2.78 GB | 2.41 GB |
+| Found | 303 | 304 |
+| Found while the data arrives | 286 | 293 |
+| Going through the vectors, 4 threads and 1 | 97 and 364 ms | 31 and 76 ms |
+| Before the first answer | about 20 MB, and 4 to 8 MB of block list (calculated) | 10 MB, and 0.9 MB of block list (calculated) |
+| An update of 300 documents | 342 MB for the word lists alone | about 12 MB (added up) |
+
+What makes the difference:
+
+- **High bits and low bits stand apart.** A question goes through the high bits of all passages by counting common bits and scores only the best 10,000 with both. While only the high bits are there, they alone find 297. Hence `high` arrives before `low`.
+- **Numbers stay, and new things come at the end.** Then only the ends of the parts change. Word lists cannot grow at their ends, so new passages bring a small dictionary and small lists of their own (a layer).
+- **One packing, block sizes by part.** Text in 256 KB blocks takes 505 MB instead of 590. Vectors do not shrink and lie unpacked, so that they can be gone through where they are. Everything else stays packed on the PC too.
+- **The block list is binary**, 28 bytes a block, because it has to arrive before the first answer.
+- **The groups hold both bits, and a question reads 96 of them.** That finds more than 128 groups at 1 bit, and the passages of a document are ordered by the vectors already read, so nothing else is fetched for them.
+
+Rejected, because the gain was small or a loss: parts per project or per year (an update sends more), near passages side by side, word lists by document, a best score per block of a list, ordering by path, a shared dictionary for packing the text.
+
+Settled while building:
+
+- **The numbers have no store of their own.** The publisher reads the version it published last and compares its texts with the working database by hash. An assignment that could be lost or belong to another version does not exist.
+- **Equal scores are decided by the document's id**, today's rule. Its top 16 bits are therefore in the first part (1.1 MB). Without them the order of equal documents would depend on when they arrived, and layers would not rank like parts made anew.
+- **Nothing the tools show is lost for files that were not read.** Name and reason alone would take 8.6 MB for 1,722,553 files, everything 13.7 MB. Only fractions of a second of the time a file was changed are gone.
 
 ## Quality
 

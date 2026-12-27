@@ -55,8 +55,9 @@ The order in which [ADR-020](adr/ADR-020-packed-parts-on-the-pc.md) is built, in
 | 1 | The search asks for vectors, word lists, texts and names through one interface | – | the harness gives the same documents and passages in the same order as before on every made question |
 | 2 | Publishing parts as blocks, receiving them, reading a range that has not arrived yet, one version per question | – | "Before a pull request", block copies |
 | 3 | The meaning model outside the data, with its word table at 8 bits | – | the same vector as the whole model on every made question; a download from a local web server that is cut off, damaged or replaced |
-| 4 | The byte layout of the parts, in `contracts/` | the measurements of #100 | the user has seen the comparison |
-| 5 | Making the parts, and the search over them | 1, 2, 4 | in pairs on the made questions, not worse than the search on the working database; every document's text comes back byte for byte |
+| 4 | The byte layout of the parts, in `contracts/` | the measurements of #100 | the comparison is in issue #100 |
+| 5 | Making the parts, and the search over them | 1, 2, 4 | in pairs on the made questions, not worse than the search on the working database, and with the warning of a weak match on the same questions; every document's text comes back byte for byte |
+| 5a | Updating the parts: numbers that stay, word lists in layers, the catalogue changed in place | 5 | the same ranking as from parts made anew, on the made questions and on a small made-up database; the bytes of an update of 300 documents |
 | 6 | Answering from the file server while the parts arrive | 2, 5 | the made questions with only the first part and the model on the PC, against the values of ADR-020 |
 | 7 | First start, settings and the states of an answer | 2 | the user confirms the screens with sample data |
 | 8 | The built program as a whole | all | ADR-020's tables of quality and time again on the packed program, the size of a usual update, and a 0.9.2 PC with old data that is updated |
