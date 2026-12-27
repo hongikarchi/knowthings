@@ -11,7 +11,7 @@
     "/api/get_archive": {
       "post": {
         "operationId": "get_archive",
-        "summary": "The state of the archive per project: files, read, not read and why, and the date of the last update; and whether an update is running.",
+        "summary": "The state of the archive per project: files, read, not read and why, and the date of the last update.",
         "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "reader.openapi.json#/components/schemas/Empty" } } } },
         "responses": {
@@ -186,30 +186,14 @@
       },
       "Archive": {
         "type": "object",
-        "required": ["database_version", "built_at", "read_up_to", "projects", "update"],
+        "required": ["database_version", "built_at", "read_up_to", "projects"],
         "additionalProperties": false,
         "properties": {
           "database_version": { "type": ["string", "null"], "description": "The last published version; null before the first build." },
           "built_at": { "oneOf": [{ "$ref": "reader.openapi.json#/components/schemas/DateTime" }, { "type": "null" }], "description": "The date of the last update." },
           "read_up_to": { "oneOf": [{ "$ref": "reader.openapi.json#/components/schemas/Date" }, { "type": "null" }] },
           "projects": { "type": "array", "items": { "$ref": "#/components/schemas/ArchiveProject" } },
-          "partial": { "type": "array", "items": { "type": "string" }, "description": "Paths of files read only in part in the published version." },
-          "update": {
-            "oneOf": [
-              { "type": "null" },
-              {
-                "type": "object",
-                "required": ["started_at", "files_done", "files_to_do"],
-                "additionalProperties": false,
-                "description": "The update that is running.",
-                "properties": {
-                  "started_at": { "$ref": "reader.openapi.json#/components/schemas/DateTime" },
-                  "files_done": { "type": "integer", "minimum": 0 },
-                  "files_to_do": { "type": "integer", "minimum": 0 }
-                }
-              }
-            ]
-          }
+          "partial": { "type": "array", "items": { "type": "string" }, "description": "Paths of files read only in part in the published version." }
         }
       },
       "UpdateDatabaseInput": {

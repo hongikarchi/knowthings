@@ -38,7 +38,6 @@ test('archive totals include later pages and files outside projects', () => {
     database_version: 'demo',
     built_at: '2025-05-12T10:30:00',
     read_up_to: '2025-03-01',
-    update: null,
     partial: ['folder1/sample.pdf'],
     projects: [
       ...projects,

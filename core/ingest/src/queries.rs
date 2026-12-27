@@ -21,13 +21,13 @@ struct Snapshot {
 }
 
 impl Queries {
-    pub fn query(&mut self, op: &str, input: &Value, db: Option<&Path>, build: &Path, update: Value) -> Result<Value> {
+    pub fn query(&mut self, op: &str, input: &Value, db: Option<&Path>, build: &Path) -> Result<Value> {
         validate(op, input)?;
         let Some(path) = db else {
             self.active = None;
             ensure!(op == "get_archive", "no_database");
             return Ok(
-                json!({"database_version":null, "built_at":null, "read_up_to":null, "projects":[], "update":update}),
+                json!({"database_version":null, "built_at":null, "read_up_to":null, "projects":[]}),
             );
         };
         if self.active.as_ref().is_none_or(|s| s.path != path) {
@@ -40,7 +40,7 @@ impl Queries {
         let snapshot = self.active.as_mut().unwrap();
         let version = path.file_name().and_then(|s| s.to_str()).context("no_database")?;
         match op {
-            "get_archive" => archive(&snapshot.db, version, update),
+            "get_archive" => archive(&snapshot.db, version),
             "list_project_files" => files(&snapshot.db, version, input),
             "get_document" => document(&snapshot.db, version, input),
             "list_candidates" => snapshot.candidates(
@@ -119,7 +119,7 @@ fn rows(db: &Connection, sql: &str, args: impl Params) -> Result<Vec<Value>> {
     Ok(values)
 }
 
-fn archive(db: &Connection, version: &str, update: Value) -> Result<Value> {
+fn archive(db: &Connection, version: &str) -> Result<Value> {
     // One scan including unassigned files, plus projects with no files.
     let projects = rows(
         db,
@@ -142,7 +142,7 @@ fn archive(db: &Connection, version: &str, update: Value) -> Result<Value> {
         vec![]
     };
     Ok(json!({"database_version":version, "built_at":meta("built_at")?, "read_up_to":meta("read_up_to")?,
-        "projects":projects, "partial":partial, "update":update}))
+        "projects":projects, "partial":partial}))
 }
 
 fn files(db: &Connection, version: &str, input: &Value) -> Result<Value> {
@@ -304,7 +304,7 @@ mod tests {
         let dir = tempfile::tempdir()?;
         let path = dir.path().join("v1.sqlite");
         let mut queries = Queries::default();
-        let empty = queries.query("get_archive", &json!({}), None, dir.path(), Value::Null)?;
+        let empty = queries.query("get_archive", &json!({}), None, dir.path())?;
         assert!(empty["database_version"].is_null());
         let db = Connection::open(&path)?;
         db.execute_batch(common::layout::DATABASE_SQL)?;
@@ -323,7 +323,7 @@ mod tests {
             INSERT INTO passage_place VALUES(1,0,1),(1,3,2);
         ")?;
         drop(db);
-        let mut query = |op: &str, input: Value| queries.query(op, &input, Some(&path), dir.path(), Value::Null);
+        let mut query = |op: &str, input: Value| queries.query(op, &input, Some(&path), dir.path());
         let archive = query("get_archive", json!({}))?;
         let projects = &archive["projects"];
         assert!(projects[0]["project"].is_null());
@@ -349,7 +349,7 @@ mod tests {
         page["folder_name"] = json!("example");
         let next = dir.path().join("v2.sqlite");
         std::fs::copy(path, &next)?;
-        let stale = queries.query("list_project_files", &page, Some(&next), dir.path(), Value::Null);
+        let stale = queries.query("list_project_files", &page, Some(&next), dir.path());
         assert_eq!(stale.unwrap_err().to_string(), "bad_input");
         Ok(())
     }

@@ -69,8 +69,7 @@ function run(): UpdateRun {
 export const sampleKeeper: KeeperApi = {
   async get_archive() {
     await wait(250);
-    const now = run();
-    const updated = now.state === 'done';
+    const updated = run().state === 'done';
     return {
       database_version: VERSION,
       built_at: updated ? new Date(startedAt + RUN_MS).toISOString() : BUILT_AT,
@@ -80,14 +79,6 @@ export const sampleKeeper: KeeperApi = {
         folder_name: p.folder_name,
         counts: countsOf(filesOf(p.project_id)),
       })),
-      update:
-        now.state === 'running'
-          ? {
-              started_at: new Date(startedAt).toISOString(),
-              files_done: now.files_done,
-              files_to_do: now.files_to_do,
-            }
-          : null,
     };
   },
 

@@ -77,9 +77,8 @@ struct Job<'a> {
     id: &'a str,
     build: &'a Path,
     gate: &'a Mutex<bool>,
-    snapshot: &'a Mutex<Value>,
     started: Instant,
-    started_at: String,
+    day: String,
     run: Run,
 }
 
@@ -89,7 +88,6 @@ pub fn run(
     settings: Settings,
     dry: bool,
     gate: &Mutex<bool>,
-    snapshot: &Mutex<Value>,
     preview: Option<Preview>,
 ) -> Option<Preview> {
     let mut job = Job {
@@ -97,14 +95,12 @@ pub fn run(
         id,
         build,
         gate,
-        snapshot,
         started: Instant::now(),
-        started_at: chrono::Local::now().to_rfc3339(),
+        day: chrono::Local::now().date_naive().to_string(),
         run: Run::default(),
     };
     let outcome = job.execute(settings, dry);
     let mut closed = gate.lock().unwrap();
-    *snapshot.lock().unwrap() = Value::Null;
     let stopped = *closed && outcome.is_err();
     *closed = true;
     let result = match outcome {
@@ -158,8 +154,6 @@ impl Job<'_> {
                 + run.read / 4
                 + 40;
         }
-        *self.snapshot.lock().unwrap() =
-            json!({"started_at":self.started_at,"files_done":run.files_done,"files_to_do":run.files_to_do});
         send(json!({"id":self.id,"op":"update_database","progress":run}));
     }
 
@@ -186,7 +180,7 @@ impl Job<'_> {
             self.preview.take().filter(|p| !dry && &p.folders == folders && p.finished.elapsed().as_secs() < 600);
         let (mut scan, day) = match cached {
             Some(p) => (p.scan, p.day),
-            None => (walk::scan(folders, self.gate)?, self.started_at[..10].to_owned()),
+            None => (walk::scan(folders, self.gate)?, self.day.clone()),
         };
         let mut db = index::open(self.build, dry)?;
         walk::match_existing(&db, &mut scan)?;
