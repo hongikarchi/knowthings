@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ArchiveFile, FilePage } from '../../lib/reader-types';
+import type { ArchiveFile } from '../../lib/reader-types';
 import { folderOf, reasonWords } from '../../lib/words';
 import { Button } from '../button/Button';
 import { NoFilterResults } from '../no-filter-results/NoFilterResults';
@@ -8,21 +8,11 @@ import { StatusDot } from '../status-dot/StatusDot';
 import { Table, TableCell, TableHead, TableRow } from '../table/Table';
 import './FileTable.css';
 
-/** Counts and filters on this screen cover every file, including those on later pages. */
-export async function projectFiles(load: (cursor?: string) => Promise<FilePage>) {
-  let { files, next_cursor } = await load();
-  while (next_cursor !== null) {
-    const page = await load(next_cursor);
-    files.push(...page.files);
-    next_cursor = page.next_cursor;
-  }
-  return { files };
-}
-
 type Shown = 'all' | ArchiveFile['state'];
 const pageSize = 200;
 
 export interface FileTableProps {
+  /** Every file of the project, for the counts and the filter. */
   files: ArchiveFile[];
   partial?: Set<string>;
   openId?: number | null;

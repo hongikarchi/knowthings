@@ -10,6 +10,7 @@ import { PageHeader } from '../../components/page-header/PageHeader';
 import { SearchBar } from '../../components/search-bar/SearchBar';
 import { Select } from '../../components/select/Select';
 import { Table, TableCell, TableHead, TableRow } from '../../components/table/Table';
+import { allPages } from '../../lib/all-pages';
 import { readerApi } from '../../lib/reader-api';
 import type { ListQuestionsInput } from '../../lib/reader-types';
 import { useLoaded } from '../../lib/use-loaded';
@@ -25,15 +26,8 @@ interface Filters {
 }
 const none: Filters = { text: '', person: '', rating: '', range: null };
 
-async function questions(input: ListQuestionsInput) {
-  let { entries, next_cursor } = await readerApi.list_questions(input);
-  while (next_cursor !== null) {
-    const page = await readerApi.list_questions({ ...input, cursor: next_cursor });
-    entries.push(...page.entries);
-    next_cursor = page.next_cursor;
-  }
-  return entries;
-}
+const questions = (input: ListQuestionsInput) =>
+  allPages('entries', (cursor) => readerApi.list_questions({ ...input, cursor }));
 
 export function Questions() {
   const [filters, setFilters] = useState(none);

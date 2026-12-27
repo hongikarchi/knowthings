@@ -1,8 +1,8 @@
 // The reader's server as a sample: the contract's operations over the made-up archive, at the pace of the real run.
-import { pastConversations } from '../conversation';
 import { dayOf } from '../words';
 import type {
   Answer,
+  ConversationSummary,
   CopyProgress,
   QuestionEntry,
   ReaderApi,
@@ -31,6 +31,20 @@ let asked = 0;
 let copying: CopyProgress | null = null;
 const pending = new Map<string, AbortController>();
 const mine = () => log.filter((e) => e.person === settings.person);
+
+/** The log is newest first, so the earliest question of each conversation supplies its title last. */
+function pastConversations(entries: QuestionEntry[]): ConversationSummary[] {
+  const byId = new Map<string, ConversationSummary>();
+  for (const { conversation_id, question, asked_at } of entries) {
+    const current = byId.get(conversation_id);
+    if (current) {
+      current.title = question;
+      current.count++;
+    } else
+      byId.set(conversation_id, { conversation_id, title: question, last: asked_at, count: 1 });
+  }
+  return [...byId.values()];
+}
 
 /** The wait for an answer that never comes, shorter than the real 30 seconds so that the state is soon seen. */
 const LATE_MS = 6000;
