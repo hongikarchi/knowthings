@@ -12,6 +12,10 @@ if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Expected a numeric version');
 const folder = (process.env.KNOWTHINGS_DATABASE_FOLDER || '').trim();
 if (folder && !validFolders(folder, true))
   throw Error('Expected UNC or mapped drive subfolders separated by semicolons');
+// Where the readers download the meaning model. A trial may use a server on this PC.
+const modelAddress = (process.env.KNOWTHINGS_MODEL_ADDRESS || '').trim();
+if (!/^https:\/\/|^http:\/\/127\.0\.0\.1[:/]/.test(modelAddress))
+  throw Error('Expected the web address of the meaning model in KNOWTHINGS_MODEL_ADDRESS');
 
 const shell = 'desktop/windows';
 const out = resolve('.scratch/reader', version);
@@ -57,7 +61,7 @@ for (const file of ['index.html', 'assets', 'images/brand/mark-ink.png', 'images
 }
 run('dotnet', ['build', '-c', 'Release', '-p:Version=' + version], shell);
 fs.cpSync('.scratch/windows/bin', app, { recursive: true });
-await Promise.all([writeNotices(app), packServer(program, version, folder)]);
+await Promise.all([writeNotices(app), packServer(program, version, folder, modelAddress)]);
 
 checkReader(app);
 run('dotnet', ['tool', 'restore'], shell);

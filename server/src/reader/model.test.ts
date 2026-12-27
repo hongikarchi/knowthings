@@ -65,7 +65,7 @@ test('the model survives a cut, a silent server, damage and a server without ran
   // Damage is thrown away and loaded again, once.
   await rm(path);
   mode = 'damaged';
-  await assert.rejects(get(), /check/);
+  await assert.rejects(get(), { code: 'core_failed' });
   assert.equal(asked.length, before + 2);
   assert.deepEqual(await readdir(folder), []);
 

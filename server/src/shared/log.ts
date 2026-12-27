@@ -46,7 +46,7 @@ function entries(records: Row[]) {
   const byId = new Map<string, Entry>();
   records.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   for (const r of records) {
-    if (r.kind !== 'question' || byId.has(r.question_id)) continue;
+    if (r.kind !== 'question') continue;
     const {
       question_id,
       conversation_id,
@@ -68,7 +68,8 @@ function entries(records: Row[]) {
       sources,
       person,
       standalone,
-      asked_at: r.at,
+      // A later answer to the same question takes the place of the one found by words alone.
+      asked_at: byId.get(question_id)?.asked_at ?? r.at,
       rating: null,
       resolution: null,
     });

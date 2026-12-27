@@ -4,14 +4,9 @@
 #[path = "../../parts/tests/office/mod.rs"]
 mod office;
 
-use std::sync::Mutex;
-
-use anyhow::{Context, Result};
+use anyhow::Result;
 use common::layout::stable_id;
-use office::{Paper, database, papers};
-use parts::ModelFile;
-use parts::make::{self, publish};
-use parts::store::{Store, View};
+use office::{Paper, database, papers, received};
 use rusqlite::{Connection, params};
 use search::archive::{query, reference};
 use search::packed::Packed;
@@ -27,7 +22,7 @@ fn office(dir: &std::path::Path) -> Result<Packed> {
     all.push(paper("share/Blue Hall/A/a.PDF", None, "2024-01-02", &["별", "별별"]));
     all.push(paper("share/Blue Hall/A/b.pdf", None, "2024-01-03", &["별", "별별"]));
     all.push(paper("share/Blue Hall/mail.msg", Some("plan.pdf"), "2024-01-04", &["하늘 ", "별 ", "하늘 "]));
-    let (file, folder) = (dir.join("working.sqlite"), dir.join("published"));
+    let file = dir.join("working.sqlite");
     database(&file, &all, 0)?;
     let (hall, a) = (stable_id("Blue Hall"), stable_id("share/Blue Hall/A/a.PDF"));
     let db = Connection::open(&file)?;
@@ -41,13 +36,7 @@ fn office(dir: &std::path::Path) -> Result<Packed> {
         db.execute(outside, params![stable_id(&path), path, name, extension])?;
     }
     drop(db);
-    std::fs::create_dir(&folder)?;
-    let model = ModelFile { name: "model.onnx".into(), size: 1, sha256: "0".repeat(64) };
-    publish(&file, &folder, &model, &make::Settings { groups: 8, loose: 700, anew: false }, &Mutex::new(false))?;
-    let parts = Store::open(&dir.join("pc"))?;
-    parts.follow(&folder, |_| {})?;
-    let version = parts.current().context("nothing has arrived")?;
-    Packed::open(View::new(parts, version))
+    Packed::open(received(dir)?)
 }
 
 fn fails(packed: &Packed, op: &str, input: Value) -> String {
@@ -142,7 +131,7 @@ fn projects_and_files() -> Result<()> {
     assert_eq!(fails(&packed, "list_project_files", json!({"project_id": hall, "cursor": gone})), "bad_input");
 
     // the keeper's view: files outside every project come first
-    let archive = ask("get_archive", json!({}))?;
+    let archive = ask("count_files", json!({}))?;
     assert_eq!((&archive["read_up_to"], &archive["partial"]), (&json!("2024-05-06"), &json!(["share/Blue Hall/A/a.PDF"])));
     assert_eq!(archive["projects"][0], json!({"project": null, "folder_name": "", "counts": {"files": 2, "read": 0, "not_read": {"error": 2}}}));
     assert_eq!((&archive["projects"][1]["folder_name"], &archive["projects"][1]["counts"]), (&json!("Blue Hall"), &project["files"]));

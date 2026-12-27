@@ -22,11 +22,13 @@ $env:KNOWTHINGS_BUILD = (Resolve-Path .\data\build).Path
 npm.cmd --prefix server start
 ```
 
-[알것 열기](http://127.0.0.1:47190). 처음에는 **자료 받기**를 눌러 이름과 [current-2.json](../contracts/current.schema.json)이 있는 자료 폴더의 전체 경로를 입력하세요. 이 폴더에는 질문 기록을 쓸 수 있어야 합니다. 종료할 때는 실행한 PowerShell에서 Ctrl+C를 누르세요.
+[알것 열기](http://127.0.0.1:47190). 처음에는 **자료 받기**를 눌러 이름과 [parts-1.json](../contracts/parts.schema.json)이 있는 자료 폴더의 전체 경로를 입력하세요. 이 폴더에는 질문 기록을 쓸 수 있어야 합니다. 종료할 때는 실행한 PowerShell에서 Ctrl+C를 누르세요.
+
+의미 모델은 자료 폴더에 없습니다. `parts-1.json`에 적힌 이름의 파일을 받을 수 있는 웹 주소를 시작 전에 `KNOWTHINGS_MODEL_ADDRESS`에 지정하세요(파일 이름은 빼고 적습니다). 모델이 없으면 질문의 낱말로만 찾습니다.
 
 설정과 받은 자료는 기본으로 `%LOCALAPPDATA%\knowthings\reader`에 둡니다. 다른 곳을 쓰려면 시작 전에 `KNOWTHINGS_HOME`에 전용 폴더의 전체 경로를 지정하세요. 이 PC에서 쓴 기록도 여기에 남습니다. 회사 서버에 연결되면 같은 자료 폴더에 빠진 기록만 더합니다.
 
-두 경로는 이 PC의 `server/.env`에 한 줄씩 `변수명=전체경로` 형식으로 저장할 수 있습니다. 그러면 다음부터는 저장소 맨 위에서 `npm.cmd --prefix server start`만 실행하면 됩니다.
+이 값들은 이 PC의 `server/.env`에 한 줄씩 `변수명=값` 형식으로 저장할 수 있습니다. 그러면 다음부터는 저장소 맨 위에서 `npm.cmd --prefix server start`만 실행하면 됩니다.
 
 Claude Code가 답하지 못하면 Codex를 사용합니다. 대화를 이어 가기 위해 Codex는 문서 대목을 포함한 대화 내용을 이 PC의 자체 기록에 남깁니다.
 

@@ -3,11 +3,15 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::sync::Mutex;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use common::layout::{DATABASE_SQL, LAYOUT_VERSION, normalize_alias, stable_id};
 use common::model::DIMS;
 use common::vectors::{BITS_BYTES, to_bits, to_bytes};
+use parts::ModelFile;
+use parts::make::{Settings, publish};
+use parts::store::{Store, View};
 use rusqlite::{Connection, params};
 
 #[derive(Clone)]
@@ -175,4 +179,16 @@ pub fn database(file: &Path, papers: &[Paper], turn: i64) -> Result<()> {
     )?;
     db.commit()?;
     Ok(())
+}
+
+/// Publishes `working.sqlite` of a folder, and receives its parts as a PC does.
+pub fn received(dir: &Path) -> Result<View> {
+    let folder = dir.join("published");
+    std::fs::create_dir(&folder)?;
+    let model = ModelFile { name: "model.onnx".into(), size: 1, sha256: "0".repeat(64) };
+    publish(&dir.join("working.sqlite"), &folder, &model, &Settings { groups: 8, loose: 700, anew: false }, &Mutex::new(false))?;
+    let store = Store::open(&dir.join("pc"))?;
+    store.follow(&folder, |_| Ok(()))?;
+    let version = store.current().context("nothing has arrived")?;
+    Ok(View::new(store, version))
 }

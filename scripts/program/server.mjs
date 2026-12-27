@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 const require = createRequire(resolve('server/package.json'));
 const { build } = require('esbuild');
 
-export async function packServer(program, version, folder) {
+export async function packServer(program, version, folder, model) {
   const work = '.scratch/sea';
   fs.mkdirSync(work, { recursive: true });
   const main = work + '/server.cjs';
@@ -19,7 +19,7 @@ export async function packServer(program, version, folder) {
     throw Error('Keeper code in reader');
 
   const assets = {};
-  for (const name of ['reader.openapi', 'question-log.schema', 'current.schema', 'diagnostics.schema', 'codex'])
+  for (const name of ['reader.openapi', 'question-log.schema', 'parts.schema', 'diagnostics.schema', 'codex'])
     assets[name + '.json'] = 'contracts/' + name + '.json';
   function asset(name, data, replacer) {
     assets[name] = work + '/' + name;
@@ -32,7 +32,7 @@ export async function packServer(program, version, folder) {
   }
   // Shared operation descriptions also discuss keeper-only commands.
   asset('core.schema.json', core, (key, value) => key === 'description' ? undefined : value);
-  asset('reader.json', { version, folder });
+  asset('reader.json', { version, folder, model });
 
   const output = work + '/server.blob';
   const config = work + '/sea.json';

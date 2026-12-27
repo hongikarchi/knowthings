@@ -158,13 +158,19 @@ impl Store {
         versions.iter().find(|v| v.complete()).or(versions.first()).cloned()
     }
 
+    /// The version that was adopted last, complete or not.
+    pub fn newest(&self) -> Option<Arc<Adopted>> {
+        self.versions.lock().unwrap().first().cloned()
+    }
+
     pub fn named(&self, name: &str) -> Option<Arc<Adopted>> {
         self.versions.lock().unwrap().iter().find(|v| v.pointer.version == name).cloned()
     }
 
     /// Follows the pointer in the folder and receives what the PC still misses of its version.
-    /// Returns when that is complete. After an error, the next call goes on from there.
-    pub fn follow(self: &Arc<Self>, folder: &Path, mut report: impl FnMut(Progress)) -> Result<Arc<Adopted>> {
+    /// Returns when that is complete. After an error, the next call goes on from there. `report` is
+    /// called before anything is received, and ends the copy with its own error.
+    pub fn follow(self: &Arc<Self>, folder: &Path, mut report: impl FnMut(Progress) -> Result<()>) -> Result<Arc<Adopted>> {
         let _alone = self.following.lock().unwrap();
         *self.folder.lock().unwrap() = folder.into();
         self.packs.lock().unwrap().clear();
@@ -194,7 +200,7 @@ impl Store {
                 runs.extend(join(missing));
             }
         }
-        report(Progress { total, left });
+        report(Progress { total, left })?;
         if let Some(free) = disk::free(&self.home)
             && free < space
         {
@@ -205,7 +211,7 @@ impl Store {
             ensure!(stored, Trouble::NoSpace { missing: space });
             left -= block.length as u64;
             space -= room(block.length);
-            report(Progress { total, left });
+            report(Progress { total, left })?;
             if recorded.elapsed() > RECORD {
                 self.record()?;
                 recorded = Instant::now();
@@ -640,7 +646,7 @@ mod tests {
 
         /// What a call to `follow` says when it fails.
         fn refused(&self, store: &Arc<Store>) -> Trouble {
-            trouble(store.follow(&self.folder(), |_| {}).err().unwrap())
+            trouble(store.follow(&self.folder(), |_| Ok(())).err().unwrap())
         }
 
         /// Publishes the parts `first` (packed), `text` and, for the file server only, `groups`.
@@ -722,7 +728,10 @@ mod tests {
 
         // The copy brings the rest. What the question read is not received again.
         let mut progress = Vec::new();
-        let version = store.follow(&setup.folder(), |p| progress.push(p))?;
+        let version = store.follow(&setup.folder(), |p| {
+            progress.push(p);
+            Ok(())
+        })?;
         assert!(version.complete() && asked.holds(0) && asked.holds(1) && !asked.holds(2));
         let (start, end) = (progress[0], progress[progress.len() - 1]);
         assert!(start.left < start.total - 2 * SIZE as u64 && end.left == 0);
@@ -749,7 +758,7 @@ mod tests {
         let text = |change: u8| [noise(2, 6 * SIZE), noise(change, SIZE), noise(3, 6 * SIZE)].concat();
         let old = setup.publish([&first, &text(10), &[]])?;
         let store = setup.store()?;
-        store.follow(&setup.folder(), |_| {})?;
+        store.follow(&setup.folder(), |_| Ok(()))?;
         let question = view(&store, store.current());
 
         let second = setup.publish([&first, &text(11), &[]])?;
@@ -758,6 +767,7 @@ mod tests {
             // Until it is complete, a new question still gets the version before.
             assert_eq!(store.current().unwrap().pointer.version, old);
             progress.push(p);
+            Ok(())
         })?;
         assert_eq!(progress[0].left, SIZE as u64);
         assert_eq!(store.current().unwrap().pointer.version, second);
@@ -767,7 +777,7 @@ mod tests {
         // One older version stays. The places of the one before it are used again.
         for change in 12..20 {
             setup.publish([&first, &text(change), &[]])?;
-            store.follow(&setup.folder(), |_| {})?;
+            store.follow(&setup.folder(), |_| Ok(()))?;
         }
         assert!(store.named(&old).is_none() && store.named(&second).is_none());
         assert_eq!(whole(&question, "text")?, text(10));
@@ -795,7 +805,7 @@ mod tests {
         // Only a question has read this version when the next one takes its place.
         whole(&view(&store, store.current()), "text")?;
         setup.publish([&noise(1, 100), &noise(3, 2 * SIZE), &[]])?;
-        store.follow(&setup.folder(), |_| {})?;
+        store.follow(&setup.folder(), |_| Ok(()))?;
 
         let index = fs::read(store.home.join("blocks.idx"))?;
         let named: HashSet<Hash> = index.as_chunks::<ROW>().0.iter().map(|r| r[..16].try_into().unwrap()).collect();
@@ -809,7 +819,7 @@ mod tests {
         let first = [noise(1, SIZE), noise(2, 100)].concat();
         setup.publish([&first, &noise(3, SIZE), &[]])?;
         let store = setup.store()?;
-        let version = store.follow(&setup.folder(), |_| {})?;
+        let version = store.follow(&setup.folder(), |_| Ok(()))?;
         drop(store);
         let spoil = |store: &Store| disk::write(&store.data, &[0; 9], store.slots.lock().unwrap()[&version.version.of(0)[1].hash].place + 50);
         let gone = setup.dir.path().join("gone");
@@ -821,14 +831,17 @@ mod tests {
         assert_eq!(trouble(whole(&view(&store, store.current()), "first").err().unwrap()), Trouble::NoServer);
         fs::rename(&gone, setup.folder())?;
         let mut progress = Vec::new();
-        store.follow(&setup.folder(), |p| progress.push(p))?;
+        store.follow(&setup.folder(), |p| {
+            progress.push(p);
+            Ok(())
+        })?;
         assert_eq!(progress[0].left, version.version.of(0)[1].length as u64);
         assert_eq!(whole(&view(&store, store.current()), "first")?, first);
         drop(store);
 
         // With it, the question itself repairs the store.
         let store = setup.store()?;
-        store.follow(&setup.folder(), |_| {})?;
+        store.follow(&setup.folder(), |_| Ok(()))?;
         spoil(&store)?;
         assert_eq!(whole(&view(&store, store.current()), "first")?, first);
         store.record()?;
@@ -854,7 +867,7 @@ mod tests {
         assert_eq!(setup.refused(&store), Trouble::Damaged);
         assert!(!store.current().unwrap().complete());
         fs::write(&pack, good)?;
-        store.follow(&setup.folder(), |_| {})?;
+        store.follow(&setup.folder(), |_| Ok(()))?;
         assert_eq!(whole(&view(&store, store.current()), "text")?, noise(2, 3 * SIZE));
 
         fs::write(setup.folder().join(version_name(&store.current().unwrap().pointer.version)), b"bad")?;

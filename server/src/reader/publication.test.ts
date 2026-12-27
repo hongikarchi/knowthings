@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { readerApi } from './api.ts';
 import { publication } from './publication.ts';
 import { validFolders } from './folders.ts';
-import { pointerFile } from '../shared/contracts.ts';
+import { partsPointer } from '../shared/contracts.ts';
 import type { Call } from '../shared/core.ts';
 
 const name = '\\\\example-host\\share\\data';
@@ -48,23 +48,21 @@ test('copies and both logs follow the working address after a disconnect', async
   t.after(() => rm(home, { recursive: true, force: true }));
   const a = join(home, 'one');
   const b = join(home, 'two');
-  const file = (name: string) => ({
-    name,
-    sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-  });
-  const pointer = (path: string) => join(path, pointerFile);
+  await mkdir(join(home, 'model'));
+  await writeFile(join(home, 'model', 'm.onnx'), 'model');
+  const sha256 = '0'.repeat(64);
+  const model = { name: 'm.onnx', size: 5, sha256 };
+  const pointer = (path: string) => join(path, partsPointer);
   async function publish(path: string, version: string) {
     await mkdir(path);
-    await writeFile(join(path, version), '');
-    await writeFile(join(path, 'model'), '');
-    await writeFile(
-      pointer(path),
-      JSON.stringify({ database: file(version), model: file('model') }),
-    );
+    await writeFile(pointer(path), JSON.stringify({ version, sha256, model }));
   }
   const call: Call = async <T>(op: string, input: any) => {
-    if (op === 'open_database')
-      return { database_version: input.database_file.split(/[\\/]/).at(-1) } as T;
+    if (op === 'load_model') return {} as T;
+    if (op === 'copy_database') {
+      const { version } = JSON.parse(await readFile(pointer(input.folder), 'utf8'));
+      return { database: { database_version: version }, received_bytes: 1 } as T;
+    }
     return {
       question_id: input.question_id,
       conversation_id: input.question_id,

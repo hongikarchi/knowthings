@@ -25,7 +25,7 @@ function frames(error: unknown) {
   const stack = error instanceof Error ? error.stack : new Error().stack;
   return (stack ?? '').split('\n').flatMap((line) => {
     const m =
-      /^\s+at .*?((?:api|answers|database|diagnostics|core|daily|http|log)\.ts|server\.exe)?:(\d+):(\d+)\)?$/.exec(
+      /^\s+at .*?((?:api|answers|database|diagnostics|model|core|daily|http|log)\.ts|server\.exe)?:(\d+):(\d+)\)?$/.exec(
         line,
       );
     return m ? [(m[1] ?? 'runtime') + ':' + m[2] + ':' + m[3]] : [];
@@ -70,16 +70,19 @@ export function diagnostics(home: string, folder: () => string | Promise<string>
       question_id,
     });
   }
-  function question(question_id: string) {
+  function question(question_id: string, partial = () => false) {
     const seconds: Record<string, number> = {};
     let current = 'prepare';
     let attempted: string | null = null;
+    let from_server: true | undefined;
     let since = performance.now();
     function step(next: unknown) {
       const now = performance.now();
       seconds[current] = (seconds[current] ?? 0) + (now - since) / 1000;
       since = now;
+      if (next === 'search' && partial()) from_server = true;
       if (
+        next === 'wait' ||
         next === 'understand' ||
         next === 'search' ||
         next === 'write' ||
@@ -93,13 +96,18 @@ export function diagnostics(home: string, folder: () => string | Promise<string>
       attempt(program: unknown) {
         if (program === 'claude' || program === 'codex') attempted = program;
       },
-      finish(answer?: { status: string; ai_program: string | null }, failure?: unknown) {
+      finish(
+        answer?: { status: string; ai_program: string | null },
+        failure?: unknown,
+        words_only?: true,
+      ) {
         step(null);
         const status = answer?.status;
         const outcome =
           status === 'ai_late' ? 'timeout' : !answer || status === 'ai_failed' ? 'error' : 'answer';
         const ai_program = answer?.ai_program ?? attempted;
-        write({ kind: 'question', question_id, seconds, ai_program, outcome });
+        const how = { from_server, words_only };
+        write({ kind: 'question', question_id, seconds, ai_program, outcome, ...how });
         if (outcome !== 'answer') error(failure ?? { code: status }, question_id);
       },
     };

@@ -1,20 +1,31 @@
+import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { createZstdDecompress } from 'node:zlib';
 import { noSpace } from '../shared/contracts.ts';
-import { digest } from './blocks.ts';
 
 /** As the pointer of the parts names it (`contracts/parts.schema.json`). */
 type ModelFile = { name: string; size: number; sha256: string };
 type Report = (received: number) => void;
+
+const damaged = {
+  code: 'core_failed',
+  message: '받은 의미 모델이 원본과 다릅니다. 관리자에게 알려 주세요.',
+};
 
 const size = (path: string) =>
   stat(path).then(
     (s) => s.size,
     () => 0,
   );
+
+async function digest(path: string) {
+  const sum = createHash('sha256');
+  await pipeline(createReadStream(path), sum);
+  return sum.digest('hex');
+}
 
 /** Goes on where the last download was cut off. */
 async function download(url: string, part: string, whole: number, silence: number, report: Report) {
@@ -67,7 +78,7 @@ export async function meaningModel(
       await download(url, part, file.size, silence, report);
       if ((await digest(part)) === file.sha256) break;
       await rm(part);
-      if (again) throw new Error('Model: failed its check');
+      if (again) throw damaged;
     }
     const unpacked = path + '.new';
     await pipeline(createReadStream(part), createZstdDecompress(), createWriteStream(unpacked));

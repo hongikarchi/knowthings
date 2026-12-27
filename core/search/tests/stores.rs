@@ -153,8 +153,9 @@ fn parts_say_what_the_working_database_says() -> Result<()> {
                     assert!(near.known.is_some_and(|known| read.held.iter().all(|p| known.contains_key(p))));
                     Ok((read.said, best))
                 };
-                early = Some(ask().unwrap());
+                early = Some(ask()?);
             }
+            Ok(())
         })?;
 
         let mut packed = open(&parts)?;

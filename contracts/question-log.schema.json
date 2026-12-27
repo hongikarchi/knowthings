@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "question-log.schema.json",
   "title": "knowthings question log entry",
-  "description": "One entry of the office's question log (docs/SPEC.md, \"Conversations\"). The log is a folder on the file server with one file per PC per day, named `<YYYY-MM-DD>_<pc>.jsonl`: UTF-8, one entry per line as JSON. Only the PC named in a file writes it, and only by adding lines; no entry is ever changed or removed. The reader writes `question` and `rating` entries, the keeper's program writes `resolution` entries. A question's state is its `question` entry with the first `rating` by the person who asked and the last `resolution`, matched by `question_id`; the API's `QuestionEntry` (reader.openapi.json) is that state.",
+  "description": "One entry of the office's question log (docs/SPEC.md, \"Conversations\"). The log is a folder on the file server with one file per PC per day, named `<YYYY-MM-DD>_<pc>.jsonl`: UTF-8, one entry per line as JSON. Only the PC named in a file writes it, and only by adding lines; no entry is ever changed or removed. The reader writes `question` and `rating` entries, the keeper's program writes `resolution` entries. A question's state is its last `question` entry, with the time of the first, the first `rating` by the person who asked and the last `resolution`, matched by `question_id`; the API's `QuestionEntry` (reader.openapi.json) is that state.",
   "oneOf": [
     { "$ref": "#/$defs/Question" },
     { "$ref": "#/$defs/Rating" },
@@ -25,7 +25,7 @@
       "description": "Unique in the log: made by the reader from the PC's name, the time and a counter."
     },
     "Question": {
-      "description": "A question asked in the reader's window, with the answer given.",
+      "description": "A question asked in the reader's window, with the answer given. A second entry with the same question_id holds the answer that took the place of one found by words alone.",
       "allOf": [{ "$ref": "#/$defs/Written" }],
       "type": "object",
       "required": ["kind", "question_id", "conversation_id", "question", "database_version", "read_up_to", "status", "ai_program", "sentences", "sources"],

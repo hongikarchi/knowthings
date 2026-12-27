@@ -56,7 +56,7 @@ pub fn query(packed: &Packed, op: &str, input: &Value) -> Result<Value> {
             Some(path) => file_at(packed, path),
             None => file(packed, id("file_id")?),
         },
-        "get_archive" => archive(packed),
+        "count_files" => archive(packed),
         _ => bail!("bad_input"),
     }
 }

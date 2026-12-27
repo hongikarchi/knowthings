@@ -54,6 +54,8 @@ pub struct Settings {
     pub passage_order_constant: f64,
     pub max_sources: usize,
     pub answer_timeout_seconds: f64,
+    /// How long a question waits for the meaning model before it is answered by words alone.
+    pub model_wait_seconds: f64,
 }
 
 fn fused() -> String {

@@ -80,6 +80,11 @@ impl Packed {
         &self.view.version().head
     }
 
+    /// Whether nothing is read from the file server any more.
+    pub fn complete(&self) -> bool {
+        self.view.adopted.complete()
+    }
+
     /// The number of a document that this version holds.
     pub fn document(&self, doc_id: i64) -> Result<u32> {
         let sql = "SELECT document FROM document WHERE part_id = ?1

@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { badInput, noServer } from '../shared/contracts.ts';
+import { badInput } from '../shared/contracts.ts';
 import { questionLog } from '../shared/log.ts';
 import { openFile } from '../shared/open.ts';
 import { read, save } from '../shared/settings.ts';
@@ -22,8 +22,8 @@ export function readerApi(home: string, call: Call) {
   let locate = publication(home, settings.database_folder);
   let log = questionLog(home, settings.database_folder, locate);
   const report = diagnostics(home, () => locate());
-  const db = database(home, call, report);
-  const answering = answers(call, report);
+  const db = database(home, call, process.env.KNOWTHINGS_MODEL_ADDRESS ?? '', report);
+  const answering = answers(call, report, () => !!db.state().partial);
   let quitting = false;
   // Check and close both entry points in one turn, before the shell gets the reply.
   function prepareQuit() {
@@ -35,22 +35,22 @@ export function readerApi(home: string, call: Call) {
   let wait = 60000;
   // Only a lost connection is tried again before the hourly refresh.
   function copy(progress?: Progress) {
-    return db.update(locate, progress).then(
-      (state) => {
+    const { arrived, done } = db.update(locate, progress);
+    done.then(
+      () => {
         clearTimeout(retry);
         wait = 60000;
-        return state;
       },
       (e) => {
         clearTimeout(retry);
-        if (e === noServer)
+        if (e.code === 'no_server')
           retry = setTimeout(() => {
             wait = Math.min(wait * 2, 3600000);
             refresh();
           }, wait).unref();
-        throw e;
       },
     );
+    return arrived;
   }
   function refresh() {
     if (quitting) return;

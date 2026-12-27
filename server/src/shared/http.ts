@@ -86,7 +86,9 @@ export function http(
       const input = await json(req).catch(() => null);
       if (!route.validate(input)) throw badInput;
       const op = route.operationId;
-      const result = await handle(op, input, (progress) => line({ progress }));
+      const result = await handle(op, input, (progress) =>
+        line(progress.draft ? progress : { progress }),
+      );
       if (op === 'copy_database' || op === 'create_answer') {
         line(op === 'copy_database' ? { database: result } : { answer: result });
         res.end();
