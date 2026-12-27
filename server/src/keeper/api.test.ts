@@ -12,6 +12,8 @@ import { http } from '../shared/http.ts';
 import { save } from '../shared/settings.ts';
 import { keeperApi } from './api.ts';
 
+const none: Call = async <T>() => ({}) as T;
+
 test('configure on restart and keep a live update independent of the start request', async (t) => {
   const home = await mkdtemp(join(tmpdir(), 'keeper-'));
   t.after(() => rm(home, { recursive: true, force: true }));
@@ -48,7 +50,13 @@ test('configure on restart and keep a live update independent of the start reque
     }
     return {} as T;
   };
-  const api = keeperApi(home, call);
+  const published: string[] = [];
+  const search: Call = async <T>(op: string, { folder }: any) => {
+    assert.equal(op, 'copy_database');
+    published.push(folder);
+    return {} as T;
+  };
+  const api = keeperApi(home, home, call, search);
   const use = (op: string, input = {}) => api.handle(op, input, () => {}) as Promise<any>;
   const state = () => use('get_update');
   assert.equal((await state()).state, 'none');
@@ -57,13 +65,13 @@ test('configure on restart and keep a live update independent of the start reque
     badInput,
   );
   await use('update_settings', settings);
-  await keeperApi(home, call).configure();
+  await keeperApi(home, home, call, none).configure();
   assert.deepEqual(await use('update_database', { dry_run: true }), preview);
   assert.equal((await state()).state, 'none');
   const start = use('update_database');
   const snapshot = { ...(await state()), step: 'read', files_to_do: 1, seconds_left: 40 };
   assert.equal(snapshot.state, 'running');
-  const restarted = keeperApi(home, call);
+  const restarted = keeperApi(home, home, call, none);
   assert.equal(((await restarted.handle('get_update', {}, () => {})) as any).state, 'stopped');
   send!(plan);
   assert.deepEqual(await start, plan);
@@ -87,7 +95,12 @@ test('configure on restart and keep a live update independent of the start reque
   };
   job!.resolve(done);
   await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(await keeperApi(home, call).handle('get_update', {}, () => {}), done);
+  assert.deepEqual(
+    await keeperApi(home, home, call, none).handle('get_update', {}, () => {}),
+    done,
+  );
+  // For the folder of the settings, and for the version that the update published.
+  assert.deepEqual(published, [settings.publish_folder, settings.publish_folder]);
   const failed = use('update_database');
   job!.reject(coreFailed);
   await assert.rejects(failed, coreFailed);
@@ -101,7 +114,7 @@ test('open originals from the server of the folder in the settings', async (t) =
   const call: Call = async <T>() => document as T;
   // Settings are read when the program starts.
   const open = async () =>
-    keeperApi(home, call).handle('open_file', { doc_id: 1, what: 'file' }, () => {});
+    keeperApi(home, home, none, call).handle('open_file', { doc_id: 1, what: 'file' }, () => {});
   await assert.rejects(open(), noServer);
   save(join(home, 'settings.json'), {
     archive_folders: [home],

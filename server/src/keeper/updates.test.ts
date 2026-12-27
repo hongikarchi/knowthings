@@ -43,7 +43,7 @@ test('resume counts once across attempts and restarts, only for the same folders
     send({ dry_run: false, retry: ['again.txt'] });
     return job.promise as Promise<T>;
   };
-  let api = keeperApi(home, call);
+  let api = keeperApi(home, home, call, call);
   const use = (op: string, input = {}) => api.handle(op, input, () => {});
   const current = () => use('get_update') as Promise<any>;
   await use('update_database', { dry_run: true });
@@ -73,7 +73,7 @@ test('resume counts once across attempts and restarts, only for the same folders
   assert.deepEqual(await current(), total);
   job!.reject(coreFailed);
   await new Promise((resolve) => setImmediate(resolve));
-  api = keeperApi(home, call);
+  api = keeperApi(home, home, call, call);
   assert.deepEqual(await current(), {
     ...total,
     state: 'failed',
@@ -107,7 +107,7 @@ test('resume counts once across attempts and restarts, only for the same folders
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(await current(), previous);
   await use('update_settings', { ...settings, archive_folders: [join(home, 'other')] });
-  api = keeperApi(home, call);
+  api = keeperApi(home, home, call, call);
   assert.equal((await current()).state, 'none');
 });
 

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { notFound, partsPointer, schema, validLog } from '../shared/contracts.ts';
+import { notFound, partsPointer, validLog } from '../shared/contracts.ts';
 import type { Call } from '../shared/core.ts';
 import { questionLog } from '../shared/log.ts';
 import { reviews } from './reviews.ts';
@@ -14,17 +14,16 @@ test('review bad answers across PCs in order and append each decision once', asy
   const folder = join(home, 'office');
   const dir = join(folder, 'questions');
   const call: Call = async <T>(op: string, input: any) => {
-    if (op === 'list_candidates') {
-      assert.equal(input.standalone, '숲은 어디인가요?');
-      assert.ok(schema('reader.openapi.json#/components/schemas/QuestionEntry')(input));
-      return { documents: [] } as T;
-    }
     assert.equal(op, 'get_document');
     assert.equal(input.end_byte, 0);
     if (input.doc_id !== 7) throw notFound;
     return {} as T;
   };
-  const api = reviews(home, folder, call);
+  async function candidates(question: string) {
+    assert.equal(question, '숲은 어디인가요?');
+    return { documents: [] };
+  }
+  const api = reviews(home, folder, { call, candidates });
   const use = (op: string, input = {}) => api.handle(op, input, () => {}) as Promise<any>;
   const list = () => use('list_bad_answers');
   await assert.rejects(list(), { code: 'no_server' });
@@ -62,16 +61,16 @@ test('review bad answers across PCs in order and append each decision once', asy
     entries.map((e: any) => e.question_id),
     ['b', 'a'],
   );
-  const candidates = (question_id: string) => use('list_candidates', { question_id });
-  await assert.rejects(candidates('c'), notFound);
-  assert.deepEqual(await candidates('b'), { documents: [] });
+  const found = (question_id: string) => use('list_candidates', { question_id });
+  await assert.rejects(found('c'), notFound);
+  assert.deepEqual(await found('b'), { documents: [] });
   const choose = (question_id: string, doc_id: number | null) =>
     use('update_bad_answer', { question_id, doc_id });
   await assert.rejects(choose('b', 8), notFound);
   const [first, duplicate] = await Promise.allSettled([choose('b', 7), choose('b', null)]);
   assert.equal(first.status, 'fulfilled');
   assert.equal(duplicate.status, 'rejected');
-  await assert.rejects(candidates('b'), notFound);
+  await assert.rejects(found('b'), notFound);
   const last = await choose('a', null);
   await api.sync();
   assert.deepEqual(await list(), { entries: [] });

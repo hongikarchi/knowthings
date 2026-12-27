@@ -46,6 +46,12 @@ pub struct ModelFile {
 }
 
 impl ModelFile {
+    pub fn of(file: &Path) -> io::Result<ModelFile> {
+        let bytes = fs::read(file)?;
+        let name = file.file_name().unwrap_or_default().to_string_lossy().into();
+        Ok(ModelFile { name, size: bytes.len() as u64, sha256: hex(&bytes) })
+    }
+
     /// The name of the model itself: a name that ends in `.zst` is that of its packed form.
     pub fn unpacked(&self) -> &str {
         self.name.strip_suffix(".zst").unwrap_or(&self.name)

@@ -29,8 +29,8 @@ away from the office does not keep probing. Failures that another try would
 only repeat (a wrong hash, a version the core cannot open, a full disk) are not
 retried early.
 
-No time limit proves an old reader has finished. Normal publication keeps
-every manifest and pack. Only [offline maintenance](../../core/README.md#keeper-child)
-with **all** publishers and readers stopped (no suspended sessions) may
-remove a pack, and only if no retained manifest references it. A returning
-reader takes the current pointer and can reuse its old local file independently.
+No time limit proves an old reader has finished, so an update keeps every version and
+pack. A pack may be removed only with **all** publishers and readers stopped (no suspended
+sessions), and only if no version that stays names it. No program does this yet: a usual
+update adds 14 to 48 MB ([ADR-020](ADR-020-packed-parts-on-the-pc.md)). A returning reader
+takes the current pointer and reuses the blocks it has.

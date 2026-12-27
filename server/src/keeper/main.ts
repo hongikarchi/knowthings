@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { admin } from '../shared/contracts.ts';
-import { startCore } from '../shared/core.ts';
+import { type Call, startCore } from '../shared/core.ts';
 import { http } from '../shared/http.ts';
 import { keeperApi } from './api.ts';
 
@@ -14,24 +14,28 @@ const build = process.env.KNOWTHINGS_BUILD;
 process.env.KNOWTHINGS_HOME = home;
 if (!build) throw new Error('KNOWTHINGS_BUILD에 관리 프로그램의 작업 폴더를 지정해 주세요.');
 process.env.KNOWTHINGS_EXTRACT ??= join(root, 'extract', 'src', 'main.ts');
-const executable = join(root, 'core', 'target-gpu', 'release', 'ingest.exe');
-let core: ReturnType<typeof startCore> | undefined;
-let ready: Promise<unknown> | undefined;
-const api = keeperApi(home, (...args) => core!.call(...args));
-function start() {
-  core = startCore(
-    executable,
-    () => {
+const programs = join(root, 'core', 'target-gpu', 'release');
+
+/** A program of the core. It starts with the first request, and again after it has ended. */
+function program(name: string, args: string[], begin: () => Promise<unknown>) {
+  let core: ReturnType<typeof startCore> | undefined;
+  let ready: Promise<unknown> | undefined;
+  const call: Call = (...message) => core!.call(...message);
+  function start() {
+    const ended = () => {
       core = undefined;
       ready = undefined;
-    },
-    [resolve(build!)],
-    'inherit',
-  );
-  return api.configure();
+    };
+    core = startCore(join(programs, name), ended, args, 'inherit');
+    return begin();
+  }
+  return { call, ready: () => (ready ??= start()), close: () => core?.close() };
 }
+const ingest = program('ingest.exe', [resolve(build)], () => api.configure());
+const search = program('search.exe', [], () => api.open());
+const api = keeperApi(home, join(build, 'model'), ingest.call, search.call);
 const server = http('admin', join(root, 'web', 'dist', 'keeper'), async (...args) => {
-  await (ready ??= start());
+  await Promise.all([ingest.ready(), search.ready()]);
   return api.handle(...args);
 });
 const url = new URL(admin.servers[0].url);
@@ -43,7 +47,8 @@ const timer = setInterval(api.sync, 3600000);
 function close() {
   clearInterval(timer);
   server.close();
-  core?.close();
+  ingest.close();
+  search.close();
 }
 process.once('SIGINT', close);
 process.once('SIGTERM', close);

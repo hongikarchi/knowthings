@@ -1,11 +1,9 @@
-//! The keeper's core: what an update reads, writes and publishes, and what the keeper's window asks.
+//! The keeper's core: what an update reads, writes and publishes.
 
 pub mod bundle;
 pub mod convert;
 pub mod fill;
 pub mod passages;
-pub mod publish;
-pub mod queries;
 pub mod walk;
 pub mod delta;
 pub mod index;

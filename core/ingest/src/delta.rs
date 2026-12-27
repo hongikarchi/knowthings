@@ -1,10 +1,13 @@
 use std::collections::{BTreeSet, HashMap};
+use std::fs::File;
+use std::io::Read;
 use std::path::Path;
 use std::sync::Mutex;
 
 use anyhow::{Result, ensure};
 use rusqlite::Connection;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 
 use crate::reuse::KINDS;
 use crate::walk::{Scan, extension};
@@ -52,7 +55,14 @@ impl Plan {
 // Only files the extractor read get a baseline. Never open the archive's
 // photographs and models just to fingerprint them.
 pub fn digest(path: &Path, gate: &Mutex<bool>) -> Result<Vec<u8>> {
-    Ok(crate::publish::fingerprint(path, std::io::sink(), gate)?.to_vec())
+    let (mut file, mut hash, mut part) = (File::open(path)?, Sha256::new(), vec![0; 1024 * 1024]);
+    loop {
+        ensure!(!*gate.lock().unwrap(), "stopped");
+        match file.read(&mut part)? {
+            0 => return Ok(hash.finalize().to_vec()),
+            n => hash.update(&part[..n]),
+        }
+    }
 }
 
 pub fn compare(db: &Connection, scan: &Scan, dry_run: bool, gate: &Mutex<bool>) -> Result<Plan> {

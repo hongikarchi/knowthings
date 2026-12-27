@@ -30,7 +30,7 @@ function spaceError(folder: string) {
   }
 }
 
-export function updates(home: string, call: Call, folders = () => '') {
+export function updates(home: string, call: Call, folders = () => '', published = () => {}) {
   const file = join(home, 'update.json');
   const build = process.env.KNOWTHINGS_BUILD ?? home;
   let { scope = folders(), ...run } = read<Run & { scope?: string }>(file, empty);
@@ -95,6 +95,7 @@ export function updates(home: string, call: Call, folders = () => '') {
     const plan = Promise.withResolvers<unknown>();
     function finish(result: Run) {
       clearInterval(timer);
+      if (result.state === 'done') published();
       target = undefined;
       // Publication can win the race with a stop. Respect its terminal result.
       run = error && result.state === 'stopped' ? { ...result, state: 'failed', error } : result;

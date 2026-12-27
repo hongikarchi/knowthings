@@ -6,8 +6,6 @@ use sha2::{Digest, Sha256};
 
 pub const DATABASE_SQL: &str = include_str!("../../../contracts/database.sql");
 pub const LAYOUT_VERSION: &str = "2";
-/// The file in the publication folder that names the newest database of this layout.
-pub const POINTER: &str = "current-2.json";
 
 /// A stable id between 1 and 2^53 - 1 from a text (a file's path, a project's folder).
 pub fn stable_id(text: &str) -> i64 {
@@ -58,9 +56,7 @@ mod tests {
     }
 
     #[test]
-    fn the_pointer_is_named_after_the_layout() {
-        assert_eq!(POINTER, format!("current-{LAYOUT_VERSION}.json"));
-        assert!(include_str!("../../../contracts/current.schema.json").contains(&format!("\"title\": \"{POINTER}\"")));
+    fn the_layout_has_the_version_of_its_contract() {
         assert!(DATABASE_SQL.contains(&format!("'layout_version',          -- '{LAYOUT_VERSION}'")));
     }
 

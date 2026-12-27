@@ -254,7 +254,7 @@ A skill for each program tells the AI program when to use which tool. The [reade
 
 ### Server and core
 
-Each TypeScript server starts its own Rust executable as a long-lived child (ADR-015). Only UTF-8 JSON lines cross the boundary, requests on stdin and progress, results or errors on stdout, matched by id as defined in the core's `contracts/core.schema.json`. The server handles settings, local file opening, the log, and when the reader looks for a new version. The reader's server also downloads the meaning model. The core keeps the data, model and AI session open, receives the parts, because questions and the copy fill the same store, runs the search and answer or the keeper's build and publication, and accepts stops while work is running. A reader switch leaves in-flight answers on their original version.
+Each TypeScript server starts its own Rust executable as a long-lived child (ADR-015). The keeper's starts a second one, the reader's: it receives what is published as an office PC does, and the archive screen, the tools and the candidates for a bad answer show that, not the working database. Only UTF-8 JSON lines cross the boundary, requests on stdin and progress, results or errors on stdout, matched by id as defined in the core's `contracts/core.schema.json`. The server handles settings, local file opening, the log, and when the reader looks for a new version. The reader's server also downloads the meaning model. The core keeps the data, model and AI session open, receives the parts, because questions and the copy fill the same store, runs the search and answer or the keeper's build and publication, and accepts stops while work is running. A reader switch leaves in-flight answers on their original version.
 
 ## Conversations
 

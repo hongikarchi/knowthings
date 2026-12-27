@@ -5,7 +5,6 @@ const read = (name) => JSON.parse(readFileSync(new URL(`../contracts/${name}`, i
 export const files = {
   'admin.openapi.json': read('admin.openapi.json'),
   'core.schema.json': read('core.schema.json'),
-  'current.schema.json': read('current.schema.json'),
   'parts.schema.json': read('parts.schema.json'),
   'question-log.schema.json': read('question-log.schema.json'),
   'reader.openapi.json': read('reader.openapi.json'),
