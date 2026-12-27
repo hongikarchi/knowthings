@@ -4,6 +4,7 @@
 mod judge;
 mod report;
 
+use std::io::Write;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -20,6 +21,7 @@ fn main() -> Result<()> {
         "ask" => ask(&args[1..]),
         "passages" => passages_cmd(&args[1..]),
         "recall" => recall_cmd(&args[1..]),
+        "results" => results(&args[1..]),
         "report" => report::print(&args[1..]),
         "vector-check" => vector_check(&args[1..]),
         _ => bail!("unknown command {cmd}"),
@@ -102,6 +104,20 @@ fn judge_cmd(a: &[String]) -> Result<()> {
     let asker = (a[4] != "none").then(|| judge::asker(&a[4], &workdir));
     let limit = reader.settings.answer_timeout_seconds;
     judge::run(&mut reader, &gold, &qs, a[3].parse()?, asker.as_ref(), a[4].ends_with("+retry"), &PathBuf::from(&a[5]), limit)
+}
+
+/// results <db> <build dir> <questions dir> <out.jsonl>: what the search gives for every made
+/// question, whole, to compare two programs or two forms of the data. No AI call.
+fn results(a: &[String]) -> Result<()> {
+    let mut reader = open_reader(&a[0], &a[1])?;
+    let mut out = std::fs::File::create(&a[3])?;
+    for half in ["tuning", "judging"] {
+        for q in judge::judging_questions(&PathBuf::from(&a[2]), half)? {
+            let result = reader.search(&q.q, 2026)?;
+            writeln!(out, "{}", serde_json::json!({"qid": q.qid, "result": result}))?;
+        }
+    }
+    Ok(())
 }
 
 /// ask <db> <build dir> <program> <question>: one question end to end, printed as JSON
