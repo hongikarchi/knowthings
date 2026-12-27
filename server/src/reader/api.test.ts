@@ -282,7 +282,7 @@ test('an answer by words alone is out and in the log until the next one takes it
   const home = await mkdtemp(join(tmpdir(), 'draft-'));
   t.after(() => rm(home, { recursive: true, force: true }));
   let turns: number | undefined;
-  let second = Promise.withResolvers<void>();
+  let second = Promise.withResolvers<string | void>();
   const call: Call = async <T>(_op: string, input: any, progress?: Progress) => {
     const { question_id, request, history } = input;
     turns = history?.length;
@@ -300,8 +300,9 @@ test('an answer by words alone is out and in the log until the next one takes it
     });
     if (request.question !== '낱말') return answer('답') as T;
     progress!({ draft: answer('첫 답') });
-    await second.promise;
-    return answer('새 답') as T;
+    const status = await second.promise;
+    const none = { status, sentences: [], ai_program: null };
+    return { ...answer('새 답'), ...(status && none) } as T;
   };
   const api = readerApi(home, call);
   const use = (op: string, input: unknown = {}, progress: Progress = () => {}) =>
@@ -342,13 +343,16 @@ test('an answer by words alone is out and in the log until the next one takes it
   ).last;
   assert.equal(await follow(id), 4);
 
-  // When no second answer comes, the first one stays.
-  second = Promise.withResolvers();
-  const failing = await ask('c', id);
-  second.reject({ code: 'no_server' });
-  await assert.rejects(failing.last, { code: 'no_server' });
-  assert.deepEqual((await logged())[0], ['낱말', '첫 답']);
-  assert.equal(await follow(id), undefined);
+  // When no second answer comes, or the AI could not write it, the first one stays.
+  for (const code of ['no_server', 'ai_failed', 'ai_late']) {
+    second = Promise.withResolvers();
+    const failing = await ask(code, id);
+    if (code === 'no_server') second.reject({ code });
+    else second.resolve(code);
+    await assert.rejects(failing.last, { code });
+    assert.deepEqual((await logged())[0], ['낱말', '첫 답']);
+    assert.equal(await follow(id), undefined);
+  }
 
   // Waiting for a second answer does not keep the program open.
   second = Promise.withResolvers();
@@ -356,8 +360,13 @@ test('an answer by words alone is out and in the log until the next one takes it
   assert.equal(api.prepareQuit(), true);
   second.resolve();
   await waiting.last;
-  const events = (await api.diagnostics()).trim().split('\n');
-  const words = events.map((line) => JSON.parse(line).event).filter((e) => e.words_only);
-  assert.equal(words.length, 4);
+  const lines = (await api.diagnostics()).trim().split('\n');
+  const events = lines.map((line) => JSON.parse(line).event);
+  assert.equal(events.filter((e) => e.words_only).length, 6);
+  const failed = events.filter((e) => e.kind === 'question' && e.outcome !== 'answer');
+  assert.deepEqual(
+    failed.map((e) => e.outcome),
+    ['error', 'error', 'timeout'],
+  );
   await api.syncDiagnostics();
 });

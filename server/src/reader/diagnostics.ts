@@ -102,7 +102,7 @@ export function diagnostics(home: string, folder: () => string | Promise<string>
         words_only?: true,
       ) {
         step(null);
-        const status = answer?.status;
+        const status = answer?.status ?? (failure as { code?: string } | undefined)?.code;
         const outcome =
           status === 'ai_late' ? 'timeout' : !answer || status === 'ai_failed' ? 'error' : 'answer';
         const ai_program = answer?.ai_program ?? attempted;

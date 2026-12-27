@@ -799,7 +799,7 @@
             "type": "object",
             "required": ["draft"],
             "additionalProperties": false,
-            "properties": { "draft": { "$ref": "#/components/schemas/Answer", "description": "Found by words alone, because the meaning model has not arrived. Not terminal: the question is searched again in the same stream, and the terminal answer takes its place. After a terminal error the draft stays." } }
+            "properties": { "draft": { "$ref": "#/components/schemas/Answer", "description": "Found by words alone, because the meaning model has not arrived. Not terminal: the question is searched again in the same stream, and the terminal answer takes its place. After a terminal error the draft stays; core_failed also ends the stream when an AI program wrote the draft but could not write the next answer." } }
           },
           {
             "type": "object",

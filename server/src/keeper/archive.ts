@@ -29,7 +29,8 @@ export function archive(home: string, models: string, search: Call) {
 
   async function open(folder: string) {
     model = undefined;
-    await search('open_database', { home: join(home, 'parts') });
+    // What cannot be opened is received again.
+    await search('open_database', { home: join(home, 'parts') }).catch(report);
     follow(folder);
   }
 

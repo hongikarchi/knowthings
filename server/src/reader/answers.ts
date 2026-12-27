@@ -80,6 +80,9 @@ export function answers(
         },
         question_id,
       );
+      // The AI wrote the first answer but not this one, so the first one stays, as after an error.
+      if (draft && (answer.status === 'ai_failed' || answer.status === 'ai_late'))
+        throw { code: answer.status };
       timing.step('log');
       await record(answer);
       // The AI wrote this answer in a session of its own, so the conversation knows only the draft.

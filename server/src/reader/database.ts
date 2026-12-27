@@ -81,10 +81,16 @@ export function database(
     const first = !active.database_version || !!active.partial;
     const start = performance.now();
     let freed: Promise<void> | undefined;
+    // While another program uses a file of the old data, it stays until a later update.
+    function free() {
+      if (existsSync(old))
+        freed ??= rm(old, { recursive: true, force: true }).catch((e) => metrics?.error(e));
+      return freed;
+    }
     const copy = () =>
       call<{ database: State; received_bytes: number }>('copy_database', { folder }, (value) => {
         // A version can answer now, so nothing needs the old data.
-        if (existsSync(old)) freed ??= rm(old, { recursive: true, force: true });
+        void free();
         active = value as State;
         arrived();
         heard();
@@ -98,6 +104,7 @@ export function database(
       active = database;
       if (received_bytes)
         metrics?.copy(first, 'documents', received_bytes, (performance.now() - start) / 1000);
+      await free();
     } finally {
       active = { ...active, copying: null, progress: null };
     }
