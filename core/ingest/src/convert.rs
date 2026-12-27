@@ -9,11 +9,10 @@ use std::time::Instant;
 use anyhow::{Context, Result, ensure};
 use common::analyzer::Analyzer;
 use common::layout::DATABASE_SQL;
-use common::vectors::BITS_BYTES;
 use rayon::prelude::*;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::index::{Bits, LOCAL_SQL, groups, head, text_key};
+use crate::index::{Bits, LOCAL_SQL, bits_of, groups, head, text_key};
 use crate::{DocOut, insert_doc, prepare_doc, reuse};
 
 /// Characters of text analysed side by side before each write.
@@ -132,20 +131,15 @@ pub fn convert(working: &Path, cache: &Path, kiwi: &Path, out: &Path) -> Result<
     let tx = db.transaction()?;
     {
         let mut get = old.prepare("SELECT vector FROM passage_vector WHERE passage_id=?")?;
-        let mut block = old.prepare("SELECT first_passage_id, bits FROM passage_bits WHERE first_passage_id<=? ORDER BY first_passage_id DESC LIMIT 1")?;
         let mut put = tx.prepare("INSERT INTO passage_vector VALUES (?,?)")?;
-        let (mut first, mut data): (i64, Vec<u8>) = (0, Vec::new());
+        let mut block = Default::default();
         for (id, &to) in new_id.iter().enumerate().filter(|(_, to)| **to > 0) {
             if have[to as usize] {
                 continue;
             }
             let Some(vector) = get.query_row([id as i64], |r| r.get::<_, Vec<u8>>(0)).optional()? else { continue };
-            let at = |first: i64| (id as i64 - first) as usize * BITS_BYTES;
-            if first == 0 || at(first) + BITS_BYTES > data.len() {
-                (first, data) = block.query_row([id as i64], |r| Ok((r.get(0)?, r.get(1)?)))?;
-            }
             put.execute(params![to, vector])?;
-            bits.set(&tx, to as i64, &data[at(first)..at(first) + BITS_BYTES])?;
+            bits.set(&tx, to as i64, bits_of(&old, "main", id as i64, &mut block)?)?;
             have[to as usize] = true;
         }
     }
@@ -274,6 +268,8 @@ struct Facts {
 
 #[cfg(test)]
 mod tests {
+    use common::vectors::BITS_BYTES;
+
     use super::*;
 
     /// Needs Kiwi: set KNOWTHINGS_KIWI_DIR to a folder with `kiwi.dll` and `model/`.

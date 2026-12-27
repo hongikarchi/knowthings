@@ -17,7 +17,7 @@ use crate::walk::{Entry, Scan};
 const READER: i64 = 1;
 
 // Read whatever their path. Whether a picture is read depends on its name (extract/src/document.ts).
-const KINDS: [&str; 10] = ["hwp", "hwpx", "pdf", "doc", "docx", "xls", "xlsx", "pptx", "eml", "dwg"];
+pub(crate) const KINDS: [&str; 10] = ["hwp", "hwpx", "pdf", "doc", "docx", "xls", "xlsx", "pptx", "eml", "dwg"];
 
 // The fingerprint changes or goes with its file. A row here counts only while both agree.
 const WHOLE: &str = "local.whole w JOIN local.fingerprint f ON f.file_id=w.file_id AND f.hash=w.hash
@@ -76,7 +76,7 @@ pub type Key = (String, u64);
 
 /// Files that differ in this cannot be copies of each other.
 pub fn key(path: &str, e: &Entry) -> Key {
-    (Path::new(path).extension().unwrap_or_default().to_string_lossy().to_lowercase(), e.size)
+    (crate::walk::extension(Path::new(path)), e.size)
 }
 
 /// The contents read whole so far that a file to read could repeat.

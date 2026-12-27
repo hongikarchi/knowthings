@@ -6,11 +6,10 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 use anyhow::{Result, ensure};
-use common::vectors::BITS_BYTES;
-use rusqlite::{Connection, params};
+use rusqlite::Connection;
 
 use crate::convert::attach;
-use crate::index::{Bits, open, text_key, vectors};
+use crate::index::{Bits, bits_of, open, text_key, vectors, without_vector};
 
 /// `build` holds the database, its cache and the model. `other` is only read.
 pub fn fill(build: &Path, other: Option<&Path>) -> Result<()> {
@@ -19,11 +18,7 @@ pub fn fill(build: &Path, other: Option<&Path>) -> Result<()> {
     if let Some(other) = other {
         take(&mut db, other)?;
     }
-    let left: i64 = db.query_row(
-        "SELECT (SELECT count(*) FROM passage)-(SELECT count(*) FROM passage_vector)",
-        [],
-        |r| r.get(0),
-    )?;
+    let left = without_vector(&db)?;
     eprintln!("{left} passages to embed");
     let start = Instant::now();
     vectors(&mut db, build, &Mutex::new(false), |done| {
@@ -82,19 +77,11 @@ fn take(db: &mut Connection, other: &Path) -> Result<()> {
     )?;
     let mut bits = Bits::default();
     {
-        let mut block = tx.prepare(
-            "SELECT first_passage_id,bits FROM other.passage_bits WHERE first_passage_id<=? ORDER BY 1 DESC LIMIT 1",
-        )?;
         let mut twins = tx.prepare("SELECT passage_id,other_id FROM twin ORDER BY other_id")?;
         let mut rows = twins.query([])?;
-        let (mut first, mut data): (i64, Vec<u8>) = (0, Vec::new());
+        let mut block = Default::default();
         while let Some(r) = rows.next()? {
-            let id: i64 = r.get(1)?;
-            let at = |first: i64| (id - first) as usize * BITS_BYTES;
-            if first == 0 || at(first) + BITS_BYTES > data.len() {
-                (first, data) = block.query_row(params![id], |r| Ok((r.get(0)?, r.get(1)?)))?;
-            }
-            bits.set(&tx, r.get(0)?, &data[at(first)..at(first) + BITS_BYTES])?;
+            bits.set(&tx, r.get(0)?, bits_of(&tx, "other", r.get(1)?, &mut block)?)?;
         }
     }
     bits.save(&tx)?;
@@ -107,6 +94,9 @@ fn take(db: &mut Connection, other: &Path) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use common::vectors::BITS_BYTES;
+    use rusqlite::params;
+
     use super::*;
 
     /// One passage per letter; those with a number have it as their vector and bits.

@@ -261,10 +261,7 @@ impl Job<'_> {
         }
         eprintln!("copies: {copies}");
         eprintln!("read and indexed {} in {:.2}s", self.run.read, t.elapsed().as_secs_f64());
-        let missing: usize =
-            db.query_row("SELECT (SELECT count(*) FROM passage)-(SELECT count(*) FROM passage_vector)", [], |r| {
-                r.get(0)
-            })?;
+        let missing = index::without_vector(&db)?;
         self.run.seconds_left = missing / 65 + 40;
         self.progress("index");
         index::groups(&mut db, self.gate)?;
