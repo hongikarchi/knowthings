@@ -5,10 +5,10 @@ use std::path::Path;
 use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use common::analyzer::Analyzer;
 use common::layout::LAYOUT_VERSION;
-use crate::embedding::QuestionModel;
+use common::model::{DIMS, Device, Model};
 use common::vectors::{BITS_BYTES, bits_agreement, cosine_bytes, to_bits};
 use rayon::prelude::*;
 use regex::Regex;
@@ -77,7 +77,7 @@ pub struct Reader {
     /// One more connection per worker thread, for reads that run side by side.
     pool: Vec<Mutex<Connection>>,
     analyzer: Analyzer,
-    model: QuestionModel,
+    model: Model,
     bits: Vec<u8>,
     /// The passages of a text in order, the texts of a passage, the documents of a text. Passages
     /// are numbered from 0 here (passage_id - 1), texts and documents by their place in memory.
@@ -160,7 +160,7 @@ impl Reader {
         if meta.get("analyzer_version").map(String::as_str) != Some(analyzer.version()) {
             bail!("database was built with Kiwi {:?}, this reader has {}", meta.get("analyzer_version"), analyzer.version());
         }
-        let model = QuestionModel::load(model_file, tokenizer_file)?;
+        let model = Model::load(model_file, tokenizer_file, 4, Device::Cpu)?;
 
         // projects, their names for step 2, and their facts for step 7
         let mut projects = Vec::new();
@@ -403,7 +403,7 @@ impl Reader {
 
         // 4. meaning list
         let t = Instant::now();
-        let qv = self.model.embed(question)?;
+        let qv = self.question_vector(question)?;
         tm.embed_ms = ms(t);
         let t = Instant::now();
         let qb = to_bits(&qv);
@@ -647,10 +647,16 @@ impl Reader {
         Ok(order.into_iter().map(|k| at[k]).collect())
     }
 
+    fn question_vector(&mut self, question: &str) -> Result<Vec<f32>> {
+        let v = self.model.embed(&[question])?.concat();
+        ensure!(v.len() == DIMS, "wrong embedding dimensions");
+        Ok(v)
+    }
+
     /// A document's passages, best first, for a question (diagnostics; same order as step 7).
     pub fn passage_ranking(&mut self, question: &str, doc_id: i64) -> Result<Vec<i64>> {
         let (u, g) = self.question_terms(question)?;
-        let qv = self.model.embed(question)?;
+        let qv = self.question_vector(question)?;
         let di = *self.doc_ix.get(&doc_id).context("unknown document")?;
         let words: Vec<Word> = u
             .iter()
