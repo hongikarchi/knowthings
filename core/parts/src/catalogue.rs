@@ -57,6 +57,9 @@ ON CONFLICT (file_id) DO UPDATE SET project = excluded.project, folder = exclude
 WHERE (project, folder, name, size_bytes, modified_at, date, date_precision) IS NOT (excluded.project, excluded.folder,
   excluded.name, excluded.size_bytes, excluded.modified_at, excluded.date, excluded.date_precision);
 
+DELETE FROM partial_file WHERE file NOT IN (SELECT file FROM w.partial_file JOIN main.file USING (file_id));
+INSERT OR IGNORE INTO partial_file SELECT file FROM w.partial_file JOIN main.file USING (file_id);
+
 DELETE FROM document WHERE document NOT IN (SELECT document FROM number);
 INSERT INTO document (document, file, part, part_id, kind, pages, copy_group, version_group)
 SELECT n.document, f.file, d.part, iif(d.part IS NULL, NULL, d.doc_id), d.kind, d.pages,

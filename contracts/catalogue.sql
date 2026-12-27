@@ -63,6 +63,11 @@ CREATE UNIQUE INDEX file_by_id ON file (file_id);
 CREATE INDEX file_by_folder ON file (folder);
 CREATE INDEX file_by_project ON file (project, file_id);
 
+-- Files of which only part of the text was read.
+CREATE TABLE partial_file (
+  file INTEGER PRIMARY KEY REFERENCES file
+);
+
 -- Live documents only: a dead number has no row.
 CREATE TABLE document (
   document       INTEGER PRIMARY KEY,         -- its number in the parts, from 0

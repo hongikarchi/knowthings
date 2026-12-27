@@ -73,6 +73,7 @@ Settled while building:
 - **Equal scores are decided by the document's id**, today's rule. Its top 16 bits are therefore in the first part (1.1 MB). Without them the order of equal documents would depend on when they arrived, and layers would not rank like parts made anew.
 - **A cut keeps equal scores together.** Where the search keeps the best 3,000 passages by words or the best 1,000 by meaning, every passage as good as the last of them stays in. A cut to the exact number would let the passages' numbers decide, and layers would not rank like parts made anew.
 - **The times of going through the vectors, 31 and 76 ms, were measured with a program compiled for AVX2.** The released program is compiled for every PC, and would take about 51 ms with 4 threads. So both scores exist twice, and the program takes the AVX2 one when the processor has it. A test holds both to the same numbers, to the last bit.
+- **Unpacked blocks are not checked again on the PC.** Bytes of `high`, `low` or `scale` that go bad after they arrived only shift the order of a few passages; text and quotes lie packed and are checked at every use. A check in the background after the start (1.65 s of one core for 1.38 GB) was weighed and left out. A power cut is covered already: the index names a block only once its bytes are on the disk.
 - **Nothing the tools show is lost for files that were not read.** Name and reason alone would take 8.6 MB for 1,722,553 files, everything 13.7 MB. Only fractions of a second of the time a file was changed are gone.
 
 ## Quality

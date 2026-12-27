@@ -322,7 +322,7 @@ fn best_rank(groups: impl Iterator<Item = i64>, gold: &HashSet<i64>) -> Option<u
 }
 
 /// recall <db> <build> <questions dir> <out.jsonl>: where the answering documents rank.
-pub fn recall(reader: &mut Reader, gold: &Gold, qs: &[Question], out: &Path) -> Result<()> {
+pub fn recall(reader: &Reader, gold: &Gold, qs: &[Question], out: &Path) -> Result<()> {
     let mut w = std::fs::File::create(out)?;
     for q in qs.iter().filter(|q| q.kind != "D-unanswerable") {
         let r = reader.search(&q.q, 2026)?;

@@ -155,11 +155,11 @@ fn open_reader(data: &str, build: &str) -> Result<search::reader::Reader> {
         }
         _ => Box::new(search::store::WorkingDatabase::open(&database(data))?),
     };
+    let language = search::reader::Language::load(&b.join("kiwi"))?;
+    language.load_model(&b.join("model").join("bge-m3-int8.onnx"), &b.join("model").join("tokenizer.json"))?;
     search::reader::Reader::open(
         store,
-        &b.join("kiwi"),
-        &b.join("model").join("bge-m3-int8.onnx"),
-        &b.join("model").join("tokenizer.json"),
+        language.into(),
         match std::env::var("KNOWTHINGS_SETTINGS") {
             Ok(p) => serde_json::from_str(&std::fs::read_to_string(p)?)?,
             Err(_) => search::settings::Settings::default(),
@@ -185,7 +185,7 @@ fn judge_cmd(a: &[String]) -> Result<()> {
 /// results <data> <build dir> <questions dir> <out.jsonl>: what the search gives for every made
 /// question, whole, to compare two programs or two forms of the data. No AI call.
 fn results(a: &[String]) -> Result<()> {
-    let mut reader = open_reader(&a[0], &a[1])?;
+    let reader = open_reader(&a[0], &a[1])?;
     let mut out = std::fs::File::create(&a[3])?;
     for half in ["tuning", "judging"] {
         for q in judge::judging_questions(&PathBuf::from(&a[2]), half)? {
@@ -204,7 +204,7 @@ fn results(a: &[String]) -> Result<()> {
 
 /// ask <data> <build dir> <program> <question>: one question end to end, printed as JSON
 fn ask(a: &[String]) -> Result<()> {
-    let mut reader = open_reader(&a[0], &a[1])?;
+    let reader = open_reader(&a[0], &a[1])?;
     let r = reader.search(&a[3], 2026)?;
     if a[2] == "none" {
         println!("{}", serde_json::to_string_pretty(&serde_json::json!({"timings": r.timings, "chars": r.chars, "picked": r.picked.len()}))?);
@@ -253,8 +253,8 @@ fn passages_cmd(a: &[String]) -> Result<()> {
 
 /// recall <data> <build dir> <questions dir> <out.jsonl>
 fn recall_cmd(a: &[String]) -> Result<()> {
-    let mut reader = open_reader(&a[0], &a[1])?;
+    let reader = open_reader(&a[0], &a[1])?;
     let gold = judge::Gold::load(&database(&a[0]))?;
     let qs = judge::judging_questions(&PathBuf::from(&a[2]), "judging")?;
-    judge::recall(&mut reader, &gold, &qs, &PathBuf::from(&a[3]))
+    judge::recall(&reader, &gold, &qs, &PathBuf::from(&a[3]))
 }

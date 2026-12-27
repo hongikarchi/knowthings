@@ -159,7 +159,7 @@
         "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListProjectFilesInput" } } } },
         "responses": {
-          "200": { "description": "Files in a stable order within one database version.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListProjectFilesOutput" } } } },
+          "200": { "description": "The files that were read, then those that were not, in an order that stays within one database version.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListProjectFilesOutput" } } } },
           "400": { "$ref": "#/components/responses/BadInput" },
           "403": { "$ref": "#/components/responses/OriginRefused" },
           "404": { "$ref": "#/components/responses/NotFound" },
@@ -488,7 +488,7 @@
           "name": { "type": "string" },
           "extension": { "type": "string" },
           "size_bytes": { "type": "integer", "minimum": 0 },
-          "modified_at": { "$ref": "#/components/schemas/DateTime" },
+          "modified_at": { "$ref": "#/components/schemas/DateTime", "description": "In UTC, to the whole second." },
           "state": { "enum": ["read", "not_read"] },
           "reason": { "oneOf": [{ "$ref": "#/components/schemas/Reason" }, { "type": "null" }] },
           "doc_ids": { "type": "array", "items": { "$ref": "#/components/schemas/Id" }, "description": "The documents read from it: the whole file, or its sheets or attachments." }

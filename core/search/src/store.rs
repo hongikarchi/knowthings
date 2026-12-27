@@ -92,7 +92,8 @@ pub struct Found {
     pub documents: Vec<(u32, u8, u32)>,
 }
 
-/// Cosines with the question.
+/// Cosines with the question: none before the meaning model is there.
+#[derive(Default)]
 pub struct Nearest {
     /// The nearest, in no order.
     pub best: Vec<(f64, u32)>,
