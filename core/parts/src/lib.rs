@@ -16,7 +16,9 @@ pub mod first;
 pub mod folder;
 mod groups;
 pub mod make;
+pub mod pages;
 mod source;
+pub mod store;
 pub mod version;
 pub mod words;
 
