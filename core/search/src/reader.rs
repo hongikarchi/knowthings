@@ -2,66 +2,21 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::{LazyLock, Mutex};
+use std::sync::LazyLock;
 use std::time::Instant;
 
 use anyhow::{Context, Result, bail, ensure};
 use common::analyzer::Analyzer;
-use common::layout::LAYOUT_VERSION;
 use common::model::{DIMS, Device, Model};
-use common::vectors::{BITS_BYTES, bits_agreement, cosine_bytes, to_bits};
 use rayon::prelude::*;
 use regex::Regex;
-use rusqlite::{Connection, OpenFlags};
 use serde::Serialize;
 
 use crate::question::{nospace, years};
 use crate::settings::Settings;
+use crate::store::{Doc, Found, Lists, Store, Word, keep_first};
 
 static NAME_SEP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\-_/\.]+").unwrap());
-
-struct Doc {
-    doc_id: i64,
-    project: usize,
-    year: i32,
-    copy_group: i64,
-    version_group: Option<i64>,
-    name: String,
-    date: String,
-    text: usize,
-}
-
-/// Rows of numbers of different lengths, kept end to end.
-#[derive(Default)]
-struct Lists {
-    ends: Vec<u32>,
-    items: Vec<u32>,
-}
-
-impl Lists {
-    /// `pairs` gives (row, item); items keep their order within a row.
-    fn new(rows: usize, pairs: impl Iterator<Item = (u32, u32)> + Clone) -> Lists {
-        let mut at = vec![0u32; rows + 1];
-        for (r, _) in pairs.clone() {
-            at[r as usize + 1] += 1;
-        }
-        for r in 0..rows {
-            at[r + 1] += at[r];
-        }
-        let mut items = vec![0; at[rows] as usize];
-        for (r, x) in pairs {
-            items[at[r as usize] as usize] = x;
-            at[r as usize] += 1;
-        }
-        at.pop();
-        Lists { ends: at, items }
-    }
-
-    fn row(&self, r: usize) -> &[u32] {
-        let start = if r == 0 { 0 } else { self.ends[r - 1] };
-        &self.items[start as usize..self.ends[r] as usize]
-    }
-}
 
 struct Project {
     id: i64,
@@ -73,12 +28,9 @@ struct Project {
 
 /// What the reader opens once at start.
 pub struct Reader {
-    db: Connection,
-    /// One more connection per worker thread, for reads that run side by side.
-    pool: Vec<Mutex<Connection>>,
+    pub store: Box<dyn Store>,
     analyzer: Analyzer,
     model: Model,
-    bits: Vec<u8>,
     /// The passages of a text in order, the texts of a passage, the documents of a text. Passages
     /// are numbered from 0 here (passage_id - 1), texts and documents by their place in memory.
     passages: Lists,
@@ -93,6 +45,8 @@ pub struct Reader {
     docs: Vec<Doc>,
     doc_ix: HashMap<i64, usize>,
     projects: Vec<Project>,
+    /// By project id: its place in `projects`.
+    project_ix: HashMap<i64, usize>,
     name_idf: HashMap<String, f64>,
     pub settings: Settings,
     pub read_up_to: String,
@@ -147,15 +101,12 @@ pub struct SearchResult {
 }
 
 impl Reader {
-    pub fn open(db_file: &Path, kiwi_dir: &Path, model_file: &Path, tokenizer_file: &Path, settings: Settings) -> Result<Reader> {
-        let db = Connection::open_with_flags(db_file, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    pub fn open(mut store: Box<dyn Store>, kiwi_dir: &Path, model_file: &Path, tokenizer_file: &Path, settings: Settings) -> Result<Reader> {
+        let db = store.catalogue();
         let meta: HashMap<String, String> = db
             .prepare("SELECT key, value FROM meta")?
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<rusqlite::Result<_>>()?;
-        if meta.get("layout_version").map(String::as_str) != Some(LAYOUT_VERSION) {
-            bail!("database layout {:?} is not {LAYOUT_VERSION}", meta.get("layout_version"));
-        }
         let analyzer = Analyzer::load(kiwi_dir)?;
         if meta.get("analyzer_version").map(String::as_str) != Some(analyzer.version()) {
             bail!("database was built with Kiwi {:?}, this reader has {}", meta.get("analyzer_version"), analyzer.version());
@@ -164,7 +115,7 @@ impl Reader {
 
         // projects, their names for step 2, and their facts for step 7
         let mut projects = Vec::new();
-        let mut proj_ix = HashMap::new();
+        let mut project_ix = HashMap::new();
         {
             let mut st = db.prepare("SELECT project_id, name FROM project ORDER BY project_id")?;
             let rows: Vec<(i64, String)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
@@ -177,7 +128,7 @@ impl Reader {
                 let strings = names.iter().map(|n| nospace(n)).filter(|s| s.chars().count() >= 3).collect();
                 let mut c = db.prepare_cached("SELECT field, text FROM card WHERE project_id = ?1 ORDER BY card_id")?;
                 let facts: Vec<String> = c.query_map([id], |r| Ok(format!("{}: {}", r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?.filter_map(|x| x.ok()).collect();
-                proj_ix.insert(id, projects.len());
+                project_ix.insert(id, projects.len());
                 projects.push(Project { id, name, facts: facts.join("\n"), terms, strings });
             }
         }
@@ -190,94 +141,26 @@ impl Reader {
         }
         let name_idf = df.into_iter().map(|(t, d)| (t, (1.0 + (n - d + 0.5) / (d + 0.5)).ln())).collect();
 
-        // texts and the passages they hold
-        let places: Vec<(i64, u32)> = db
-            .prepare("SELECT text_id, passage_id - 1 FROM passage_place ORDER BY text_id, start_byte")?
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-            .collect::<rusqlite::Result<_>>()?;
-        let max_p: i64 = db.query_row("SELECT coalesce(max(passage_id), 0) FROM passage", [], |r| r.get(0))?;
-        let text_ids: Vec<i64> = places.chunk_by(|a, b| a.0 == b.0).map(|c| c[0].0).collect();
-        let pairs = places
-            .chunk_by(|a, b| a.0 == b.0)
-            .enumerate()
-            .flat_map(|(t, c)| c.iter().map(move |&(_, p)| (t as u32, p)));
-        let passages = Lists::new(text_ids.len(), pairs.clone());
-        let texts = Lists::new(max_p as usize, pairs.map(|(t, p)| (p, t)));
-        drop(places);
+        let outline = store.outline()?;
+        let (docs, passages, p_words) = (outline.docs, outline.passages, outline.passage_words);
+        let doc_ix = docs.iter().enumerate().map(|(i, d)| (d.doc_id, i)).collect();
+        let texts = passages.turned(p_words.len());
+        let copies = Lists::new(passages.rows(), docs.iter().enumerate().map(|(i, d)| (d.text as u32, i as u32)));
 
-        // documents with a text
-        let mut docs = Vec::new();
-        let mut doc_ix = HashMap::new();
-        {
-            let mut st = db.prepare(
-                "SELECT d.doc_id, d.project_id, d.date, d.copy_group, f.name, d.text_id, d.version_group
-                 FROM document d JOIN file f ON f.file_id = d.file_id ORDER BY d.doc_id",
-            )?;
-            let mut rows = st.query([])?;
-            while let Some(r) = rows.next()? {
-                let date: Option<String> = r.get(2)?;
-                let pid: Option<i64> = r.get(1)?;
-                let Ok(text) = text_ids.binary_search(&r.get(5)?) else { continue };
-                doc_ix.insert(r.get::<_, i64>(0)?, docs.len());
-                docs.push(Doc {
-                    doc_id: r.get(0)?,
-                    project: pid.and_then(|p| proj_ix.get(&p).copied()).unwrap_or(usize::MAX),
-                    year: date.as_deref().and_then(|d| d.get(..4)).and_then(|y| y.parse().ok()).unwrap_or(0),
-                    copy_group: r.get(3)?,
-                    version_group: r.get(6)?,
-                    name: r.get(4)?,
-                    date: date.unwrap_or_else(|| "-".into()),
-                    text,
-                });
-            }
-        }
-        let copies = Lists::new(text_ids.len(), docs.iter().enumerate().map(|(i, d)| (d.text as u32, i as u32)));
-
-        // how long each passage and document is, in words, for the word scores
-        let mut p_words = vec![0u32; max_p as usize];
-        each_length(&db, "passage_index", |id, n| p_words[id as usize - 1] = n)?;
-        let mut p_places = vec![0u32; max_p as usize];
-        let mut t_words = vec![0u32; text_ids.len()];
+        // how long each document is, in words, for the word scores
+        let mut p_places = vec![0u32; p_words.len()];
+        let mut t_words = vec![0u32; passages.rows()];
         for (t, words) in t_words.iter_mut().enumerate() {
             for &p in passages.row(t) {
                 *words += p_words[p as usize];
                 p_places[p as usize] += copies.row(t).len() as u32;
             }
         }
-        let mut d_words: Vec<u32> = docs.iter().map(|d| t_words[d.text]).collect();
-        each_length(&db, "document_index", |id, n| {
-            if let Some(&i) = doc_ix.get(&id) {
-                d_words[i] += n;
-            }
-        })?;
-        let mut bits = vec![0u8; max_p as usize * BITS_BYTES];
-        {
-            let mut st = db.prepare("SELECT first_passage_id, bits FROM passage_bits")?;
-            let mut rows = st.query([])?;
-            while let Some(r) = rows.next()? {
-                let first: i64 = r.get(0)?;
-                let b: Vec<u8> = r.get(1)?;
-                let at = (first - 1) as usize * BITS_BYTES;
-                let end = (at + b.len()).min(bits.len());
-                bits[at..end].copy_from_slice(&b[..end - at]);
-            }
-        }
-        let pool = (0..rayon::current_num_threads())
-            .map(|_| -> Result<_> {
-                let db = Connection::open_with_flags(db_file, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-                db.execute_batch(
-                    "CREATE VIRTUAL TABLE temp.passage_words USING fts5vocab(main, passage_index, instance);
-                     CREATE VIRTUAL TABLE temp.document_words USING fts5vocab(main, document_index, instance);",
-                )?;
-                Ok(Mutex::new(db))
-            })
-            .collect::<Result<_>>()?;
+        let d_words = docs.iter().zip(outline.document_words).map(|(d, own)| t_words[d.text] + own).collect();
         Ok(Reader {
-            db,
-            pool,
+            store,
             analyzer,
             model,
-            bits,
             passages,
             texts,
             copies,
@@ -287,6 +170,7 @@ impl Reader {
             docs,
             doc_ix,
             projects,
+            project_ix,
             name_idf,
             settings,
             read_up_to: meta.get("read_up_to").cloned().unwrap_or_default(),
@@ -294,32 +178,26 @@ impl Reader {
     }
 
     /// The header line in front of a document's passages.
-    pub fn header(&self, doc_id: i64) -> String {
-        let d = &self.docs[self.doc_ix[&doc_id]];
-        let p = self.projects.get(d.project).map(|p| p.name.as_str()).unwrap_or("-");
-        format!("[{p}] {} {}\n", d.name, d.date)
+    pub fn header(&self, doc_id: i64) -> Result<String> {
+        let (name, date): (String, Option<String>) = self
+            .store
+            .catalogue()
+            .prepare_cached("SELECT f.name, d.date FROM document d JOIN file f USING (file_id) WHERE d.doc_id = ?1")?
+            .query_row([doc_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        let p = self.project(&self.docs[self.doc_ix[&doc_id]]).map_or("-", |p| p.name.as_str());
+        Ok(format!("[{p}] {name} {}\n", date.as_deref().unwrap_or("-")))
+    }
+
+    fn project(&self, d: &Doc) -> Option<&Project> {
+        Some(&self.projects[*self.project_ix.get(&d.project_id?)?])
     }
 
     pub fn project_id_of(&self, doc_id: i64) -> Option<i64> {
-        self.doc_ix.get(&doc_id).and_then(|&i| self.projects.get(self.docs[i].project)).map(|p| p.id)
-    }
-
-    pub fn version_group(&self, doc_id: i64) -> Option<i64> {
-        self.doc_ix.get(&doc_id).and_then(|&i| self.docs[i].version_group)
+        self.doc_ix.get(&doc_id).and_then(|&i| self.project(&self.docs[i])).map(|p| p.id)
     }
 
     pub fn copy_group(&self, doc_id: i64) -> Option<i64> {
         self.doc_ix.get(&doc_id).map(|&i| self.docs[i].copy_group)
-    }
-
-    pub fn passage_text(&self, passage_id: i64) -> Result<String> {
-        Ok(self.db.prepare_cached("SELECT text FROM passage WHERE passage_id = ?1")?.query_row([passage_id], |r| r.get(0))?)
-    }
-
-    /// The whole text of a document: its passages in order.
-    pub fn document_text(&self, doc_id: i64) -> Result<String> {
-        let di = *self.doc_ix.get(&doc_id).context("unknown document")?;
-        self.passages.row(self.docs[di].text).iter().map(|&p| self.passage_text(p as i64 + 1)).collect()
     }
 
     pub fn search(&mut self, question: &str, this_year: i32) -> Result<SearchResult> {
@@ -360,7 +238,7 @@ impl Reader {
                 v
             })
             .collect();
-        let pscore = |d: &Doc| ps.get(d.project).copied().unwrap_or(0.0);
+        let pscore = |d: &Doc| d.project_id.and_then(|p| self.project_ix.get(&p)).map_or(0.0, |&i| ps[i]);
         let ymatch = |d: &Doc| !ys.is_empty() && ys.contains(&d.year);
         tm.project_ms = ms(t);
 
@@ -403,23 +281,10 @@ impl Reader {
 
         // 4. meaning list
         let t = Instant::now();
-        let qv = self.question_vector(question)?;
+        let qv = question_vector(&mut self.model, question)?;
         tm.embed_ms = ms(t);
         let t = Instant::now();
-        let qb = to_bits(&qv);
-        let mut agree: Vec<(u32, u32)> = self
-            .bits
-            .par_chunks_exact(BITS_BYTES)
-            .zip(&self.p_places)
-            .enumerate()
-            .filter(|(_, (_, places))| **places > 0)
-            .map(|(p, (bits, _))| (bits_agreement(&qb, bits), p as u32))
-            .collect();
-        keep_first(&mut agree, s.bits_candidates, |a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
-        let near: Vec<u32> = agree.into_iter().map(|(_, p)| p).collect();
-        let mut cos: Vec<(f64, u32)> = self.cosines(&qv, &near)?.into_iter().zip(near).collect();
-        cos.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        cos.truncate(s.meaning_passages);
+        let cos = self.store.nearest(&qv, &self.p_places, &s)?;
         let mut v: Vec<(f64, usize)> = self
             .best_of_documents(cos.iter().map(|&(c, p)| (p, c)))
             .into_iter()
@@ -456,7 +321,7 @@ impl Reader {
         let mut given: HashSet<i64> = HashSet::new();
         'docs: for (rank, &di) in ranked.iter().enumerate() {
             let d = &self.docs[di];
-            let header = self.header(d.doc_id).chars().count();
+            let header = self.header(d.doc_id)?.chars().count();
             let take = if rank < s.first_documents { s.first_documents_passages } else { s.passages_per_document };
             let ids = self.passages.row(d.text);
             let order = self.passage_order(di, &qv, &pass_lex)?;
@@ -466,7 +331,7 @@ impl Reader {
             next.insert(d.doc_id, order.iter().filter(|p| !chosen.contains(p)).take(s.more_passages_per_document).map(|&p| id(p)).collect());
             for position in chosen {
                 let passage_id = id(position);
-                let text = self.passage_text(passage_id)?.trim().to_string();
+                let text = self.store.passage_text(passage_id)?.trim().to_string();
                 // the header line is counted once per document
                 let read = if given.contains(&passage_id) { same_passage("S00") } else { text.clone() };
                 let n = read.chars().count() + if first_of_doc { header } else { 0 };
@@ -522,27 +387,15 @@ impl Reader {
         let of_passages = Bm25::new(places, p_total);
         let of_documents = Bm25::new(self.docs.len() as u64, d_total);
         type Scores = (Vec<(u32, f64)>, Vec<(u32, f64)>);
-        let (pool, passages, texts, copies) = (&self.pool, &self.passages, &self.texts, &self.copies);
+        let (texts, copies) = (&self.texts, &self.copies);
         let (docs, p_words, p_places, d_words) = (&self.docs, &self.p_words, &self.p_places, &self.d_words);
         let scores: Vec<Scores> = words
             .par_iter()
-            .map(|word| -> Result<Scores> {
-                let db = pool[rayon::current_thread_index().unwrap_or(0)].lock().unwrap();
-                let column = if word.bigram { "body_bigrams" } else { "body" };
+            .zip(self.store.find(words)?)
+            .map(|(word, Found { passages: found, documents })| {
                 let weight = if word.bigram { s.weight_bigrams } else { s.weight_body };
-
-                let mut found: Vec<(u32, u32)> = Vec::new();
-                each_word(&db, "passage_words", word.form, |id, c| {
-                    if c == column {
-                        let p = id as u32 - 1;
-                        match found.last_mut() {
-                            Some(last) if last.0 == p => last.1 += 1,
-                            _ => found.push((p, 1)),
-                        }
-                    }
-                })?;
                 // the weighted count of the word in each text, then in each document
-                let mut in_text = vec![0.0; passages.ends.len()];
+                let mut in_text = vec![0.0; copies.rows()];
                 for &(p, n) in &found {
                     for &t in texts.row(p as usize) {
                         in_text[t as usize] += weight * n as f64;
@@ -554,20 +407,16 @@ impl Reader {
                         in_doc[d as usize] = n;
                     }
                 }
-                if !word.bigram {
-                    let mut d = 0;
-                    each_word(&db, "document_words", word.form, |id, c| {
-                        while docs.get(d).is_some_and(|x| x.doc_id < id) {
-                            d += 1;
-                        }
-                        if docs.get(d).is_some_and(|x| x.doc_id == id) {
-                            in_doc[d] += match c {
-                                "file_name" => s.weight_file_name,
-                                "folder_path" => s.weight_folder,
-                                _ => s.weight_first_line,
-                            };
-                        }
-                    })?;
+                let mut d = 0;
+                for (id, [name, folder, first_line]) in documents {
+                    while docs.get(d).is_some_and(|x| x.doc_id < id) {
+                        d += 1;
+                    }
+                    if docs.get(d).is_some_and(|x| x.doc_id == id) {
+                        in_doc[d] += s.weight_file_name * name as f64
+                            + s.weight_folder * folder as f64
+                            + s.weight_first_line * first_line as f64;
+                    }
                 }
                 let idf = of_documents.idf(in_doc.iter().filter(|n| **n > 0.0).count() as u64);
                 let share = if word.extra { s.retry_word_weight } else { 1.0 };
@@ -578,7 +427,7 @@ impl Reader {
                     .map(|(d, &n)| (d as u32, share * idf * of_documents.count(n, d_words[d])))
                     .collect();
                 if word.extra {
-                    return Ok((d_scores, Vec::new()));
+                    return (d_scores, Vec::new());
                 }
                 let weight = if word.bigram { s.weight_bigrams } else { 1.0 };
                 let idf = of_passages.idf(found.iter().map(|&(p, _)| p_places[p as usize] as u64).sum());
@@ -586,9 +435,9 @@ impl Reader {
                     .iter()
                     .map(|&(p, n)| (p, idf * of_passages.count(weight * n as f64, p_words[p as usize])))
                     .collect();
-                Ok((d_scores, p_scores))
+                (d_scores, p_scores)
             })
-            .collect::<Result<_>>()?;
+            .collect();
         let mut of_doc = vec![0.0; self.docs.len()];
         let mut of_passage = vec![0.0; self.p_words.len()];
         for (d_scores, p_scores) in scores {
@@ -614,23 +463,6 @@ impl Reader {
         best
     }
 
-    /// The question's cosine with each passage, read side by side.
-    fn cosines(&self, qv: &[f32], passages: &[u32]) -> Result<Vec<f64>> {
-        let pool = &self.pool;
-        let parts: Vec<Vec<f64>> = passages
-            .par_chunks(128)
-            .map(|chunk| -> Result<Vec<f64>> {
-                let db = pool[rayon::current_thread_index().unwrap_or(0)].lock().unwrap();
-                let mut st = db.prepare_cached("SELECT vector FROM passage_vector WHERE passage_id = ?1")?;
-                chunk
-                    .iter()
-                    .map(|&p| Ok(st.query_row([p as i64 + 1], |r| Ok(cosine_bytes(qv, r.get_ref(0)?.as_blob()?) as f64))?))
-                    .collect()
-            })
-            .collect::<Result<_>>()?;
-        Ok(parts.concat())
-    }
-
     /// A document's passages, best first, by their place in it (ADR-005 step 6, ADR-012). A passage
     /// the document repeats stands once, at its first place.
     fn passage_order(&self, di: usize, qv: &[f32], lex: &[f64]) -> Result<Vec<usize>> {
@@ -641,22 +473,16 @@ impl Reader {
             return Ok(at);
         }
         let own: Vec<u32> = at.iter().map(|&i| ids[i]).collect();
-        let cos = self.cosines(qv, &own)?;
+        let cos = self.store.cosines(qv, &own)?;
         let lex: Vec<f64> = own.iter().map(|&p| lex.get(p as usize).copied().unwrap_or(0.0)).collect();
         let order = order_passages(&lex, &cos, &self.settings.passage_order, self.settings.passage_order_constant);
         Ok(order.into_iter().map(|k| at[k]).collect())
     }
 
-    fn question_vector(&mut self, question: &str) -> Result<Vec<f32>> {
-        let v = self.model.embed(&[question])?.concat();
-        ensure!(v.len() == DIMS, "wrong embedding dimensions");
-        Ok(v)
-    }
-
     /// A document's passages, best first, for a question (diagnostics; same order as step 7).
     pub fn passage_ranking(&mut self, question: &str, doc_id: i64) -> Result<Vec<i64>> {
         let (u, g) = self.question_terms(question)?;
-        let qv = self.question_vector(question)?;
+        let qv = question_vector(&mut self.model, question)?;
         let di = *self.doc_ix.get(&doc_id).context("unknown document")?;
         let words: Vec<Word> = u
             .iter()
@@ -678,7 +504,7 @@ impl Reader {
             .map(|&p| {
                 let id = p as i64 + 1;
                 let start = at;
-                at += self.passage_text(id)?.chars().count();
+                at += self.store.passage_text(id)?.chars().count();
                 Ok((id, start, at))
             })
             .collect()
@@ -702,16 +528,14 @@ impl Reader {
 
     pub fn project_name_of(&self, doc_id: i64) -> Result<String> {
         let d = &self.docs[*self.doc_ix.get(&doc_id).context("unknown document")?];
-        Ok(self.projects.get(d.project).map(|p| p.name.clone()).unwrap_or_default())
+        Ok(self.project(d).map(|p| p.name.clone()).unwrap_or_default())
     }
 }
 
-/// A word of the question: its form, whether it is looked up among the bigrams, and whether the
-/// retry added it (documents only, at a lower weight).
-struct Word<'a> {
-    form: &'a str,
-    bigram: bool,
-    extra: bool,
+fn question_vector(model: &mut Model, question: &str) -> Result<Vec<f32>> {
+    let v = model.embed(&[question])?.concat();
+    ensure!(v.len() == DIMS, "wrong embedding dimensions");
+    Ok(v)
 }
 
 /// The terms of FTS5's `bm25()`: https://www.sqlite.org/fts5.html#the_bm25_function
@@ -732,43 +556,6 @@ impl Bm25 {
 
     fn count(&self, n: f64, words: u32) -> f64 {
         n * 2.2 / (n + 1.2 * (0.25 + 0.75 * words as f64 / self.average))
-    }
-}
-
-/// Every place of a word in a word index: row id and column, in row order.
-fn each_word(db: &Connection, table: &str, word: &str, mut take: impl FnMut(i64, &str)) -> Result<()> {
-    let mut st = db.prepare_cached(&format!("SELECT doc, col FROM temp.{table} WHERE term = ?1"))?;
-    let mut rows = st.query([word])?;
-    while let Some(r) = rows.next()? {
-        take(r.get(0)?, r.get_ref(1)?.as_str()?);
-    }
-    Ok(())
-}
-
-/// The words of every row of a word index, all columns together.
-fn each_length(db: &Connection, index: &str, mut take: impl FnMut(i64, u32)) -> Result<()> {
-    let mut st = db.prepare(&format!("SELECT id, sz FROM {index}_docsize"))?;
-    let mut rows = st.query([])?;
-    while let Some(r) = rows.next()? {
-        // one SQLite varint per column: seven bits a byte, high bit set on all but the last
-        let (mut sum, mut n) = (0, 0u32);
-        for &b in r.get_ref(1)?.as_blob()? {
-            n = n << 7 | (b & 0x7f) as u32;
-            if b < 0x80 {
-                sum += n;
-                n = 0;
-            }
-        }
-        take(r.get(0)?, sum);
-    }
-    Ok(())
-}
-
-/// Keeps the first `k` in the given order, themselves in no order.
-fn keep_first<T>(v: &mut Vec<T>, k: usize, order: impl FnMut(&T, &T) -> std::cmp::Ordering) {
-    if k < v.len() {
-        v.select_nth_unstable_by(k, order);
-        v.truncate(k);
     }
 }
 
@@ -812,6 +599,8 @@ pub fn choose(order: &[usize], take: usize, neighbours: usize, n: usize) -> Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::store::{each_length, each_word};
+    use rusqlite::Connection;
 
     #[test]
     fn orders_by_meaning_or_words_or_both() {
@@ -861,11 +650,5 @@ mod tests {
                 assert!((own - score).abs() < 1e-9, "{word} in {id}: {own} against {score}");
             }
         }
-    }
-
-    #[test]
-    fn lists_keep_rows_and_order() {
-        let l = Lists::new(3, [(2, 7), (0, 5), (2, 6)].into_iter());
-        assert_eq!((l.row(0), l.row(1), l.row(2)), (&[5][..], &[][..], &[7, 6][..]));
     }
 }

@@ -315,6 +315,12 @@ fn best_rank(groups: impl Iterator<Item = i64>, gold: &HashSet<i64>) -> Option<u
 
 /// recall <db> <build> <questions dir> <out.jsonl>: where the answering documents rank.
 pub fn recall(reader: &mut Reader, gold: &Gold, qs: &[Question], out: &Path) -> Result<()> {
+    let versions: HashMap<i64, i64> = reader
+        .store
+        .catalogue()
+        .prepare("SELECT doc_id, version_group FROM document WHERE version_group IS NOT NULL")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
     let mut w = std::fs::File::create(out)?;
     for q in qs.iter().filter(|q| q.kind != "D-unanswerable") {
         let r = reader.search(&q.q, 2026)?;
@@ -322,7 +328,7 @@ pub fn recall(reader: &mut Reader, gold: &Gold, qs: &[Question], out: &Path) -> 
         let gold_docs: Vec<i64> = q.gold_docs.iter().filter_map(|b| gold.doc_of_bundle.get(b).copied()).collect();
         let rank = |list: &[i64]| best_rank(list.iter().filter_map(|d| reader.copy_group(*d)), &g);
         let read: Vec<i64> = r.picked.iter().map(|p| p.doc_id).collect();
-        let gold_versions: HashSet<i64> = gold_docs.iter().filter_map(|d| reader.version_group(*d)).collect();
+        let gold_versions: HashSet<i64> = gold_docs.iter().filter_map(|d| versions.get(d).copied()).collect();
         let gold_projects: HashSet<i64> = gold_docs.iter().filter_map(|d| reader.project_id_of(*d)).collect();
         let row = RecallRow {
             qid: q.qid.clone(),
@@ -333,7 +339,7 @@ pub fn recall(reader: &mut Reader, gold: &Gold, qs: &[Question], out: &Path) -> 
             meaning_rank: rank(&r.meaning_list),
             fused_rank: rank(&r.ranked),
             in_read: read.iter().filter_map(|d| reader.copy_group(*d)).any(|c| g.contains(&c)),
-            version_read: read.iter().filter_map(|d| reader.version_group(*d)).any(|v| gold_versions.contains(&v)),
+            version_read: read.iter().filter_map(|d| versions.get(d).copied()).any(|v| gold_versions.contains(&v)),
             docs_read: read.iter().collect::<HashSet<_>>().len(),
             top_project_right: r.top_project.map(|(p, _)| gold_projects.contains(&p)),
             top_project_score: r.top_project.map(|(_, v)| v),

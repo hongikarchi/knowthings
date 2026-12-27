@@ -80,7 +80,7 @@ fn build(a: &[String]) -> Result<()> {
 fn open_reader(db: &str, build: &str) -> Result<search::reader::Reader> {
     let b = PathBuf::from(build);
     search::reader::Reader::open(
-        &PathBuf::from(db),
+        Box::new(search::store::WorkingDatabase::open(&PathBuf::from(db))?),
         &b.join("kiwi"),
         &b.join("model").join("bge-m3-int8.onnx"),
         &b.join("model").join("tokenizer.json"),
