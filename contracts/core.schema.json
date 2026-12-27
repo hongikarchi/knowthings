@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "core.schema.json",
   "title": "One server / Rust child message",
-  "description": "One UTF-8 JSON object per line. stdin: Request. stdout: Reply only. Each executable supports Shared and its own group only, plus ErrorReply. Reject other operations with bad_input. Flush each line. Requests may interleave. For each id send zero or more progress replies and exactly one result or error. Match op to the request. On stdin EOF release sessions and exit.",
+  "description": "One UTF-8 JSON object per line. stdin: Request. stdout: Reply only. The reader's server starts the search program and sends Shared and Reader. The keeper's server starts two: the update program takes configure, update_database and stop, and a second search program, which holds the published parts, takes the rest of Keeper and Shared, and open_database, copy_database, load_model and search_documents of Reader. Each executable rejects what it does not take with bad_input. Flush each line. Requests may interleave. For each id send zero or more progress replies and exactly one result or error. Match op to the request. On stdin EOF release sessions and exit.",
   "oneOf": [{ "$ref": "#/$defs/Request" }, { "$ref": "#/$defs/Reply" }],
   "$defs": {
     "Id": { "type": "string", "minLength": 1, "description": "Unique among outstanding requests to this child. Every reply echoes it." },
@@ -271,23 +271,13 @@
           "type": "object",
           "required": ["id", "op", "input"],
           "additionalProperties": false,
-          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "get_archive" }, "input": { "$ref": "reader.openapi.json#/components/schemas/Empty" } }
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "count_files" }, "input": { "$ref": "reader.openapi.json#/components/schemas/Empty" } }
         },
         {
           "type": "object",
           "required": ["id", "op", "input"],
           "additionalProperties": false,
           "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "list_project_files" }, "input": { "$ref": "admin.openapi.json#/components/schemas/ListProjectFilesInput" } }
-        },
-        {
-          "type": "object",
-          "required": ["id", "op", "input"],
-          "additionalProperties": false,
-          "properties": {
-            "id": { "$ref": "#/$defs/Id" },
-            "op": { "const": "list_candidates" },
-            "input": { "$ref": "reader.openapi.json#/components/schemas/QuestionEntry", "description": "The server looks up the unresolved question by id. The keeper uses the published database." }
-          }
         },
         {
           "type": "object",
@@ -309,13 +299,7 @@
           "type": "object",
           "required": ["id", "op", "result"],
           "additionalProperties": false,
-          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "get_archive" }, "result": { "$ref": "admin.openapi.json#/components/schemas/Archive" } }
-        },
-        {
-          "type": "object",
-          "required": ["id", "op", "result"],
-          "additionalProperties": false,
-          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "list_candidates" }, "result": { "$ref": "reader.openapi.json#/components/schemas/SearchDocumentsOutput" } }
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "count_files" }, "result": { "$ref": "admin.openapi.json#/components/schemas/Archive" } }
         },
         {
           "type": "object",

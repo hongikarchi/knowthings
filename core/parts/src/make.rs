@@ -51,6 +51,12 @@ pub struct Settings {
     pub anew: bool,
 }
 
+impl Default for Settings {
+    fn default() -> Self {
+        Settings { groups: 8192, loose: 10_000, anew: false }
+    }
+}
+
 #[derive(Serialize, Debug)]
 pub struct Report {
     pub version: String,
@@ -121,6 +127,7 @@ impl Base {
         let own = &self.version.head;
         ensure!(own.analyzer == head.analyzer, "the words are cut in another way");
         ensure!(own.vectors == head.vectors, "the vectors are made in another way");
+        ensure!(own.passages > 0, "no passage was published");
         Ok(())
     }
 }

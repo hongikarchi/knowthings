@@ -4,8 +4,7 @@ use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use anyhow::{Context, Result, ensure};
-use ingest::queries::Queries;
+use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -18,21 +17,6 @@ struct Settings {
     _spreadsheet: String,
 }
 
-impl Settings {
-    fn published(&self) -> Result<Option<PathBuf>> {
-        if self.publish_folder.as_os_str().is_empty() {
-            return Ok(None);
-        }
-        let current = self.publish_folder.join(common::layout::POINTER);
-        if !current.try_exists()? {
-            return Ok(None);
-        }
-        let pointer: Value = serde_json::from_slice(&std::fs::read(current)?)?;
-        let name = ingest::publish::published_name(&pointer["database"])?;
-        Ok(Some(self.publish_folder.join(name)))
-    }
-}
-
 fn send(v: Value) {
     let mut out = std::io::stdout().lock();
     let _ = writeln!(out, "{v}").and_then(|_| out.flush());
@@ -42,7 +26,6 @@ fn error(code: &str) -> Value {
     let message = match code {
         "bad_input" => "요청 내용을 확인해 주세요.",
         "update_running" => "이미 갱신하고 있습니다.",
-        "no_database" => "아직 게시한 자료가 없습니다.",
         "not_found" => "요청한 항목을 찾을 수 없습니다.",
         _ => {
             return json!({"code":"core_failed","message":"작업을 마치지 못했습니다. 폴더와 실행 환경을 확인해 주세요."});
@@ -61,7 +44,6 @@ struct Job {
 #[derive(Default)]
 struct Keeper {
     settings: Option<Settings>,
-    queries: Queries,
     job: Option<Job>,
     preview: Option<update::Preview>,
 }
@@ -108,10 +90,7 @@ impl Keeper {
                 self.job = Some(Job { id: id.into(), live: !dry, gate, handle });
                 return Ok(());
             }
-            _ => {
-                let path = self.settings.as_ref().map(Settings::published).transpose()?.flatten();
-                self.queries.query(op, input, path.as_deref(), build)?
-            }
+            _ => bail!("bad_input"),
         };
         send(json!({"id":id,"op":op,"result":result}));
         Ok(())
@@ -124,24 +103,15 @@ fn main() -> Result<()> {
     if first == "convert" {
         let paths: Vec<PathBuf> = args.map(PathBuf::from).collect();
         let [working, cache, kiwi, out] = &paths[..] else {
-            anyhow::bail!("usage: ingest convert <working.sqlite> <cache.sqlite> <kiwi folder> <new folder>")
+            bail!("usage: ingest convert <working.sqlite> <cache.sqlite> <kiwi folder> <new folder>")
         };
         return ingest::convert::convert(working, cache, kiwi, out);
     }
     if first == "fill-vectors" {
         let paths: Vec<PathBuf> = args.map(PathBuf::from).collect();
-        let [build, other @ ..] = &paths[..] else { anyhow::bail!("usage: ingest fill-vectors <build folder> [<other working.sqlite>]") };
+        let [build, other @ ..] = &paths[..] else { bail!("usage: ingest fill-vectors <build folder> [<other working.sqlite>]") };
         ensure!(other.len() < 2, "expected one other database");
         return ingest::fill::fill(build, other.first().map(PathBuf::as_path));
-    }
-    if first == "pack-current" || first == "prune-packs" {
-        let folder = args.next().context("missing publication folder")?;
-        ensure!(args.next().is_none(), "expected one publication folder");
-        return if first == "pack-current" {
-            ingest::publish::pack_current(Path::new(&folder))
-        } else {
-            ingest::publish::prune_packs(Path::new(&folder))
-        };
     }
     let build = PathBuf::from(first);
     let mut keeper = Keeper::default();

@@ -14,6 +14,7 @@ In one folder (here `data\build`, outside git):
 | `kiwi\kiwi.dll`, `kiwi\model\` | Kiwi 0.26.0 for Windows x64 and its model (ADR-008) |
 | `model\bge-m3-int8.onnx`, `model\tokenizer.json` | the reader's 8-bit bge-m3 and its tokenizer |
 | `model\fp32\model.onnx` (+ `model.onnx_data`) | full-precision bge-m3, only for building vectors |
+| `model\model-<hash>.onnx`, `model\model-<hash>.onnx.zst` | only for the keeper: the meaning model of the office PCs and its packed form, which an update names in the pointer of the parts. `harness small-model` makes both. The packed one must be on the release page before it is published. |
 
 Claude Code (`claude`) and Codex (`codex`) signed in, for the answer call.
 
@@ -30,24 +31,11 @@ core/target-gpu/release/ingest.exe $env:KNOWTHINGS_BUILD
 Set `KNOWTHINGS_BUILD` to the build folder before starting the child.
 Use [the keeper messages](../contracts/core.schema.json) on standard input and output. Set
 `KNOWTHINGS_EXTRACT` to the absolute path to the Node entry point when starting elsewhere.
-Keep `search.exe` beside the keeper for candidate lookup. The build folder and publication
-folder must be separate from the folders being scanned. Use a separate build folder per archive.
+The build folder and publication folder must be separate from the folders being scanned.
+Use a separate build folder per archive.
 An optional `knowthings-v1.sqlite` seeds the first update. Keep `working.sqlite` and
 `cache.sqlite` together between runs. A preview leaves them alone. Diagnostics on standard
 error include the count of new projects without cards. See [the update rules](../docs/SPEC.md#taking-the-database).
-
-After building the keeper above, add compressed blocks to an existing publication once,
-between updates. Use the folder containing [the pointer](../contracts/current.schema.json) as `$folder`. This leaves the pointer
-and whole files unchanged. Subsequent updates publish both forms automatically.
-
-```powershell
-core/target-gpu/release/ingest.exe pack-current $folder
-```
-
-For offline maintenance only, with all readers and the keeper stopped (including suspended
-sessions), `core/target-gpu/release/ingest.exe prune-packs $folder` rebuilds the keeper's
-`pack-index.json` and removes packs referenced by no retained manifest. It keeps all
-versions. See [the retention rule](../docs/adr/ADR-018-copy-by-blocks.md).
 
 ### Converting a layout 1 database
 
@@ -71,11 +59,9 @@ core/target-gpu/release/ingest.exe fill-vectors <build folder> [<other>\working.
 ```
 
 The GPU integration test uses made-up files. From `core`, set `KNOWTHINGS_TEST_MODELS` to the
-absolute path of the local model folder containing `kiwi` and `model` on the worktree volume. Build the
-`search` program that `ingest` starts, then run the test:
+absolute path of the local model folder containing `kiwi` and `model` on the worktree volume, then run the test:
 
 ```powershell
-cargo build --release --target-dir target-gpu -p search
 cargo test --release --target-dir target-gpu -p ingest --features gpu --test keeper resume_with_real_models
 ```
 

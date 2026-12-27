@@ -5,8 +5,11 @@ use std::process::{Child, ChildStdout, Command, Stdio};
 use std::sync::Mutex;
 
 use anyhow::Result;
-use common::layout::{POINTER, stable_id};
+use common::layout::stable_id;
 use ingest::{delta, extract, index, reuse, walk};
+use parts::POINTER;
+#[cfg(feature = "gpu")]
+use parts::{pages::Catalogue, store::{Store, View}};
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 
@@ -265,6 +268,8 @@ fn link_models(source: &Path, root: &Path) -> Result<()> {
             }
         }
     }
+    // The publication only names it.
+    fs::write(root.join("model/model.onnx.zst"), "packed")?;
     Ok(())
 }
 
@@ -366,21 +371,17 @@ fn resume_with_real_models_and_publish_only_checked_work() -> Result<()> {
     let result = client.terminal()?;
     assert_eq!(result["result"]["state"], "done", "{result}");
     assert_eq!(result["result"]["read"], 0);
-    client.send("info", "get_archive", json!({}))?;
-    let info = client.line()?;
-    assert_eq!(info["result"]["partial"], json!(["archive/2505-Garden/b"]));
-    assert_eq!(info["result"]["projects"][0]["counts"]["read"], 2);
-    client.send(
-        "search",
-        "list_candidates",
-        json!({
-            "question_id":"q", "conversation_id":"q", "database_version":info["result"]["database_version"],
-            "asked_at":"2026-01-01T00:00:00Z", "person":"example", "question":"first",
-            "status":"no_match","sentences":[],"sources":[],"rating":"bad","resolution":null
-        }),
-    )?;
-    let candidates = client.line()?;
-    assert!(candidates["result"]["documents"].as_array().is_some_and(|a| !a.is_empty()), "{candidates}");
+    // What was read in part is all the parts say of it.
+    let published = || -> Result<(Vec<String>, i64)> {
+        let store = Store::open(&root.join("pc"))?;
+        let version = store.follow(&root.join("out"), |_| Ok(()))?;
+        Catalogue::open(&View::new(store, version))?.ask(|db| {
+            let mut partial = db.prepare("SELECT path || '/' || f.name FROM partial_file JOIN file f USING(file) JOIN folder USING(folder)")?;
+            let partial = partial.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+            Ok((partial, db.query_row("SELECT count(*) FROM document", [], |r| r.get(0))?))
+        })
+    };
+    assert_eq!(published()?, (vec!["archive/2505-Garden/b".into()], 2));
     let old = fs::read(root.join("out").join(POINTER))?;
     fs::rename(archive.join("b"), archive.join("moved"))?;
     fs::write(archive.join("a"), "a changed document")?;
@@ -392,7 +393,6 @@ fn resume_with_real_models_and_publish_only_checked_work() -> Result<()> {
     let result = client.terminal()?;
     assert_eq!(result["result"]["state"], "done", "{result}");
     assert_ne!(fs::read(root.join("out").join(POINTER))?, old);
-    client.send("info2", "get_archive", json!({}))?;
-    assert_eq!(client.line()?["result"]["partial"], json!(["archive/2505-Garden/moved"]));
+    assert_eq!(published()?, (vec!["archive/2505-Garden/moved".into()], 2));
     Ok(())
 }

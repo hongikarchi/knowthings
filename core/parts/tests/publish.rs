@@ -361,6 +361,20 @@ fn what_does_not_fit_is_refused_or_made_anew() -> Result<()> {
 }
 
 #[test]
+fn an_office_without_documents_is_published_too() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let folder = dir.path().join("published");
+    make(&[], 5, &folder, false)?;
+    assert_eq!(All::read(&folder, &[])?.documents.len(), 0);
+    assert_eq!(make(&[], 5, &folder, false)?.new_passages, 0);
+    // Its first documents: there is no mean and no group they could be measured by.
+    let papers = papers(60, 1);
+    assert!(make(&papers, 5, &folder, false)?.anew.is_some());
+    assert_eq!(All::read(&folder, &papers)?.documents.len(), papers.len());
+    Ok(())
+}
+
+#[test]
 fn many_passages_added_are_put_into_the_groups() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let folder = dir.path().join("published");
