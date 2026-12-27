@@ -3,7 +3,7 @@
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Instant;
 
 use anyhow::{Result, bail, ensure};
@@ -33,11 +33,37 @@ struct Project {
     strings: Vec<String>,
 }
 
-/// What the reader opens once at start. Passages, texts and documents go by their numbers.
-pub struct Reader {
-    pub store: Box<dyn Store>,
+/// What reads a question, the same for every version of the data.
+pub struct Language {
     analyzer: Analyzer,
-    model: Model,
+    model: Mutex<Option<Model>>,
+}
+
+impl Language {
+    pub fn load(kiwi_dir: &Path) -> Result<Language> {
+        Ok(Language { analyzer: Analyzer::load(kiwi_dir)?, model: Mutex::default() })
+    }
+
+    /// Before that, questions are searched by their words alone.
+    pub fn load_model(&self, model_file: &Path, tokenizer_file: &Path) -> Result<()> {
+        let model = Model::load(model_file, tokenizer_file, 4, Device::Cpu)?;
+        *self.model.lock().unwrap() = Some(model);
+        Ok(())
+    }
+
+    fn vector(&self, question: &str) -> Result<Option<Vec<f32>>> {
+        let mut model = self.model.lock().unwrap();
+        let Some(model) = model.as_mut() else { return Ok(None) };
+        let v = model.embed(&[question])?.concat();
+        ensure!(v.len() == DIMS, "wrong embedding dimensions");
+        Ok(Some(v))
+    }
+}
+
+/// One version of the data as the search holds it. Passages, texts and documents go by their numbers.
+pub struct Reader<S: Store + ?Sized = dyn Store> {
+    pub store: Box<S>,
+    language: Arc<Language>,
     first: Arc<First>,
     /// The texts of a passage, and the live documents of a text.
     texts: Lists,
@@ -104,14 +130,13 @@ pub struct SearchResult {
     pub timings: Timings,
 }
 
-impl Reader {
-    pub fn open(mut store: Box<dyn Store>, kiwi_dir: &Path, model_file: &Path, tokenizer_file: &Path, settings: Settings) -> Result<Reader> {
+impl<S: Store + ?Sized> Reader<S> {
+    pub fn open(mut store: Box<S>, language: Arc<Language>, settings: Settings) -> Result<Reader<S>> {
         let outline = store.outline()?;
-        let analyzer = Analyzer::load(kiwi_dir)?;
+        let analyzer = &language.analyzer;
         if outline.analyzer != analyzer.version() {
             bail!("database was built with Kiwi {}, this reader has {}", outline.analyzer, analyzer.version());
         }
-        let model = Model::load(model_file, tokenizer_file, 4, Device::Cpu)?;
 
         // the names of the projects for step 2
         let project = |mut p: crate::store::Project| -> Result<Project> {
@@ -145,7 +170,7 @@ impl Reader {
             }
         }
         let d_words = documents.text.iter().zip(&first.names_words).map(|(&t, own)| t_words[t as usize] + own).collect();
-        Ok(Reader { store, analyzer, model, first, texts, copies, p_places, d_words, projects, name_idf, settings, read_up_to: outline.read_up_to })
+        Ok(Reader { store, language, first, texts, copies, p_places, d_words, projects, name_idf, settings, read_up_to: outline.read_up_to })
     }
 
     /// The whole text of a document.
@@ -164,14 +189,14 @@ impl Reader {
         order[a as usize].cmp(&order[b as usize]).then(a.cmp(&b))
     }
 
-    pub fn search(&mut self, question: &str, this_year: i32) -> Result<SearchResult> {
+    pub fn search(&self, question: &str, this_year: i32) -> Result<SearchResult> {
         self.search_wider(question, &[], this_year)
     }
 
     /// The search with other words for the question added to the word list at a lower weight
     /// (the retry of SPEC "Settings of the search").
-    pub fn search_wider(&mut self, question: &str, other_words: &[String], this_year: i32) -> Result<SearchResult> {
-        let s = self.settings.clone();
+    pub fn search_wider(&self, question: &str, other_words: &[String], this_year: i32) -> Result<SearchResult> {
+        let s = &self.settings;
         let t0 = Instant::now();
         let mut tm = Timings::default();
 
@@ -179,7 +204,7 @@ impl Reader {
         let (u, g) = self.question_terms(question)?;
         let mut extra: Vec<String> = Vec::new();
         for w in other_words {
-            for t in self.analyzer.terms(w)? {
+            for t in self.language.analyzer.terms(w)? {
                 if !u.contains(&t.form) && !extra.contains(&t.form) {
                     extra.push(t.form);
                 }
@@ -240,10 +265,10 @@ impl Reader {
 
         // 4. meaning list
         let t = Instant::now();
-        let qv = question_vector(&mut self.model, question)?;
+        let qv = self.language.vector(question)?;
         tm.embed_ms = ms(t);
         let t = Instant::now();
-        let nearest = self.store.nearest(&qv, &self.p_places, &s)?;
+        let nearest = qv.as_ref().map(|qv| self.store.nearest(qv, &self.p_places, s)).transpose()?.unwrap_or_default();
         let mut v: Vec<(f64, u32)> = self
             .best_of_documents(&nearest.best)
             .into_iter()
@@ -277,7 +302,7 @@ impl Reader {
         // a passage that several documents share is read once; the others only name that source
         let mut given: HashSet<u32> = HashSet::new();
         'docs: for (batch, documents) in ranked.chunks(DOCUMENTS_AT_ONCE).enumerate() {
-            let orders = self.passage_orders(documents, &qv, &pass_lex, &nearest)?;
+            let orders = self.passage_orders(documents, qv.as_deref(), &pass_lex, &nearest)?;
             let chosen: Vec<Vec<usize>> = (batch * DOCUMENTS_AT_ONCE..)
                 .zip(documents)
                 .zip(&orders)
@@ -423,7 +448,7 @@ impl Reader {
 
     /// Each document's passages, best first, by their place in it (ADR-005 step 6, ADR-012). A
     /// passage that a document repeats stands once, at its first place.
-    fn passage_orders(&self, documents: &[u32], qv: &[f32], lex: &[f64], nearest: &Nearest) -> Result<Vec<Vec<usize>>> {
+    fn passage_orders(&self, documents: &[u32], qv: Option<&[f32]>, lex: &[f64], nearest: &Nearest) -> Result<Vec<Vec<usize>>> {
         let places = |&d: &u32| {
             let (passages, mut seen) = (self.passages(d), HashSet::new());
             let at: Vec<usize> = (0..passages.len()).filter(|&i| seen.insert(passages[i])).collect();
@@ -433,9 +458,9 @@ impl Reader {
         let all: Vec<(Vec<usize>, Vec<u32>)> = documents.iter().map(places).collect();
         // one passage alone needs no order
         let asked: Vec<u32> = all.iter().filter(|(at, _)| at.len() > 1).flat_map(|(_, own)| own).copied().collect();
-        let mut cos = match &nearest.known {
-            Some(known) => asked.iter().map(|p| known.get(p).copied().unwrap_or(f64::NEG_INFINITY)).collect(),
-            None => self.store.cosines(qv, &asked)?,
+        let mut cos = match (&nearest.known, qv) {
+            (None, Some(qv)) => self.store.cosines(qv, &asked)?,
+            (known, _) => asked.iter().map(|p| known.as_ref().and_then(|k| k.get(p)).copied().unwrap_or(f64::NEG_INFINITY)).collect(),
         }
         .into_iter();
         let order = |(at, own): (Vec<usize>, Vec<u32>)| {
@@ -451,16 +476,16 @@ impl Reader {
     }
 
     /// A document's passages, best first, for a question (diagnostics; same order as step 7).
-    pub fn passage_ranking(&mut self, question: &str, document: u32) -> Result<Vec<u32>> {
+    pub fn passage_ranking(&self, question: &str, document: u32) -> Result<Vec<u32>> {
         let (u, g) = self.question_terms(question)?;
-        let qv = question_vector(&mut self.model, question)?;
+        let qv = self.language.vector(question)?;
         let words: Vec<Word> = u
             .iter()
             .map(|form| Word { form, bigram: false, extra: false })
             .chain(g.iter().map(|form| Word { form, bigram: true, extra: false }))
             .collect();
         let (_, lex) = self.word_scores(&words)?;
-        let orders = self.passage_orders(&[document], &qv, &lex, &Nearest { best: Vec::new(), known: None })?;
+        let orders = self.passage_orders(&[document], qv.as_deref(), &lex, &Nearest::default())?;
         Ok(orders[0].iter().map(|&at| self.passages(document)[at]).collect())
     }
 
@@ -478,7 +503,7 @@ impl Reader {
     fn question_terms(&self, question: &str) -> Result<(Vec<String>, Vec<String>)> {
         let mut u: Vec<String> = Vec::new();
         let mut g: Vec<String> = Vec::new();
-        for t in self.analyzer.terms(question)? {
+        for t in self.language.analyzer.terms(question)? {
             if !u.contains(&t.form) {
                 u.push(t.form.clone());
             }
@@ -490,12 +515,6 @@ impl Reader {
         }
         Ok((u, g))
     }
-}
-
-fn question_vector(model: &mut Model, question: &str) -> Result<Vec<f32>> {
-    let v = model.embed(&[question])?.concat();
-    ensure!(v.len() == DIMS, "wrong embedding dimensions");
-    Ok(v)
 }
 
 /// The terms of FTS5's `bm25()`: https://www.sqlite.org/fts5.html#the_bm25_function

@@ -71,7 +71,7 @@
         "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListProjectFilesInput" } } } },
         "responses": {
-          "200": { "description": "Files in a stable order within one database version.", "content": { "application/json": { "schema": { "$ref": "reader.openapi.json#/components/schemas/ListProjectFilesOutput" } } } },
+          "200": { "description": "The files that were read, then those that were not, in an order that stays within one database version.", "content": { "application/json": { "schema": { "$ref": "reader.openapi.json#/components/schemas/ListProjectFilesOutput" } } } },
           "400": { "$ref": "reader.openapi.json#/components/responses/BadInput" },
           "403": { "$ref": "reader.openapi.json#/components/responses/OriginRefused" },
           "404": { "$ref": "reader.openapi.json#/components/responses/NotFound" },

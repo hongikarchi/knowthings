@@ -5,7 +5,7 @@ mod turn;
 
 use anyhow::{Context, Result, ensure};
 use search::{
-    reader::{Reader, SearchResult},
+    reader::{Language, Reader, SearchResult},
     settings::Settings,
     store::WorkingDatabase,
 };
@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 struct Database {
     path: PathBuf,
     version: String,
-    reader: Mutex<Reader>,
+    reader: Mutex<Reader<WorkingDatabase>>,
 }
 
 impl Database {
@@ -34,13 +34,9 @@ impl Database {
         let store = WorkingDatabase::open(&path)?;
         let built: String = store.catalogue().query_row("SELECT value FROM meta WHERE key='built_at'", [], |r| r.get(0))?;
         let model = Path::new(input["model_file"].as_str().context("bad_input")?);
-        let reader = Reader::open(
-            Box::new(store),
-            &build.join("kiwi"),
-            model,
-            &build.join("model/tokenizer.json"),
-            Settings::default(),
-        )?;
+        let language = Language::load(&build.join("kiwi"))?;
+        language.load_model(model, &build.join("model/tokenizer.json"))?;
+        let reader = Reader::open(Box::new(store), Arc::new(language), Settings::default())?;
         let state = json!({"database_version":version,"built_at":built,"read_up_to":reader.read_up_to,"copying":null,"progress":null});
         Ok((
             Self {
@@ -56,7 +52,7 @@ impl Database {
         WorkingDatabase::open(&self.path)
     }
     fn search(&self, question: &str, terms: &[String]) -> Result<(SearchResult, Value)> {
-        let mut reader = self.reader.lock().unwrap();
+        let reader = self.reader.lock().unwrap();
         let store = self.store()?;
         let year = "SELECT CAST(strftime('%Y','now','localtime') AS INTEGER)";
         let year = store.catalogue().query_row(year, [], |r| r.get(0))?;

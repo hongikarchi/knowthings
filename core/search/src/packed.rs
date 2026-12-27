@@ -10,9 +10,10 @@ use parts::codes::{self, HALF, Question, keep_nearest};
 use parts::first::{self, First};
 use parts::pages::Catalogue;
 use parts::store::View;
+use parts::version::Head;
 use parts::words::{Index, read_list};
 use rayon::prelude::*;
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 
 use crate::settings::Settings;
 use crate::store::{Found, Name, Nearest, Outline, Project, Store, Word};
@@ -69,6 +70,44 @@ impl Packed {
         };
         let (words, names) = (layers("")?, layers("names-")?);
         Ok(Packed { first: Arc::new(first), words, names, catalogues: Mutex::default(), view })
+    }
+
+    pub fn version(&self) -> &str {
+        &self.view.adopted.pointer.version
+    }
+
+    pub fn head(&self) -> &Head {
+        &self.view.version().head
+    }
+
+    /// The number of a document that this version holds.
+    pub fn document(&self, doc_id: i64) -> Result<u32> {
+        let sql = "SELECT document FROM document WHERE part_id = ?1
+                   UNION ALL SELECT document FROM document JOIN file USING (file) WHERE file_id = ?1 AND part_id IS NULL";
+        self.ask(|db| db.prepare_cached(sql)?.query_row([doc_id], |r| r.get(0)).optional()?.context("not_found"))
+    }
+
+    /// The passages of a document in order.
+    pub fn passages(&self, document: u32) -> &[u32] {
+        self.first.texts.row(self.first.documents.text[document as usize] as usize)
+    }
+
+    /// The whole text of a document.
+    pub fn document_text(&self, document: u32) -> Result<String> {
+        Ok(self.texts(self.passages(document))?.concat())
+    }
+
+    /// Where each passage of a document begins, in bytes of its text.
+    pub fn starts(&self, document: u32) -> Result<Vec<usize>> {
+        let sizes = self.view.version().part("passage-bytes")?;
+        let runs = self.passages(document).chunk_by(|a, b| a + 1 == *b);
+        let lengths = self.view.ranges(&runs.map(|run| (sizes, 2 * run[0] as u64..2 * (run[0] as u64 + run.len() as u64))).collect::<Vec<_>>())?;
+        let mut at = 0;
+        let start = |length: u16| {
+            at += length as usize;
+            at - length as usize
+        };
+        Ok(lengths.iter().flat_map(|run| u16s(run)).map(start).collect())
     }
 
     /// Asks the catalogue (`contracts/catalogue.sql`).
