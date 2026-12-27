@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Button } from '../../components/button/Button';
+import { CopyBar } from '../../components/copy-bar/CopyBar';
 import { InlineError } from '../../components/inline-error/InlineError';
+import { complete, SettingsFields } from '../../components/settings-fields/SettingsFields';
+import { SignedIn } from '../../components/signed-in/SignedIn';
 import { SingleColumnFrame } from '../../components/single-column-frame/SingleColumnFrame';
 import { readerApi } from '../../lib/reader-api';
 import type { CopyProgress, ReaderSettings } from '../../lib/reader-types';
 import { errorWords, useLoaded } from '../../lib/use-loaded';
-import { complete, CopyBar, SettingsFields, SignedIn } from './Settings';
 import '../page.css';
 
 /** The first start: where the archive's data lies, who asks, whether an AI program is signed in, the first copy. */

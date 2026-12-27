@@ -3,8 +3,8 @@ import {
   conversation,
   emptyConversation,
   isRunning,
-  pastConversations,
   citationFrom,
+  citedTarget,
   shownDocuments,
   targetOf,
 } from './conversation';
@@ -48,12 +48,6 @@ test('an answer that comes after the conversation was left does not enter the ne
   );
 });
 
-test('the log gives the newest conversation first and its questions in the order asked', () => {
-  const past = pastConversations(log.filter((e) => e.person === '홍길동'));
-  expect(past.map((c) => c.conversation_id)).toEqual(['sample-6', 'sample-4', 'sample-1']);
-  expect(past[0]!.count).toBe(2);
-});
-
 test('a document opens at the quote, else at the passage found, else with nothing marked', () => {
   const fee = log.find((e) => e.question_id === 'sample-6')!;
   const citation = citationFrom(103, fee)!;
@@ -64,4 +58,11 @@ test('a document opens at the quote, else at the passage found, else with nothin
   });
   expect(targetOf(101, [], citationFrom(101, fee)).mark).not.toBeNull();
   expect(targetOf(101, [], null).mark).toBeNull();
+});
+
+test('a pressed citation opens its source in the version it was answered from, or nothing', () => {
+  const fee = log.find((e) => e.question_id === 'sample-6')!;
+  const citation = citationFrom(103, fee)!;
+  expect(citedTarget(citation, fee, [])).toEqual(targetOf(103, [], citation, fee.database_version));
+  expect(citedTarget({ ...citation, source: 99 }, fee, [])).toBeNull();
 });

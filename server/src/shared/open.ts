@@ -1,12 +1,9 @@
 import { execFile } from 'node:child_process';
 import { stat } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
-import { isSea } from 'node:sea';
 import { promisify } from 'node:util';
 import type { Call } from './core.ts';
 import { noServer, badInput } from './contracts.ts';
-import { read } from './settings.ts';
+import { validPart, validServer } from './names.ts';
 
 const powershell = ['-NoProfile', '-NonInteractive', '-Command'];
 
@@ -24,23 +21,13 @@ async function driveRoot(letter: string) {
   return stdout.trim();
 }
 
-export async function publicationUNC(publication?: string, lookup = driveRoot) {
-  if (publication === undefined && !isSea()) {
-    const home =
-      process.env.KNOWTHINGS_HOME ??
-      join(process.env.LOCALAPPDATA ?? homedir(), 'knowthings', 'keeper');
-    publication = read(join(home, 'settings.json'), { publish_folder: '' }).publish_folder;
-  }
+export async function publicationUNC(publication: string | undefined, lookup = driveRoot) {
   if (!publication) throw noServer;
   const drive = /^([a-z]):[\\/]/i.exec(publication);
   if (!drive) return publication;
   const remote = await lookup(drive[1]);
   if (!remote.startsWith('\\\\')) throw noServer;
   return remote.replace(/\\$/, '') + publication.slice(2);
-}
-
-function validPart(part: string) {
-  return part && !/[\x00-\x1f\\/:*?"<>|]|[. ]$/.test(part);
 }
 
 export function originalPath(
@@ -53,8 +40,7 @@ export function originalPath(
   const [server, ...publication] = unc.slice(2).replace(/\\$/, '').split('\\');
   if (
     !unc.startsWith('\\\\') ||
-    !/^[\p{L}\p{N}_.-]+$/u.test(server) ||
-    !validPart(server) ||
+    !validServer(server) ||
     !publication.length ||
     !publication.every(validPart)
   )
@@ -71,7 +57,7 @@ export function originalPath(
 export async function openFile(
   call: Call,
   { doc_id, what }: { doc_id: number; what: 'file' | 'folder' },
-  publication?: string,
+  publication: string | undefined,
 ) {
   // An older database's display folder can include a stale host. Only path is share-relative.
   const document = await call<{ path: string; file_name: string }>('get_document', {

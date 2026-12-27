@@ -6,9 +6,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { json } from 'node:stream/consumers';
 import { test } from 'node:test';
-import { admin, badInput, coreFailed, notFound } from '../shared/contracts.ts';
+import { admin, badInput, coreFailed, noServer, notFound } from '../shared/contracts.ts';
 import type { Call, Progress } from '../shared/core.ts';
 import { http } from '../shared/http.ts';
+import { save } from '../shared/settings.ts';
 import { keeperApi } from './api.ts';
 
 test('configure on restart and keep a live update independent of the start request', async (t) => {
@@ -91,6 +92,24 @@ test('configure on restart and keep a live update independent of the start reque
   job!.reject(coreFailed);
   await assert.rejects(failed, coreFailed);
   assert.equal((await state()).state, 'failed');
+});
+
+test('open originals from the server of the folder in the settings', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'keeper-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const document = { path: 'docs/setup.exe', file_name: 'setup.exe' };
+  const call: Call = async <T>() => document as T;
+  // Settings are read when the program starts.
+  const open = async () =>
+    keeperApi(home, call).handle('open_file', { doc_id: 1, what: 'file' }, () => {});
+  await assert.rejects(open(), noServer);
+  save(join(home, 'settings.json'), {
+    archive_folders: [home],
+    publish_folder: '\\\\example-host\\updates\\data',
+    spreadsheet: '',
+  });
+  // The folder gave a server; only then is a program refused.
+  await assert.rejects(open(), badInput);
 });
 
 test('expose exactly the keeper tools with their contract hints', async (t) => {
