@@ -343,7 +343,18 @@ fn what_does_not_fit_is_refused_or_made_anew() -> Result<()> {
     fs::write(&pack, &bytes)?;
     expect(again("UPDATE meta SET value = '3' WHERE key = 'model_version'")?, "damaged");
     let version = Folder::new(&folder).newest()?.unwrap();
-    fs::remove_file(folder.join(format!("parts-{}.pack", version.of(version.part("text")?)[0].pack)))?;
+    let pack = folder.join(format!("parts-{}.pack", version.of(version.part("text")?)[0].pack));
+    // One that is there but cannot be read ends the run: it says nothing about what is published.
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        let pointer = fs::read(folder.join(POINTER))?;
+        let taken = fs::File::options().read(true).share_mode(0).open(&pack)?;
+        assert!(again("UPDATE meta SET value = '3' WHERE key = 'model_version'").is_err());
+        assert_eq!(fs::read(folder.join(POINTER))?, pointer);
+        drop(taken);
+    }
+    fs::remove_file(pack)?;
     assert!(again("UPDATE meta SET value = '3' WHERE key = 'model_version'")?.is_some());
     Ok(())
 }
