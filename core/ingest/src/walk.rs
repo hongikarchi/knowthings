@@ -55,8 +55,8 @@ fn stamp(at: std::time::SystemTime) -> String {
 }
 
 /// The type of a file by its name: the extension in lower case, empty without one.
-pub(crate) fn extension(path: &str) -> String {
-    Path::new(path).extension().unwrap_or_default().to_string_lossy().to_lowercase()
+pub(crate) fn extension(path: &Path) -> String {
+    path.extension().unwrap_or_default().to_string_lossy().to_lowercase()
 }
 
 fn slash(path: &Path) -> Result<String> {
@@ -316,6 +316,21 @@ mod tests {
     use super::*;
     use common::layout::DATABASE_SQL;
     use std::fs;
+
+    #[test]
+    fn the_type_of_a_file_is_its_extension_in_lower_case() {
+        for (path, kind) in [
+            ("archive/plan.pdf", "pdf"),
+            ("archive/PLAN.PDF", "pdf"),
+            ("archive/plan.v2.Dwg", "dwg"),
+            ("archive/no.type/plan", ""),
+            ("archive/.pdf", ""),
+            ("archive/plan.", ""),
+        ] {
+            let e = Entry { size: 7, modified: String::new(), project: None };
+            assert_eq!(crate::reuse::key(path, &e), (kind.to_owned(), 7), "{path}");
+        }
+    }
 
     #[test]
     fn project_keys() -> Result<()> {

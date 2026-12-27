@@ -245,7 +245,7 @@ pub(crate) fn run_workers(
     free: fn() -> u64,
     mut accept: impl FnMut(String, Output) -> Result<()>,
 ) -> Result<()> {
-    let (drawings, others): (Vec<_>, Vec<_>) = paths.into_iter().partition(|p| extension(p) == "dwg");
+    let (drawings, others): (Vec<_>, Vec<_>) = paths.into_iter().partition(|p| extension(Path::new(p)) == "dwg");
     let groups = [(true, Mutex::new(drawings.into_iter())), (false, Mutex::new(others.into_iter()))];
     let slots = groups.each_ref().map(|_| std::array::from_fn::<_, 4, _>(|_| Mutex::new(None::<Process>)));
     // Close it. The drawing extractor shares a file for reading only.

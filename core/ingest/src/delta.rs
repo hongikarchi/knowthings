@@ -6,6 +6,7 @@ use anyhow::{Result, ensure};
 use rusqlite::Connection;
 use serde::Serialize;
 
+use crate::reuse::KINDS;
 use crate::walk::{Scan, extension};
 
 #[derive(Default, Serialize)]
@@ -121,12 +122,11 @@ pub fn compare(db: &Connection, scan: &Scan, dry_run: bool, gate: &Mutex<bool>) 
     let mut seconds = 40.;
     let mut readable = 0;
     for path in plan.added.iter().chain(&plan.changed).chain(&plan.retry) {
-        seconds += match extension(path).as_str() {
-            "pdf" | "docx" | "doc" | "hwp" | "hwpx" | "pptx" | "eml" | "xls" | "xlsx" | "dwg" => {
-                readable += 1;
-                0.4 + scan.files[path].size as f64 / 10_000_000.
-            }
-            _ => 0.003,
+        seconds += if KINDS.contains(&extension(Path::new(path)).as_str()) {
+            readable += 1;
+            0.4 + scan.files[path].size as f64 / 10_000_000.
+        } else {
+            0.003
         };
     }
     plan.minutes = (seconds / 60.).ceil() as usize;

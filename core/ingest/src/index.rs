@@ -290,7 +290,7 @@ pub fn insert(
     next: &mut i64,
 ) -> Result<()> {
     let (folder, name) = path.rsplit_once('/').unwrap();
-    let ext = extension(name);
+    let ext = extension(Path::new(name));
     let file = stable_id(path);
     db.prepare_cached("INSERT INTO file VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")?.execute(params![
         file,
@@ -328,7 +328,7 @@ pub fn relocate(db: &Connection, from: &str, to: &str, e: &Entry, analyzer: &Ana
     let old = stable_id(from);
     let file = stable_id(to);
     let (folder, name) = to.rsplit_once('/').unwrap();
-    let ext = extension(name);
+    let ext = extension(Path::new(name));
     db.execute_batch("PRAGMA defer_foreign_keys=ON")?;
     db.execute(
         "UPDATE file SET file_id=?,project_id=?,path=?,folder=?,name=?,extension=?,modified_at=? WHERE file_id=?",
