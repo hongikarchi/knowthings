@@ -38,32 +38,46 @@ pub fn judging_questions(dir: &Path, half: &str) -> Result<Vec<Question>> {
     Ok(qs)
 }
 
-/// Copy groups of the gold documents, from the corpus' ids (sha256 of the file's key, 10 hex).
+/// The working database's documents, and which of them has which of the corpus' ids (sha256 of the
+/// file's key, 10 hex).
 pub struct Gold {
-    group_of_bundle: HashMap<String, i64>,
+    documents: HashMap<i64, Document>,
     doc_of_bundle: HashMap<String, i64>,
+}
+
+struct Document {
+    copy_group: i64,
+    version_group: Option<i64>,
+    project_id: Option<i64>,
 }
 
 impl Gold {
     pub fn load(db: &Path) -> Result<Gold> {
         let c = Connection::open_with_flags(db, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-        let mut st = c.prepare("SELECT f.path, d.copy_group, d.doc_id FROM document d JOIN file f ON f.file_id = d.file_id")?;
-        let mut m = HashMap::new();
-        let mut docs = HashMap::new();
+        let mut st = c.prepare("SELECT f.path, d.doc_id, d.copy_group, d.version_group, d.project_id FROM document d JOIN file f USING (file_id)")?;
+        let (mut documents, mut doc_of_bundle) = (HashMap::new(), HashMap::new());
         let mut rows = st.query([])?;
         while let Some(r) = rows.next()? {
             let path: String = r.get(0)?;
             let key = path.replace('/', "\\");
             let h = Sha256::digest(key.as_bytes());
             let id: String = h.iter().take(5).map(|b| format!("{b:02x}")).collect();
-            docs.insert(id.clone(), r.get(2)?);
-            m.insert(id, r.get(1)?);
+            doc_of_bundle.insert(id, r.get(1)?);
+            documents.insert(r.get(1)?, Document { copy_group: r.get(2)?, version_group: r.get(3)?, project_id: r.get(4)? });
         }
-        Ok(Gold { group_of_bundle: m, doc_of_bundle: docs })
+        Ok(Gold { documents, doc_of_bundle })
+    }
+
+    fn documents(&self, q: &Question) -> Vec<i64> {
+        q.gold_docs.iter().filter_map(|b| self.doc_of_bundle.get(b).copied()).collect()
+    }
+
+    fn copy_group(&self, doc_id: i64) -> i64 {
+        self.documents[&doc_id].copy_group
     }
 
     pub fn groups(&self, q: &Question) -> HashSet<i64> {
-        q.gold_docs.iter().filter_map(|b| self.group_of_bundle.get(b).copied()).collect()
+        self.documents(q).into_iter().map(|d| self.copy_group(d)).collect()
     }
 }
 
@@ -120,7 +134,7 @@ pub fn run(reader: &mut Reader, gold: &Gold, qs: &[Question], budget: usize, ask
         let search_ms = t.elapsed().as_secs_f64() * 1000.0;
         let g = gold.groups(q);
         let answerable = q.kind != "D-unanswerable";
-        let read_groups: HashSet<i64> = r.picked.iter().filter_map(|p| reader.copy_group(p.doc_id)).collect();
+        let read_groups: HashSet<i64> = r.picked.iter().map(|p| gold.copy_group(p.doc_id)).collect();
         let mut row = Row {
             qid: q.qid.clone(),
             kind: q.kind.clone(),
@@ -167,7 +181,7 @@ pub fn run(reader: &mut Reader, gold: &Gold, qs: &[Question], budget: usize, ask
             row.answered = Some(o.answer.is_some());
             row.timed_out = Some(o.timed_out);
             row.found = o.answer.as_ref().map(|x| x.found);
-            row.cited_gold = Some(answerable && o.cited.iter().filter_map(|d| reader.copy_group(*d)).any(|x| g.contains(&x)));
+            row.cited_gold = Some(answerable && o.cited.iter().any(|d| g.contains(&gold.copy_group(*d))));
             row.cited = Some(o.cited.len());
             row.answer_s = Some(o.seconds + extra_s + search_ms / 1000.0);
             row.first_output_s = o.calls.first().and_then(|c| c.first_output_seconds);
@@ -223,12 +237,12 @@ pub struct PassageRow {
 
 /// passages <db> <build> <questions dir> <gold spans tsv> <budget> <out.jsonl>
 pub fn passages(reader: &mut Reader, gold: &Gold, qs: &[Question], spans_file: &Path, budget: usize, out: &Path) -> Result<()> {
-    // gold spans: qid -> (doc_id, copy group, start, end) in characters
-    let mut spans: HashMap<String, Vec<(i64, i64, usize, usize)>> = HashMap::new();
+    // gold spans: qid -> (copy group, start, end) in characters
+    let mut spans: HashMap<String, Vec<(i64, usize, usize)>> = HashMap::new();
     for line in std::fs::read_to_string(spans_file)?.lines() {
         let f: Vec<&str> = line.split('\t').collect();
-        let (Some(&d), Some(&g)) = (gold.doc_of_bundle.get(f[1]), gold.group_of_bundle.get(f[1])) else { continue };
-        spans.entry(f[0].to_string()).or_default().push((d, g, f[2].parse()?, f[3].parse()?));
+        let Some(&d) = gold.doc_of_bundle.get(f[1]) else { continue };
+        spans.entry(f[0].to_string()).or_default().push((gold.copy_group(d), f[2].parse()?, f[3].parse()?));
     }
     reader.settings.reading_budget_chars = budget;
     let mut w = std::fs::File::create(out)?;
@@ -250,14 +264,8 @@ pub fn passages(reader: &mut Reader, gold: &Gold, qs: &[Question], spans_file: &
             gold_passage_rank: None,
             distance: None,
         };
-        let mut read_docs: Vec<i64> = Vec::new();
-        for p in &r.picked {
-            if !read_docs.contains(&p.doc_id) {
-                read_docs.push(p.doc_id);
-            }
-        }
-        for &x in &read_docs {
-            let Some(gx) = reader.copy_group(x) else { continue };
+        for read in r.picked.chunk_by(|a, b| a.document == b.document) {
+            let (x, gx) = (read[0].document, gold.copy_group(read[0].doc_id));
             if !g.contains(&gx) {
                 continue;
             }
@@ -266,10 +274,10 @@ pub fn passages(reader: &mut Reader, gold: &Gold, qs: &[Question], spans_file: &
             let golds: Vec<usize> = pspans
                 .iter()
                 .enumerate()
-                .filter(|(_, (_, a, b))| gs.iter().any(|&(_, sg, s, e)| sg == gx && *a < e && *b > s))
+                .filter(|(_, (_, a, b))| gs.iter().any(|&(sg, s, e)| sg == gx && *a < e && *b > s))
                 .map(|(i, _)| i)
                 .collect();
-            let handed: Vec<usize> = pspans.iter().enumerate().filter(|(_, (id, _, _))| r.picked.iter().any(|p| p.passage_id == *id)).map(|(i, _)| i).collect();
+            let handed: Vec<usize> = pspans.iter().enumerate().filter(|(_, (id, _, _))| r.picked.iter().any(|p| p.passage == *id)).map(|(i, _)| i).collect();
             if golds.iter().any(|i| handed.contains(i)) {
                 row.passage_read = true;
             }
@@ -315,32 +323,28 @@ fn best_rank(groups: impl Iterator<Item = i64>, gold: &HashSet<i64>) -> Option<u
 
 /// recall <db> <build> <questions dir> <out.jsonl>: where the answering documents rank.
 pub fn recall(reader: &mut Reader, gold: &Gold, qs: &[Question], out: &Path) -> Result<()> {
-    let versions: HashMap<i64, i64> = reader
-        .store
-        .catalogue()
-        .prepare("SELECT doc_id, version_group FROM document WHERE version_group IS NOT NULL")?
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-        .collect::<rusqlite::Result<_>>()?;
     let mut w = std::fs::File::create(out)?;
     for q in qs.iter().filter(|q| q.kind != "D-unanswerable") {
         let r = reader.search(&q.q, 2026)?;
         let g = gold.groups(q);
-        let gold_docs: Vec<i64> = q.gold_docs.iter().filter_map(|b| gold.doc_of_bundle.get(b).copied()).collect();
-        let rank = |list: &[i64]| best_rank(list.iter().filter_map(|d| reader.copy_group(*d)), &g);
-        let read: Vec<i64> = r.picked.iter().map(|p| p.doc_id).collect();
-        let gold_versions: HashSet<i64> = gold_docs.iter().filter_map(|d| versions.get(d).copied()).collect();
-        let gold_projects: HashSet<i64> = gold_docs.iter().filter_map(|d| reader.project_id_of(*d)).collect();
+        let gold_docs = gold.documents(q);
+        let rank = |list: &[u32]| -> Result<_> {
+            Ok(best_rank(reader.store.names(list)?.iter().map(|n| gold.copy_group(n.doc_id)), &g))
+        };
+        let read: HashSet<i64> = r.picked.iter().map(|p| p.doc_id).collect();
+        let gold_versions: HashSet<i64> = gold_docs.iter().filter_map(|d| gold.documents[d].version_group).collect();
+        let gold_projects: HashSet<i64> = gold_docs.iter().filter_map(|d| gold.documents[d].project_id).collect();
         let row = RecallRow {
             qid: q.qid.clone(),
             kind: q.kind.clone(),
             project_ref: q.project_ref.clone(),
             gold_in_db: gold_docs.len(),
-            word_rank: rank(&r.word_list),
-            meaning_rank: rank(&r.meaning_list),
-            fused_rank: rank(&r.ranked),
-            in_read: read.iter().filter_map(|d| reader.copy_group(*d)).any(|c| g.contains(&c)),
-            version_read: read.iter().filter_map(|d| versions.get(d).copied()).any(|v| gold_versions.contains(&v)),
-            docs_read: read.iter().collect::<HashSet<_>>().len(),
+            word_rank: rank(&r.word_list)?,
+            meaning_rank: rank(&r.meaning_list)?,
+            fused_rank: rank(&r.ranked)?,
+            in_read: read.iter().any(|d| g.contains(&gold.copy_group(*d))),
+            version_read: read.iter().filter_map(|d| gold.documents[d].version_group).any(|v| gold_versions.contains(&v)),
+            docs_read: read.len(),
             top_project_right: r.top_project.map(|(p, _)| gold_projects.contains(&p)),
             top_project_score: r.top_project.map(|(_, v)| v),
         };

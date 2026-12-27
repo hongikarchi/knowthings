@@ -1,63 +1,77 @@
-//! Where the search takes the archive's data from (ADR-020). Here the working database answers.
-//! Passages are numbered from 0, which is `passage_id` - 1.
+//! Where the search takes the archive's data from (ADR-020): the packed parts (`packed.rs`), or the
+//! working database here.
 
+use std::cmp::Reverse;
+use std::collections::HashMap;
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result, bail};
-use common::layout::{LAYOUT_VERSION, each_length};
-pub use common::lists::Lists;
+use common::layout::{LAYOUT_VERSION, each_length, normalize_alias};
+use common::lists::Lists;
 use common::vectors::{BITS_BYTES, bits_agreement, cosine_bytes, to_bits};
+use parts::codes::keep_nearest;
+use parts::first::{Documents, First};
 use rayon::prelude::*;
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 
 use crate::settings::Settings;
 
 /// What the search asks for. One value stands for one version of the data, from start to end.
+/// Passages, texts, documents and projects go by their numbers in it.
 pub trait Store: Send {
-    /// Projects, files and documents, under the names of `contracts/database.sql`.
-    fn catalogue(&self) -> &Connection;
-
-    fn passage_text(&self, passage_id: i64) -> Result<String>;
-
-    /// The whole text of a document: its passages in order.
-    fn document_text(&self, doc_id: i64) -> Result<String>;
-
-    /// Where a document first holds a passage, in bytes of its text.
-    fn start_byte(&self, doc_id: i64, passage_id: i64) -> Result<usize>;
-
     /// What the search keeps in memory. Asked for once, before anything below.
     fn outline(&mut self) -> Result<Outline>;
 
     /// Where each word stands.
     fn find(&self, words: &[Word]) -> Result<Vec<Found>>;
 
-    /// The passages nearest to the question, best first, with their cosine. `places` says how many
-    /// documents hold each passage; one that no document holds is left out.
-    fn nearest(&self, question: &[f32], places: &[u32], settings: &Settings) -> Result<Vec<(f64, u32)>>;
+    /// The passages nearest to the question. `places` says how many documents hold each passage; one
+    /// that no document holds is left out.
+    fn nearest(&self, question: &[f32], places: &[u32], settings: &Settings) -> Result<Nearest>;
 
     /// The question's cosine with each of the passages.
     fn cosines(&self, question: &[f32], passages: &[u32]) -> Result<Vec<f64>>;
+
+    fn texts(&self, passages: &[u32]) -> Result<Vec<String>>;
+
+    fn names(&self, documents: &[u32]) -> Result<Vec<Name>>;
+
+    /// The basic facts of a project, one a line.
+    fn facts(&self, project: u32) -> Result<String>;
 }
 
 pub struct Outline {
-    /// By document id.
-    pub docs: Vec<Doc>,
-    /// The passages of each text, in order.
-    pub passages: Lists,
-    /// The words of each passage, and those of each document's name, folder and first line.
-    pub passage_words: Vec<u32>,
-    pub document_words: Vec<u32>,
+    pub first: Arc<First>,
+    /// By project id.
+    pub projects: Vec<Project>,
+    /// The version of the analyzer that cut the words.
+    pub analyzer: String,
+    pub read_up_to: String,
 }
 
-pub struct Doc {
+pub struct Project {
+    /// From 1, as documents name it.
+    pub number: u32,
+    pub id: i64,
+    /// The name, and then others that people use.
+    pub names: Vec<String>,
+}
+
+impl Project {
+    /// The first name that a question holds decides, so their order has to be the same everywhere.
+    pub(crate) fn new(number: u32, id: i64, name: String, mut others: Vec<String>) -> Project {
+        others.sort_by_cached_key(|a| normalize_alias(a));
+        others.insert(0, name);
+        Project { number, id, names: others }
+    }
+}
+
+/// What stands in the line in front of a document's passages.
+pub struct Name {
     pub doc_id: i64,
-    pub project_id: Option<i64>,
-    /// 0 when the date is not known.
-    pub year: i32,
-    pub copy_group: i64,
-    /// Its row in `Outline::passages`.
-    pub text: usize,
+    pub file: String,
+    pub date: Option<String>,
 }
 
 /// A word of the question: its form, whether it is looked up among the bigrams, and whether the
@@ -69,19 +83,33 @@ pub struct Word<'a> {
 }
 
 /// How often a word stands in each passage and, but for a bigram, in each document's name, folder
-/// and first line. Both in the order of their ids.
+/// and first line.
 #[derive(Default)]
 pub struct Found {
+    /// In ascending order, each passage once.
     pub passages: Vec<(u32, u32)>,
-    pub documents: Vec<(i64, [u32; 3])>,
+    /// Document, column (0 name, 1 folder, 2 first line) and count.
+    pub documents: Vec<(u32, u8, u32)>,
 }
 
-/// The keeper's database, `contracts/database.sql`.
+/// Cosines with the question.
+pub struct Nearest {
+    /// The nearest, in no order.
+    pub best: Vec<(f64, u32)>,
+    /// All that were read, while a PC has the vectors of only some passages. The others are not
+    /// known, and `cosines` cannot be asked.
+    pub known: Option<HashMap<u32, f64>>,
+}
+
+/// The keeper's database, `contracts/database.sql`. A passage is numbered by its id, from 0, a
+/// document and a project by its place in the order of the ids.
 pub struct WorkingDatabase {
     db: Connection,
     /// One more connection per worker thread, for reads that run side by side.
     pool: Vec<Mutex<Connection>>,
     bits: Vec<u8>,
+    documents: Vec<i64>,
+    projects: Vec<i64>,
 }
 
 fn connect(file: &Path) -> Result<Connection> {
@@ -99,20 +127,20 @@ impl WorkingDatabase {
         if layout.as_deref() != Some(LAYOUT_VERSION) {
             bail!("database layout {layout:?} is not {LAYOUT_VERSION}");
         }
-        Ok(WorkingDatabase { db, pool: Vec::new(), bits: Vec::new() })
+        Ok(WorkingDatabase { db, pool: Vec::new(), bits: Vec::new(), documents: Vec::new(), projects: Vec::new() })
     }
-}
 
-impl Store for WorkingDatabase {
-    fn catalogue(&self) -> &Connection {
+    /// Projects, files and documents, under the names of `contracts/database.sql`.
+    pub fn catalogue(&self) -> &Connection {
         &self.db
     }
 
-    fn passage_text(&self, passage_id: i64) -> Result<String> {
+    pub fn passage_text(&self, passage_id: i64) -> Result<String> {
         Ok(self.db.prepare_cached("SELECT text FROM passage WHERE passage_id = ?1")?.query_row([passage_id], |r| r.get(0))?)
     }
 
-    fn document_text(&self, doc_id: i64) -> Result<String> {
+    /// The whole text of a document: its passages in order.
+    pub fn document_text(&self, doc_id: i64) -> Result<String> {
         self.db
             .query_row(
                 "SELECT (SELECT coalesce(group_concat(p.text, '' ORDER BY start_byte), '')
@@ -125,7 +153,8 @@ impl Store for WorkingDatabase {
             .context("not_found")
     }
 
-    fn start_byte(&self, doc_id: i64, passage_id: i64) -> Result<usize> {
+    /// Where a document first holds a passage, in bytes of its text.
+    pub fn start_byte(&self, doc_id: i64, passage_id: i64) -> Result<usize> {
         Ok(self
             .db
             .prepare_cached(
@@ -134,46 +163,61 @@ impl Store for WorkingDatabase {
             )?
             .query_row([doc_id, passage_id], |r| r.get(0))?)
     }
+}
 
+impl Store for WorkingDatabase {
     fn outline(&mut self) -> Result<Outline> {
         let db = &self.db;
+        let fact = |key: &str| -> Result<String> {
+            Ok(db.query_row("SELECT value FROM meta WHERE key = ?1", [key], |r| r.get(0)).optional()?.unwrap_or_default())
+        };
+        let mut projects = Vec::new();
+        let mut names = db.prepare("SELECT project_id, name FROM project ORDER BY project_id")?;
+        let mut aliases = db.prepare("SELECT alias_written FROM project_alias WHERE project_id = ?1 AND source = 'names_v1'")?;
+        for (number, row) in (1..).zip(names.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?) {
+            let (id, name) = row?;
+            let others = aliases.query_map([id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+            projects.push(Project::new(number, id, name, others));
+        }
+        self.projects = projects.iter().map(|p| p.id).collect();
+
         // texts and the passages they hold
         let places: Vec<(i64, u32)> = db
             .prepare("SELECT text_id, passage_id - 1 FROM passage_place ORDER BY text_id, start_byte")?
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<rusqlite::Result<_>>()?;
         let count: usize = db.query_row("SELECT coalesce(max(passage_id), 0) FROM passage", [], |r| r.get(0))?;
-        let text_ids: Vec<i64> = places.chunk_by(|a, b| a.0 == b.0).map(|c| c[0].0).collect();
-        let pairs = places
-            .chunk_by(|a, b| a.0 == b.0)
-            .enumerate()
-            .flat_map(|(t, c)| c.iter().map(move |&(_, p)| (t as u32, p)));
-        let passages = Lists::new(text_ids.len(), pairs);
-        drop(places);
+        let (mut text_ids, mut texts) = (Vec::new(), Lists::default());
+        for text in places.chunk_by(|a, b| a.0 == b.0) {
+            text_ids.push(text[0].0);
+            texts.push(text.iter().map(|t| t.1));
+        }
 
         // documents with a text
-        let mut docs: Vec<Doc> = Vec::new();
+        let (mut documents, mut groups) = (Documents::default(), Vec::new());
+        self.documents.clear();
         {
             let mut st = db.prepare("SELECT doc_id, project_id, date, copy_group, text_id FROM document ORDER BY doc_id")?;
             let mut rows = st.query([])?;
             while let Some(r) = rows.next()? {
                 let Ok(text) = text_ids.binary_search(&r.get(4)?) else { continue };
-                let date: Option<String> = r.get(2)?;
-                docs.push(Doc {
-                    doc_id: r.get(0)?,
-                    project_id: r.get(1)?,
-                    year: date.as_deref().and_then(|d| d.get(..4)).and_then(|y| y.parse().ok()).unwrap_or(0),
-                    copy_group: r.get(3)?,
-                    text,
-                });
+                let (id, project, date): (i64, Option<i64>, Option<String>) = (r.get(0)?, r.get(1)?, r.get(2)?);
+                documents.text.push(text as u32);
+                documents.project.push(project.and_then(|p| self.projects.binary_search(&p).ok()).map_or(0, |p| p as u32 + 1));
+                documents.year.push(date.as_deref().and_then(|d| d.get(..4)).and_then(|y| y.parse().ok()).unwrap_or(0));
+                documents.order.push((id >> 37) as u16);
+                documents.live.push(true);
+                groups.push(r.get::<_, i64>(3)?);
+                self.documents.push(id);
             }
         }
-        let mut passage_words = vec![0u32; count];
-        each_length(db, "passage_index", |id, n| passage_words[id as usize - 1] = n)?;
-        let mut document_words = vec![0u32; docs.len()];
+        let mut leaders = HashMap::new();
+        documents.copy = groups.iter().zip(0..).map(|(group, d)| *leaders.entry(group).or_insert(d)).collect();
+        let (mut words, mut names_words) = (vec![0u16; count], vec![0u32; self.documents.len()]);
+        each_length(db, "passage_index", |id, n| words[id as usize - 1] = n.min(65535) as u16)?;
         each_length(db, "document_index", |id, n| {
-            if let Ok(i) = docs.binary_search_by_key(&id, |d| d.doc_id) {
-                document_words[i] = n;
+            if let Ok(i) = self.documents.binary_search(&id) {
+                names_words[i] = n;
             }
         })?;
 
@@ -197,11 +241,12 @@ impl Store for WorkingDatabase {
                 Ok(Mutex::new(db))
             })
             .collect::<Result<_>>()?;
-        Ok(Outline { docs, passages, passage_words, document_words })
+        let first = First { words, texts, documents, names_words, ..First::default() };
+        Ok(Outline { first: Arc::new(first), projects, analyzer: fact("analyzer_version")?, read_up_to: fact("read_up_to")? })
     }
 
     fn find(&self, words: &[Word]) -> Result<Vec<Found>> {
-        let pool = &self.pool;
+        let (pool, documents) = (&self.pool, &self.documents);
         words
             .par_iter()
             .map(|word| -> Result<Found> {
@@ -210,7 +255,10 @@ impl Store for WorkingDatabase {
                 let column = if word.bigram { "body_bigrams" } else { "body" };
                 each_word(&db, "passage_words", word.form, |id, c| {
                     if c == column {
-                        count_in(&mut found.passages, id as u32 - 1, |n| *n += 1);
+                        match found.passages.last_mut() {
+                            Some(last) if last.0 == id as u32 - 1 => last.1 += 1,
+                            _ => found.passages.push((id as u32 - 1, 1)),
+                        }
                     }
                 })?;
                 if !word.bigram {
@@ -220,7 +268,12 @@ impl Store for WorkingDatabase {
                             "folder_path" => 1,
                             _ => 2,
                         };
-                        count_in(&mut found.documents, id, |n| n[column] += 1);
+                        if let Ok(d) = documents.binary_search(&id) {
+                            match found.documents.last_mut() {
+                                Some(last) if (last.0, last.1) == (d as u32, column) => last.2 += 1,
+                                _ => found.documents.push((d as u32, column, 1)),
+                            }
+                        }
                     })?;
                 }
                 Ok(found)
@@ -228,22 +281,21 @@ impl Store for WorkingDatabase {
             .collect()
     }
 
-    fn nearest(&self, question: &[f32], places: &[u32], settings: &Settings) -> Result<Vec<(f64, u32)>> {
+    fn nearest(&self, question: &[f32], places: &[u32], settings: &Settings) -> Result<Nearest> {
         let bits = to_bits(question);
-        let mut agree: Vec<(u32, u32)> = self
+        let mut agree: Vec<((u32, Reverse<usize>), ())> = self
             .bits
             .par_chunks_exact(BITS_BYTES)
             .zip(places)
             .enumerate()
             .filter(|(_, (_, places))| **places > 0)
-            .map(|(p, (b, _))| (bits_agreement(&bits, b), p as u32))
+            .map(|(p, (b, _))| ((bits_agreement(&bits, b), Reverse(p)), ()))
             .collect();
-        keep_first(&mut agree, settings.bits_candidates, |a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
-        let near: Vec<u32> = agree.into_iter().map(|(_, p)| p).collect();
-        let mut cos: Vec<(f64, u32)> = self.cosines(question, &near)?.into_iter().zip(near).collect();
-        cos.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        cos.truncate(settings.meaning_passages);
-        Ok(cos)
+        keep_nearest(&mut agree, settings.bits_candidates);
+        let near: Vec<u32> = agree.into_iter().map(|((_, Reverse(p)), _)| p as u32).collect();
+        let mut best: Vec<(f64, u32)> = self.cosines(question, &near)?.into_iter().zip(near).collect();
+        keep_nearest(&mut best, settings.meaning_passages);
+        Ok(Nearest { best, known: None })
     }
 
     fn cosines(&self, question: &[f32], passages: &[u32]) -> Result<Vec<f64>> {
@@ -261,14 +313,25 @@ impl Store for WorkingDatabase {
             .collect::<Result<_>>()?;
         Ok(parts.concat())
     }
-}
 
-/// Counts one more at `id`, which is the last one counted or a new one after it.
-fn count_in<I: PartialEq, N: Default>(counts: &mut Vec<(I, N)>, id: I, add: impl FnOnce(&mut N)) {
-    if counts.last().is_none_or(|last| last.0 != id) {
-        counts.push((id, N::default()));
+    fn texts(&self, passages: &[u32]) -> Result<Vec<String>> {
+        passages.iter().map(|&p| self.passage_text(p as i64 + 1)).collect()
     }
-    add(&mut counts.last_mut().unwrap().1);
+
+    fn names(&self, documents: &[u32]) -> Result<Vec<Name>> {
+        let mut st = self.db.prepare_cached("SELECT f.name, d.date FROM document d JOIN file f USING (file_id) WHERE d.doc_id = ?1")?;
+        let name = |&d: &u32| {
+            let doc_id = self.documents[d as usize];
+            Ok(st.query_row([doc_id], |r| Ok(Name { doc_id, file: r.get(0)?, date: r.get(1)? }))?)
+        };
+        documents.iter().map(name).collect()
+    }
+
+    fn facts(&self, project: u32) -> Result<String> {
+        let mut st = self.db.prepare("SELECT field || ': ' || text FROM card WHERE project_id = ?1 ORDER BY card_id")?;
+        let facts = st.query_map([self.projects[project as usize - 1]], |r| r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
+        Ok(facts.join("\n"))
+    }
 }
 
 /// Every place of a word in a word index: row id and column, in row order.
@@ -279,12 +342,4 @@ pub(crate) fn each_word(db: &Connection, table: &str, word: &str, mut take: impl
         take(r.get(0)?, r.get_ref(1)?.as_str()?);
     }
     Ok(())
-}
-
-/// Keeps the first `k` in the given order, themselves in no order.
-pub fn keep_first<T>(v: &mut Vec<T>, k: usize, order: impl FnMut(&T, &T) -> std::cmp::Ordering) {
-    if k < v.len() {
-        v.select_nth_unstable_by(k, order);
-        v.truncate(k);
-    }
 }

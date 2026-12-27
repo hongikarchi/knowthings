@@ -7,7 +7,7 @@ use anyhow::{Context, Result, ensure};
 use search::{
     reader::{Reader, SearchResult},
     settings::Settings,
-    store::{Store, WorkingDatabase},
+    store::WorkingDatabase,
 };
 use serde_json::{Value, json};
 use session::{Limit, Session};
@@ -57,10 +57,11 @@ impl Database {
     }
     fn search(&self, question: &str, terms: &[String]) -> Result<(SearchResult, Value)> {
         let mut reader = self.reader.lock().unwrap();
+        let store = self.store()?;
         let year = "SELECT CAST(strftime('%Y','now','localtime') AS INTEGER)";
-        let year = reader.store.catalogue().query_row(year, [], |r| r.get(0))?;
+        let year = store.catalogue().query_row(year, [], |r| r.get(0))?;
         let result = reader.search_wider(question, terms, year)?;
-        let out = catalog::ranked(&*reader.store, &self.version, &result, &reader.read_up_to)?;
+        let out = catalog::ranked(&store, &self.version, &result, &reader.read_up_to)?;
         Ok((result, out))
     }
 }

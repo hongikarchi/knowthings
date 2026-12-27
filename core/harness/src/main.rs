@@ -6,12 +6,15 @@ mod report;
 mod small_model;
 
 use std::io::Write;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use common::model::{Device, Model};
+use parts::store::{Store, View};
+use search::packed::Packed;
 use sha2::{Digest, Sha256};
 
 fn main() -> Result<()> {
@@ -29,6 +32,7 @@ fn main() -> Result<()> {
         "vector-check" => vector_check(&args[1..]),
         "small-model" => small_model::make(&args[1..]),
         "parts" => make_parts(&args[1..]),
+        "receive" => receive(&args[1..]),
         _ => bail!("unknown command {cmd}"),
     }
 }
@@ -97,11 +101,62 @@ fn make_parts(a: &[String]) -> Result<()> {
     Ok(())
 }
 
-/// Opens the reader on the database with the files under `data\build`.
-fn open_reader(db: &str, build: &str) -> Result<search::reader::Reader> {
+/// receive <folder> <home>: receives the parts published in a folder as a reader's PC does.
+fn receive(a: &[String]) -> Result<()> {
+    let (start, store) = (Instant::now(), Store::open(&PathBuf::from(&a[1]))?);
+    let mut told = 0;
+    let version = store.follow(&PathBuf::from(&a[0]), |p| {
+        let seconds = start.elapsed().as_secs();
+        if seconds >= told {
+            eprintln!("{seconds} s: {} of {} MB left", p.left / 1_000_000, p.total / 1_000_000);
+            told = seconds + 5;
+        }
+    })?;
+    println!("version {} received in {:.1} s", version.pointer.version, start.elapsed().as_secs_f64());
+    Ok(())
+}
+
+/// The working database of `<data>`: `<db>`, `<db>|<home>` or `<db>|<home>|<folder>|<part>`. With a
+/// home, that is a PC's folder of received parts, the search reads those, and the database only says
+/// what is right. With the folder they are published in, the copy stops once the part has arrived,
+/// and the search reads the rest from there.
+fn database(data: &str) -> PathBuf {
+    data.split('|').next().unwrap().into()
+}
+
+/// Receives the parts up to one, and then stops the copy.
+fn receive_until(store: &Arc<Store>, folder: &str, part: &str) -> Result<()> {
+    struct Arrived;
+    // the copy knows no other end than its last block or a failure
+    let stop = |_| {
+        let view = View::new(store.clone(), store.current().unwrap());
+        if view.version().part(part).is_ok_and(|p| view.holds(p)) {
+            resume_unwind(Box::new(Arrived));
+        }
+    };
+    match catch_unwind(AssertUnwindSafe(|| store.follow(&PathBuf::from(folder), stop))) {
+        Ok(done) => done.map(|_| ()),
+        Err(why) if why.is::<Arrived>() => Ok(()),
+        Err(why) => resume_unwind(why),
+    }
+}
+
+/// Opens the reader on `<data>` with the files under `data\build`.
+fn open_reader(data: &str, build: &str) -> Result<search::reader::Reader> {
     let b = PathBuf::from(build);
+    let store: Box<dyn search::store::Store> = match data.split('|').collect::<Vec<_>>()[..] {
+        [_, home, ref copy @ ..] => {
+            let store = Store::open(&PathBuf::from(home))?;
+            if let [folder, part] = copy {
+                receive_until(&store, folder, part)?;
+            }
+            let version = store.current().context("no parts received")?;
+            Box::new(Packed::open(View::new(store, version))?)
+        }
+        _ => Box::new(search::store::WorkingDatabase::open(&database(data))?),
+    };
     search::reader::Reader::open(
-        Box::new(search::store::WorkingDatabase::open(&PathBuf::from(db))?),
+        store,
         &b.join("kiwi"),
         &b.join("model").join("bge-m3-int8.onnx"),
         &b.join("model").join("tokenizer.json"),
@@ -112,10 +167,10 @@ fn open_reader(db: &str, build: &str) -> Result<search::reader::Reader> {
     )
 }
 
-/// judge <db> <build dir> <questions dir> <budget> <none|codex|claude|both> <out.jsonl> [half] [first n]
+/// judge <data> <build dir> <questions dir> <budget> <none|codex|claude|both> <out.jsonl> [half] [first n]
 fn judge_cmd(a: &[String]) -> Result<()> {
     let mut reader = open_reader(&a[0], &a[1])?;
-    let gold = judge::Gold::load(&PathBuf::from(&a[0]))?;
+    let gold = judge::Gold::load(&database(&a[0]))?;
     let half = a.get(6).map(String::as_str).unwrap_or("judging");
     let mut qs = judge::judging_questions(&PathBuf::from(&a[2]), half)?;
     if let Some(n) = a.get(7) {
@@ -127,7 +182,7 @@ fn judge_cmd(a: &[String]) -> Result<()> {
     judge::run(&mut reader, &gold, &qs, a[3].parse()?, asker.as_ref(), a[4].ends_with("+retry"), &PathBuf::from(&a[5]), limit)
 }
 
-/// results <db> <build dir> <questions dir> <out.jsonl>: what the search gives for every made
+/// results <data> <build dir> <questions dir> <out.jsonl>: what the search gives for every made
 /// question, whole, to compare two programs or two forms of the data. No AI call.
 fn results(a: &[String]) -> Result<()> {
     let mut reader = open_reader(&a[0], &a[1])?;
@@ -135,13 +190,19 @@ fn results(a: &[String]) -> Result<()> {
     for half in ["tuning", "judging"] {
         for q in judge::judging_questions(&PathBuf::from(&a[2]), half)? {
             let result = reader.search(&q.q, 2026)?;
-            writeln!(out, "{}", serde_json::json!({"qid": q.qid, "result": result}))?;
+            let mut line = serde_json::json!({"qid": q.qid, "result": result});
+            // numbers mean something in their own data only
+            for (list, numbers) in [("ranked", &result.ranked), ("word_list", &result.word_list), ("meaning_list", &result.meaning_list)] {
+                let names = reader.store.names(numbers)?;
+                line["result"][list] = names.iter().map(|n| n.doc_id).collect::<Vec<_>>().into();
+            }
+            writeln!(out, "{line}")?;
         }
     }
     Ok(())
 }
 
-/// ask <db> <build dir> <program> <question>: one question end to end, printed as JSON
+/// ask <data> <build dir> <program> <question>: one question end to end, printed as JSON
 fn ask(a: &[String]) -> Result<()> {
     let mut reader = open_reader(&a[0], &a[1])?;
     let r = reader.search(&a[3], 2026)?;
@@ -182,18 +243,18 @@ fn vector_check(a: &[String]) -> Result<()> {
     Ok(())
 }
 
-/// passages <db> <build dir> <questions dir> <gold spans tsv> <budget> <out.jsonl>
+/// passages <data> <build dir> <questions dir> <gold spans tsv> <budget> <out.jsonl>
 fn passages_cmd(a: &[String]) -> Result<()> {
     let mut reader = open_reader(&a[0], &a[1])?;
-    let gold = judge::Gold::load(&PathBuf::from(&a[0]))?;
+    let gold = judge::Gold::load(&database(&a[0]))?;
     let qs = judge::judging_questions(&PathBuf::from(&a[2]), "judging")?;
     judge::passages(&mut reader, &gold, &qs, &PathBuf::from(&a[3]), a[4].parse()?, &PathBuf::from(&a[5]))
 }
 
-/// recall <db> <build dir> <questions dir> <out.jsonl>
+/// recall <data> <build dir> <questions dir> <out.jsonl>
 fn recall_cmd(a: &[String]) -> Result<()> {
     let mut reader = open_reader(&a[0], &a[1])?;
-    let gold = judge::Gold::load(&PathBuf::from(&a[0]))?;
+    let gold = judge::Gold::load(&database(&a[0]))?;
     let qs = judge::judging_questions(&PathBuf::from(&a[2]), "judging")?;
     judge::recall(&mut reader, &gold, &qs, &PathBuf::from(&a[3]))
 }

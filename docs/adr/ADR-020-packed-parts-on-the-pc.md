@@ -71,6 +71,7 @@ Settled while building:
 
 - **The numbers have no store of their own.** The publisher reads the version it published last and compares its texts with the working database by hash. An assignment that could be lost or belong to another version does not exist.
 - **Equal scores are decided by the document's id**, today's rule. Its top 16 bits are therefore in the first part (1.1 MB). Without them the order of equal documents would depend on when they arrived, and layers would not rank like parts made anew.
+- **A cut keeps equal scores together.** Where the search keeps the best 3,000 passages by words or the best 1,000 by meaning, every passage as good as the last of them stays in. A cut to the exact number would let the passages' numbers decide, and layers would not rank like parts made anew.
 - **The times of going through the vectors, 31 and 76 ms, were measured with a program compiled for AVX2.** The released program is compiled for every PC, and would take about 51 ms with 4 threads. So both scores exist twice, and the program takes the AVX2 one when the processor has it. A test holds both to the same numbers, to the last bit.
 - **Nothing the tools show is lost for files that were not read.** Name and reason alone would take 8.6 MB for 1,722,553 files, everything 13.7 MB. Only fractions of a second of the time a file was changed are gone.
 
@@ -94,6 +95,21 @@ Search only, no AI calls. A question counts when the document that answers it is
 - 2 bit is not worse than the fine vectors. The gain is no reason to expect more: several forms were compared on the same questions, and without drawings the interval includes zero (-0.6 to +3.0).
 - On the published data alone (366 questions, 844,804 passages) all short forms looked equal: fine 325, 2 bit 327, 1 bit 326, words only 284. Only the larger archive tells them apart.
 - **The larger archive itself costs more than any choice here.** With only today's documents switched on in the same file, #67 finds 321 of the 361; with all of them today's way finds 294. Leaving drawings out brings back 6 of those 27. This is not solved by this record.
+
+### Built, 2026-12-28
+
+The parts of the whole archive of that day (552,470 documents, 5,299,761 passages) and the reader's own search over them, with half of the cores of the keeper's PC. The word lists, the project, its facts and the warning of a weak match are those of today's search on 406 of 406 made questions. Every passage, document and name is byte for byte that of the working database. 366 questions have an answer in the archive:
+
+| On the PC | Found | Lost, won against today | From the 100 nearest passages by fine vectors, among its own 100 |
+|---|---|---|---|
+| Working database (today) | 294 (80.3%) | – | 93% |
+| **All parts** | **295 (80.6%)** | **3, 4** | **75%** |
+| Up to `scale`: the high bits alone, texts from the server | 290 (79.2%) | 9, 5 | not measured |
+| Only `first`: 96 groups, the rest from the server | 286 (78.1%) | 15, 7 | not measured |
+
+- **The parts are not worse than today, and not better either.** The 301 to 304 above were partly luck: 2 bits cannot know more than the fine vectors, and those found 297 there when every passage was compared. The built codes are as exact as the throwaway ones, which had 76% of the 100 nearest and the same error (0.0095).
+- A question takes 146 ms at the median instead of 595. Going through the vectors takes 36 ms of it with 4 threads and 92 with 1, the second score included. The parts open in 0.1 s.
+- A PC receives 2.38 GB. The groups take another 1.40 GB on the server. Making everything anew takes the keeper 10 minutes and 2.6 GB of memory.
 
 ## Size
 

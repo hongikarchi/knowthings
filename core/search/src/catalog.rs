@@ -2,7 +2,7 @@
 
 use anyhow::{Context, Result, bail, ensure};
 use rusqlite::{Connection, OptionalExtension, Params, params};
-use search::{question::nospace, reader::SearchResult, store::Store};
+use search::{question::nospace, reader::SearchResult, store::WorkingDatabase};
 use serde_json::{Value, json};
 
 fn rows(db: &Connection, sql: &str, args: impl Params) -> Result<Vec<Value>> {
@@ -15,7 +15,7 @@ fn one(db: &Connection, sql: &str, args: impl Params) -> Result<Value> {
     rows(db, sql, args)?.pop().context("not_found")
 }
 
-pub fn query(store: &dyn Store, version: &str, op: &str, input: &Value) -> Result<Value> {
+pub fn query(store: &WorkingDatabase, version: &str, op: &str, input: &Value) -> Result<Value> {
     let db = store.catalogue();
     let id = |k: &str| input[k].as_i64().context("bad_input");
     match op {
@@ -84,7 +84,7 @@ fn copies(db: &Connection, doc_id: i64) -> Result<Value> {
     )
 }
 
-fn document(store: &dyn Store, version: &str, doc_id: i64, input: &Value) -> Result<Value> {
+fn document(store: &WorkingDatabase, version: &str, doc_id: i64, input: &Value) -> Result<Value> {
     let db = store.catalogue();
     if let Some(v) = input.get("database_version") {
         ensure!(v == version, "not_found");
@@ -222,7 +222,7 @@ fn files(db: &Connection, version: &str, project_id: i64, input: &Value) -> Resu
     Ok(json!({"files": files, "next_cursor": next}))
 }
 
-pub fn ranked(store: &dyn Store, version: &str, result: &SearchResult, read_up_to: &str) -> Result<Value> {
+pub fn ranked(store: &WorkingDatabase, version: &str, result: &SearchResult, read_up_to: &str) -> Result<Value> {
     let db = store.catalogue();
     let mut documents = Vec::new();
     for group in result.picked.chunk_by(|a, b| a.doc_id == b.doc_id) {
@@ -234,8 +234,9 @@ pub fn ranked(store: &dyn Store, version: &str, result: &SearchResult, read_up_t
         let passages = group
             .iter()
             .map(|p| {
-                let text = store.passage_text(p.passage_id)?;
-                let start = store.start_byte(id, p.passage_id)?;
+                let passage_id = p.passage as i64 + 1;
+                let text = store.passage_text(passage_id)?;
+                let start = store.start_byte(id, passage_id)?;
                 Ok(json!({"start_byte": start, "byte_length": text.len(), "text": text}))
             })
             .collect::<Result<Vec<_>>>()?;
@@ -261,7 +262,6 @@ pub fn ranked(store: &dyn Store, version: &str, result: &SearchResult, read_up_t
 #[cfg(test)]
 mod tests {
     use super::*;
-    use search::store::WorkingDatabase;
 
     fn sample() -> Result<WorkingDatabase> {
         let db = Connection::open_in_memory()?;

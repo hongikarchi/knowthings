@@ -1,52 +1,53 @@
 //! Steps 1 to 7 of SPEC "Answering a question" (formulas: ADR-005; values: `settings.json`).
 
+use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 use std::time::Instant;
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Result, bail, ensure};
 use common::analyzer::Analyzer;
+use common::lists::Lists;
 use common::model::{DIMS, Device, Model};
+use parts::codes::keep_nearest;
+use parts::first::First;
 use rayon::prelude::*;
 use regex::Regex;
 use serde::Serialize;
 
 use crate::question::{nospace, years};
 use crate::settings::Settings;
-use crate::store::{Doc, Found, Lists, Store, Word, keep_first};
+use crate::store::{Found, Nearest, Store, Word};
 
 static NAME_SEP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\-_/\.]+").unwrap());
 
+/// Documents whose names and passages are asked for at once. More than one round is seldom needed.
+const DOCUMENTS_AT_ONCE: usize = 64;
+
 struct Project {
+    number: u32,
     id: i64,
     name: String,
-    facts: String,
     terms: HashSet<String>,
     strings: Vec<String>,
 }
 
-/// What the reader opens once at start.
+/// What the reader opens once at start. Passages, texts and documents go by their numbers.
 pub struct Reader {
     pub store: Box<dyn Store>,
     analyzer: Analyzer,
     model: Model,
-    /// The passages of a text in order, the texts of a passage, the documents of a text. Passages
-    /// are numbered from 0 here (passage_id - 1), texts and documents by their place in memory.
-    passages: Lists,
+    first: Arc<First>,
+    /// The texts of a passage, and the live documents of a text.
     texts: Lists,
     copies: Lists,
-    /// Words of a passage, and how many documents' places hold it (0 for a gap in the ids).
-    p_words: Vec<u32>,
+    /// How many documents hold a passage.
     p_places: Vec<u32>,
     /// Words of a document: its name, folder and first line, and those of its passages.
     d_words: Vec<u32>,
-    /// By document id.
-    docs: Vec<Doc>,
-    doc_ix: HashMap<i64, usize>,
+    /// By project id.
     projects: Vec<Project>,
-    /// By project id: its place in `projects`.
-    project_ix: HashMap<i64, usize>,
     name_idf: HashMap<String, f64>,
     pub settings: Settings,
     pub read_up_to: String,
@@ -56,7 +57,8 @@ pub struct Reader {
 #[derive(Debug, Clone, Serialize)]
 pub struct Picked {
     pub doc_id: i64,
-    pub passage_id: i64,
+    pub document: u32,
+    pub passage: u32,
     /// Its place in the document, counted in passages from 0.
     pub position: usize,
     pub text: String,
@@ -83,55 +85,41 @@ pub struct SearchResult {
     /// ADR-005's warning to the answer call. Never a ranking filter.
     pub weak_match: bool,
     /// Documents in the fused order, copies shown once.
-    pub ranked: Vec<i64>,
+    pub ranked: Vec<u32>,
     /// Passages handed to the AI, in reading order.
     pub picked: Vec<Picked>,
+    /// By document id: the line in front of its passages.
+    pub headers: HashMap<i64, String>,
     /// Characters the AI reads: passages with their header lines, and project facts.
     pub chars: usize,
     /// The project the question names, with its facts, when step 2 finds one.
     pub project_facts: Option<String>,
     /// The word list and the meaning list before fusion (documents, copies shown once), and the
     /// project step's best project with its score: kept for diagnosis.
-    pub word_list: Vec<i64>,
-    pub meaning_list: Vec<i64>,
+    pub word_list: Vec<u32>,
+    pub meaning_list: Vec<u32>,
     pub top_project: Option<(i64, f64)>,
-    /// For each document read, its next best passages not handed over (for the AI's one request for more).
-    pub next: HashMap<i64, Vec<i64>>,
+    /// By document id: its next best passages not handed over (for the AI's one request for more).
+    pub next: HashMap<i64, Vec<u32>>,
     pub timings: Timings,
 }
 
 impl Reader {
     pub fn open(mut store: Box<dyn Store>, kiwi_dir: &Path, model_file: &Path, tokenizer_file: &Path, settings: Settings) -> Result<Reader> {
-        let db = store.catalogue();
-        let meta: HashMap<String, String> = db
-            .prepare("SELECT key, value FROM meta")?
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-            .collect::<rusqlite::Result<_>>()?;
+        let outline = store.outline()?;
         let analyzer = Analyzer::load(kiwi_dir)?;
-        if meta.get("analyzer_version").map(String::as_str) != Some(analyzer.version()) {
-            bail!("database was built with Kiwi {:?}, this reader has {}", meta.get("analyzer_version"), analyzer.version());
+        if outline.analyzer != analyzer.version() {
+            bail!("database was built with Kiwi {}, this reader has {}", outline.analyzer, analyzer.version());
         }
         let model = Model::load(model_file, tokenizer_file, 4, Device::Cpu)?;
 
-        // projects, their names for step 2, and their facts for step 7
-        let mut projects = Vec::new();
-        let mut project_ix = HashMap::new();
-        {
-            let mut st = db.prepare("SELECT project_id, name FROM project ORDER BY project_id")?;
-            let rows: Vec<(i64, String)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
-            for (id, name) in rows {
-                let mut names = vec![name.clone()];
-                let mut a = db.prepare_cached("SELECT alias_written FROM project_alias WHERE project_id = ?1 AND source = 'names_v1'")?;
-                names.extend(a.query_map([id], |r| r.get::<_, String>(0))?.filter_map(|x| x.ok()));
-                let joined = names.join(" / ");
-                let terms = analyzer.terms(&NAME_SEP.replace_all(&joined, " "))?.into_iter().map(|t| t.form).collect();
-                let strings = names.iter().map(|n| nospace(n)).filter(|s| s.chars().count() >= 3).collect();
-                let mut c = db.prepare_cached("SELECT field, text FROM card WHERE project_id = ?1 ORDER BY card_id")?;
-                let facts: Vec<String> = c.query_map([id], |r| Ok(format!("{}: {}", r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?.filter_map(|x| x.ok()).collect();
-                project_ix.insert(id, projects.len());
-                projects.push(Project { id, name, facts: facts.join("\n"), terms, strings });
-            }
-        }
+        // the names of the projects for step 2
+        let project = |mut p: crate::store::Project| -> Result<Project> {
+            let terms = analyzer.terms(&NAME_SEP.replace_all(&p.names.join(" / "), " "))?.into_iter().map(|t| t.form).collect();
+            let strings = p.names.iter().map(|n| nospace(n)).filter(|s| s.chars().count() >= 3).collect();
+            Ok(Project { number: p.number, id: p.id, name: p.names.swap_remove(0), terms, strings })
+        };
+        let projects: Vec<Project> = outline.projects.into_iter().map(project).collect::<Result<_>>()?;
         let n = projects.len() as f64;
         let mut df: HashMap<String, f64> = HashMap::new();
         for p in &projects {
@@ -141,63 +129,39 @@ impl Reader {
         }
         let name_idf = df.into_iter().map(|(t, d)| (t, (1.0 + (n - d + 0.5) / (d + 0.5)).ln())).collect();
 
-        let outline = store.outline()?;
-        let (docs, passages, p_words) = (outline.docs, outline.passages, outline.passage_words);
-        let doc_ix = docs.iter().enumerate().map(|(i, d)| (d.doc_id, i)).collect();
-        let texts = passages.turned(p_words.len());
-        let copies = Lists::new(passages.rows(), docs.iter().enumerate().map(|(i, d)| (d.text as u32, i as u32)));
+        let first = outline.first;
+        let documents = &first.documents;
+        let texts = first.texts.turned(first.words.len());
+        let live = documents.text.iter().zip(0..).filter(|&(_, d)| documents.live[d as usize]);
+        let copies = Lists::new(first.texts.rows(), live.map(|(&t, d)| (t, d)));
 
         // how long each document is, in words, for the word scores
-        let mut p_places = vec![0u32; p_words.len()];
-        let mut t_words = vec![0u32; passages.rows()];
+        let mut p_places = vec![0u32; first.words.len()];
+        let mut t_words = vec![0u32; first.texts.rows()];
         for (t, words) in t_words.iter_mut().enumerate() {
-            for &p in passages.row(t) {
-                *words += p_words[p as usize];
+            for &p in first.texts.row(t) {
+                *words += first.words[p as usize] as u32;
                 p_places[p as usize] += copies.row(t).len() as u32;
             }
         }
-        let d_words = docs.iter().zip(outline.document_words).map(|(d, own)| t_words[d.text] + own).collect();
-        Ok(Reader {
-            store,
-            analyzer,
-            model,
-            passages,
-            texts,
-            copies,
-            p_words,
-            p_places,
-            d_words,
-            docs,
-            doc_ix,
-            projects,
-            project_ix,
-            name_idf,
-            settings,
-            read_up_to: meta.get("read_up_to").cloned().unwrap_or_default(),
-        })
+        let d_words = documents.text.iter().zip(&first.names_words).map(|(&t, own)| t_words[t as usize] + own).collect();
+        Ok(Reader { store, analyzer, model, first, texts, copies, p_places, d_words, projects, name_idf, settings, read_up_to: outline.read_up_to })
     }
 
-    /// The header line in front of a document's passages.
-    pub fn header(&self, doc_id: i64) -> Result<String> {
-        let (name, date): (String, Option<String>) = self
-            .store
-            .catalogue()
-            .prepare_cached("SELECT f.name, d.date FROM document d JOIN file f USING (file_id) WHERE d.doc_id = ?1")?
-            .query_row([doc_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
-        let p = self.project(&self.docs[self.doc_ix[&doc_id]]).map_or("-", |p| p.name.as_str());
-        Ok(format!("[{p}] {name} {}\n", date.as_deref().unwrap_or("-")))
+    /// The whole text of a document.
+    pub fn document_text(&self, document: u32) -> Result<String> {
+        Ok(self.store.texts(self.passages(document))?.concat())
     }
 
-    fn project(&self, d: &Doc) -> Option<&Project> {
-        Some(&self.projects[*self.project_ix.get(&d.project_id?)?])
+    /// The passages of a document in order.
+    fn passages(&self, document: u32) -> &[u32] {
+        self.first.texts.row(self.first.documents.text[document as usize] as usize)
     }
 
-    pub fn project_id_of(&self, doc_id: i64) -> Option<i64> {
-        self.doc_ix.get(&doc_id).and_then(|&i| self.project(&self.docs[i])).map(|p| p.id)
-    }
-
-    pub fn copy_group(&self, doc_id: i64) -> Option<i64> {
-        self.doc_ix.get(&doc_id).map(|&i| self.docs[i].copy_group)
+    /// The order of documents with equal scores.
+    fn before(&self, a: u32, b: u32) -> Ordering {
+        let order = &self.first.documents.order;
+        order[a as usize].cmp(&order[b as usize]).then(a.cmp(&b))
     }
 
     pub fn search(&mut self, question: &str, this_year: i32) -> Result<SearchResult> {
@@ -238,13 +202,17 @@ impl Reader {
                 v
             })
             .collect();
-        let pscore = |d: &Doc| d.project_id.and_then(|p| self.project_ix.get(&p)).map_or(0.0, |&i| ps[i]);
-        let ymatch = |d: &Doc| !ys.is_empty() && ys.contains(&d.year);
+        // by the number that documents name, 0 for none
+        let mut by_number = vec![0.0; 1 + self.projects.iter().map(|p| p.number as usize).max().unwrap_or(0)];
+        self.projects.iter().zip(&ps).for_each(|(p, v)| by_number[p.number as usize] = *v);
+        let documents = &self.first.documents;
+        let pscore = |d: u32| by_number[documents.project[d as usize] as usize];
+        let ymatch = |d: u32| ys.contains(&(documents.year[d as usize] as i32));
         tm.project_ms = ms(t);
 
         // 3. word list
         let t = Instant::now();
-        let mut word: Vec<usize> = Vec::new();
+        let mut word: Vec<u32> = Vec::new();
         let mut pass_lex: Vec<f64> = Vec::new();
         if !u.is_empty() || !g.is_empty() {
             let words: Vec<Word> = u
@@ -255,26 +223,17 @@ impl Reader {
                 .collect();
             let (mut sd, lex) = self.word_scores(&words)?;
             pass_lex = lex;
-            let mut top: Vec<u32> = (0..pass_lex.len() as u32).filter(|&p| pass_lex[p as usize] > 0.0).collect();
-            let by_score = |a: &u32, b: &u32| pass_lex[*b as usize].total_cmp(&pass_lex[*a as usize]).then(a.cmp(b));
-            keep_first(&mut top, s.passage_candidates_words, by_score);
-            for (i, v) in self.best_of_documents(top.iter().map(|&p| (p, pass_lex[p as usize]))) {
-                sd[i] += s.weight_best_passage * v;
+            let mut top: Vec<(f64, u32)> = pass_lex.iter().copied().zip(0..).filter(|(v, _)| *v > 0.0).collect();
+            keep_nearest(&mut top, s.passage_candidates_words);
+            for (d, v) in self.best_of_documents(&top) {
+                sd[d as usize] += s.weight_best_passage * v;
             }
-            let mut scored: Vec<(usize, f64)> = sd
-                .into_iter()
-                .enumerate()
+            let mut scored: Vec<(u32, f64)> = (0..)
+                .zip(sd)
                 .filter(|&(_, v)| v > 0.0)
-                .map(|(i, v)| {
-                    let d = &self.docs[i];
-                    let mut x = v + s.project_lift_words * pscore(d);
-                    if ymatch(d) {
-                        x += s.year_bonus_words;
-                    }
-                    (i, x)
-                })
+                .map(|(d, v)| (d, v + s.project_lift_words * pscore(d) + if ymatch(d) { s.year_bonus_words } else { 0.0 }))
                 .collect();
-            scored.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+            scored.sort_by(|a, b| b.1.total_cmp(&a.1).then(self.before(a.0, b.0)));
             word = self.fold(scored.into_iter().map(|x| x.0), s.word_list_documents);
         }
         tm.words_ms = ms(t);
@@ -284,96 +243,102 @@ impl Reader {
         let qv = question_vector(&mut self.model, question)?;
         tm.embed_ms = ms(t);
         let t = Instant::now();
-        let cos = self.store.nearest(&qv, &self.p_places, &s)?;
-        let mut v: Vec<(f64, usize)> = self
-            .best_of_documents(cos.iter().map(|&(c, p)| (p, c)))
+        let nearest = self.store.nearest(&qv, &self.p_places, &s)?;
+        let mut v: Vec<(f64, u32)> = self
+            .best_of_documents(&nearest.best)
             .into_iter()
-            .map(|(i, c)| {
-                let d = &self.docs[i];
+            .map(|(d, c)| {
                 let mut x = c + s.project_lift_meaning * pscore(d).min(30.0) / 30.0;
                 if ymatch(d) {
                     x += s.year_bonus_meaning_share * s.project_lift_meaning;
                 }
-                (x, i)
+                (x, d)
             })
             .collect();
-        v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        v.sort_by(|a, b| b.0.total_cmp(&a.0).then(self.before(a.1, b.1)));
         let meaning = self.fold(v.into_iter().map(|x| x.1), s.meaning_list_documents);
         tm.meaning_ms = ms(t);
 
         // 5. fuse
-        let mut f: HashMap<usize, f64> = HashMap::new();
+        let mut f: HashMap<u32, f64> = HashMap::new();
         for list in [&word, &meaning] {
             for (r, &d) in list.iter().enumerate() {
                 *f.entry(d).or_default() += 1.0 / (s.fusion_constant + r as f64 + 1.0);
             }
         }
-        let mut fused: Vec<(usize, f64)> = f.into_iter().collect();
-        fused.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        let mut fused: Vec<(u32, f64)> = f.into_iter().collect();
+        fused.sort_by(|a, b| b.1.total_cmp(&a.1).then(self.before(a.0, b.0)));
         let ranked = self.fold(fused.into_iter().map(|x| x.0), usize::MAX);
 
         // 7. pick passages until the reading budget is full
         let t = Instant::now();
-        let mut picked = Vec::new();
-        let mut next: HashMap<i64, Vec<i64>> = HashMap::new();
+        let (mut picked, mut headers, mut next) = (Vec::new(), HashMap::new(), HashMap::new());
         let mut used = 0usize;
         // a passage that several documents share is read once; the others only name that source
-        let mut given: HashSet<i64> = HashSet::new();
-        'docs: for (rank, &di) in ranked.iter().enumerate() {
-            let d = &self.docs[di];
-            let header = self.header(d.doc_id)?.chars().count();
-            let take = if rank < s.first_documents { s.first_documents_passages } else { s.passages_per_document };
-            let ids = self.passages.row(d.text);
-            let order = self.passage_order(di, &qv, &pass_lex)?;
-            let mut first_of_doc = true;
-            let chosen = choose(&order, take, s.neighbours, ids.len());
-            let id = |at: usize| ids[at] as i64 + 1;
-            next.insert(d.doc_id, order.iter().filter(|p| !chosen.contains(p)).take(s.more_passages_per_document).map(|&p| id(p)).collect());
-            for position in chosen {
-                let passage_id = id(position);
-                let text = self.store.passage_text(passage_id)?.trim().to_string();
-                // the header line is counted once per document
-                let read = if given.contains(&passage_id) { same_passage("S00") } else { text.clone() };
-                let n = read.chars().count() + if first_of_doc { header } else { 0 };
-                if used + n > s.reading_budget_chars {
-                    break 'docs;
+        let mut given: HashSet<u32> = HashSet::new();
+        'docs: for (batch, documents) in ranked.chunks(DOCUMENTS_AT_ONCE).enumerate() {
+            let orders = self.passage_orders(documents, &qv, &pass_lex, &nearest)?;
+            let chosen: Vec<Vec<usize>> = (batch * DOCUMENTS_AT_ONCE..)
+                .zip(documents)
+                .zip(&orders)
+                .map(|((rank, &d), order)| {
+                    let take = if rank < s.first_documents { s.first_documents_passages } else { s.passages_per_document };
+                    choose(order, take, s.neighbours, self.passages(d).len())
+                })
+                .collect();
+            let passages = documents.iter().map(|&d| self.passages(d));
+            let wanted: Vec<u32> = passages.zip(&chosen).flat_map(|(passages, at)| at.iter().map(|&i| passages[i])).collect();
+            let mut texts = self.store.texts(&wanted)?.into_iter();
+            for (((&document, order), chosen), name) in documents.iter().zip(&orders).zip(&chosen).zip(self.store.names(documents)?) {
+                let passages = self.passages(document);
+                let project = self.project_of(document).map_or("-", |p| p.name.as_str());
+                let header = format!("[{project}] {} {}\n", name.file, name.date.as_deref().unwrap_or("-"));
+                let mut first_of_doc = true;
+                let more = order.iter().filter(|p| !chosen.contains(p)).take(s.more_passages_per_document);
+                next.insert(name.doc_id, more.map(|&at| passages[at]).collect());
+                for &position in chosen {
+                    let (passage, text) = (passages[position], texts.next().unwrap().trim().to_string());
+                    // the header line is counted once per document
+                    let read = if given.contains(&passage) { same_passage("S00") } else { text.clone() };
+                    let n = read.chars().count() + if first_of_doc { header.chars().count() } else { 0 };
+                    if used + n > s.reading_budget_chars {
+                        break 'docs;
+                    }
+                    used += n;
+                    if first_of_doc {
+                        headers.insert(name.doc_id, header.clone());
+                    }
+                    first_of_doc = false;
+                    given.insert(passage);
+                    picked.push(Picked { doc_id: name.doc_id, document, passage, position, text });
                 }
-                used += n;
-                first_of_doc = false;
-                given.insert(passage_id);
-                picked.push(Picked { doc_id: d.doc_id, passage_id, position, text });
             }
         }
+        next.retain(|d, _| headers.contains_key(d));
         let top = ps.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1));
-        let project_facts = top.filter(|(_, v)| **v >= s.project_facts_min_score).map(|(i, _)| {
-            let p = &self.projects[i];
-            format!("[{}]\n{}", p.name, p.facts)
-        });
+        let project_facts = match top.filter(|(_, v)| **v >= s.project_facts_min_score).map(|(i, _)| &self.projects[i]) {
+            Some(p) => Some(format!("[{}]\n{}", p.name, self.store.facts(p.number)?)),
+            None => None,
+        };
         if let Some(f) = &project_facts {
             used += f.chars().count();
         }
-        next.retain(|d, _| picked.iter().any(|p| p.doc_id == *d));
         tm.pick_ms = ms(t);
         tm.total_ms = ms(t0);
-        let ids = |v: &[usize]| v.iter().map(|&i| self.docs[i].doc_id).collect::<Vec<_>>();
         let top_project = top.map(|(i, v)| (self.projects[i].id, *v));
-        let weak_match = pass_lex.iter().all(|&v| v < 21.5) && cos.iter().all(|&(v, _)| v < 0.54);
-        Ok(SearchResult { weak_match, ranked: ids(&ranked), picked, next, chars: used, project_facts, word_list: ids(&word), meaning_list: ids(&meaning), top_project, timings: tm })
+        let weak_match = pass_lex.iter().all(|&v| v < 21.5) && nearest.best.iter().all(|&(v, _)| v < 0.54);
+        Ok(SearchResult { weak_match, ranked, picked, headers, next, chars: used, project_facts, word_list: word, meaning_list: meaning, top_project, timings: tm })
+    }
+
+    fn project_of(&self, document: u32) -> Option<&Project> {
+        let number = self.first.documents.project[document as usize];
+        self.projects.iter().find(|p| p.number == number)
     }
 
     /// Keeps the first document of each copy group, up to `k`.
-    fn fold(&self, it: impl Iterator<Item = usize>, k: usize) -> Vec<usize> {
+    fn fold(&self, documents: impl Iterator<Item = u32>, k: usize) -> Vec<u32> {
         let mut seen = HashSet::new();
-        let mut out = Vec::new();
-        for i in it {
-            if out.len() >= k {
-                break;
-            }
-            if seen.insert(self.docs[i].copy_group) {
-                out.push(i);
-            }
-        }
-        out
+        documents.filter(|&d| seen.insert(self.first.documents.copy[d as usize])).take(k).collect()
     }
 
     /// Word scores of every document and of every passage (0 without a match): BM25 with a weight
@@ -381,18 +346,19 @@ impl Reader {
     /// (ADR-019). A document's words are its name, folder and first line, and its passages' words.
     fn word_scores(&self, words: &[Word]) -> Result<(Vec<f64>, Vec<f64>)> {
         let s = &self.settings;
-        let places: u64 = self.p_places.iter().map(|&n| n as u64).sum();
-        let p_total: u64 = self.p_places.iter().zip(&self.p_words).map(|(&n, &w)| n as u64 * w as u64).sum();
-        let d_total: u64 = self.d_words.iter().map(|&n| n as u64).sum();
+        let (texts, copies, p_places, d_words) = (&self.texts, &self.copies, &self.p_places, &self.d_words);
+        let (p_words, live) = (&self.first.words, &self.first.documents.live);
+        let places: u64 = p_places.iter().map(|&n| n as u64).sum();
+        let p_total: u64 = p_places.iter().zip(p_words).map(|(&n, &w)| n as u64 * w as u64).sum();
+        let living = || live.iter().zip(d_words).filter(|(live, _)| **live).map(|(_, n)| *n as u64);
         let of_passages = Bm25::new(places, p_total);
-        let of_documents = Bm25::new(self.docs.len() as u64, d_total);
+        let of_documents = Bm25::new(living().count() as u64, living().sum());
         type Scores = (Vec<(u32, f64)>, Vec<(u32, f64)>);
-        let (texts, copies) = (&self.texts, &self.copies);
-        let (docs, p_words, p_places, d_words) = (&self.docs, &self.p_words, &self.p_places, &self.d_words);
         let scores: Vec<Scores> = words
             .par_iter()
             .zip(self.store.find(words)?)
-            .map(|(word, Found { passages: found, documents })| {
+            .map(|(word, Found { passages: mut found, documents })| {
+                found.retain(|&(p, _)| p_places[p as usize] > 0);
                 let weight = if word.bigram { s.weight_bigrams } else { s.weight_body };
                 // the weighted count of the word in each text, then in each document
                 let mut in_text = vec![0.0; copies.rows()];
@@ -401,22 +367,14 @@ impl Reader {
                         in_text[t as usize] += weight * n as f64;
                     }
                 }
-                let mut in_doc = vec![0.0; docs.len()];
+                let mut in_doc = vec![0.0; live.len()];
                 for (t, &n) in in_text.iter().enumerate().filter(|(_, n)| **n > 0.0) {
                     for &d in copies.row(t) {
                         in_doc[d as usize] = n;
                     }
                 }
-                let mut d = 0;
-                for (id, [name, folder, first_line]) in documents {
-                    while docs.get(d).is_some_and(|x| x.doc_id < id) {
-                        d += 1;
-                    }
-                    if docs.get(d).is_some_and(|x| x.doc_id == id) {
-                        in_doc[d] += s.weight_file_name * name as f64
-                            + s.weight_folder * folder as f64
-                            + s.weight_first_line * first_line as f64;
-                    }
+                for (d, column, n) in documents.into_iter().filter(|&(d, ..)| live[d as usize]) {
+                    in_doc[d as usize] += [s.weight_file_name, s.weight_folder, s.weight_first_line][column as usize] * n as f64;
                 }
                 let idf = of_documents.idf(in_doc.iter().filter(|n| **n > 0.0).count() as u64);
                 let share = if word.extra { s.retry_word_weight } else { 1.0 };
@@ -433,13 +391,13 @@ impl Reader {
                 let idf = of_passages.idf(found.iter().map(|&(p, _)| p_places[p as usize] as u64).sum());
                 let p_scores = found
                     .iter()
-                    .map(|&(p, n)| (p, idf * of_passages.count(weight * n as f64, p_words[p as usize])))
+                    .map(|&(p, n)| (p, idf * of_passages.count(weight * n as f64, p_words[p as usize] as u32)))
                     .collect();
                 (d_scores, p_scores)
             })
             .collect();
-        let mut of_doc = vec![0.0; self.docs.len()];
-        let mut of_passage = vec![0.0; self.p_words.len()];
+        let mut of_doc = vec![0.0; live.len()];
+        let mut of_passage = vec![0.0; p_words.len()];
         for (d_scores, p_scores) in scores {
             for (d, v) in d_scores {
                 of_doc[d as usize] += v;
@@ -452,62 +410,69 @@ impl Reader {
     }
 
     /// The best score among a document's passages, for every document that holds one of them.
-    fn best_of_documents(&self, scored: impl Iterator<Item = (u32, f64)>) -> HashMap<usize, f64> {
-        let mut best: HashMap<usize, f64> = HashMap::new();
-        for (p, v) in scored {
+    fn best_of_documents(&self, scored: &[(f64, u32)]) -> HashMap<u32, f64> {
+        let mut best: HashMap<u32, f64> = HashMap::new();
+        for &(v, p) in scored {
             for &d in self.texts.row(p as usize).iter().flat_map(|&t| self.copies.row(t as usize)) {
-                let e = best.entry(d as usize).or_insert(v);
+                let e = best.entry(d).or_insert(v);
                 *e = e.max(v);
             }
         }
         best
     }
 
-    /// A document's passages, best first, by their place in it (ADR-005 step 6, ADR-012). A passage
-    /// the document repeats stands once, at its first place.
-    fn passage_order(&self, di: usize, qv: &[f32], lex: &[f64]) -> Result<Vec<usize>> {
-        let ids = self.passages.row(self.docs[di].text);
-        let mut seen = HashSet::new();
-        let at: Vec<usize> = (0..ids.len()).filter(|&i| seen.insert(ids[i])).collect();
-        if at.len() == 1 {
-            return Ok(at);
+    /// Each document's passages, best first, by their place in it (ADR-005 step 6, ADR-012). A
+    /// passage that a document repeats stands once, at its first place.
+    fn passage_orders(&self, documents: &[u32], qv: &[f32], lex: &[f64], nearest: &Nearest) -> Result<Vec<Vec<usize>>> {
+        let places = |&d: &u32| {
+            let (passages, mut seen) = (self.passages(d), HashSet::new());
+            let at: Vec<usize> = (0..passages.len()).filter(|&i| seen.insert(passages[i])).collect();
+            let own: Vec<u32> = at.iter().map(|&i| passages[i]).collect();
+            (at, own)
+        };
+        let all: Vec<(Vec<usize>, Vec<u32>)> = documents.iter().map(places).collect();
+        // one passage alone needs no order
+        let asked: Vec<u32> = all.iter().filter(|(at, _)| at.len() > 1).flat_map(|(_, own)| own).copied().collect();
+        let mut cos = match &nearest.known {
+            Some(known) => asked.iter().map(|p| known.get(p).copied().unwrap_or(f64::NEG_INFINITY)).collect(),
+            None => self.store.cosines(qv, &asked)?,
         }
-        let own: Vec<u32> = at.iter().map(|&i| ids[i]).collect();
-        let cos = self.store.cosines(qv, &own)?;
-        let lex: Vec<f64> = own.iter().map(|&p| lex.get(p as usize).copied().unwrap_or(0.0)).collect();
-        let order = order_passages(&lex, &cos, &self.settings.passage_order, self.settings.passage_order_constant);
-        Ok(order.into_iter().map(|k| at[k]).collect())
+        .into_iter();
+        let order = |(at, own): (Vec<usize>, Vec<u32>)| {
+            if at.len() == 1 {
+                return at;
+            }
+            let cos: Vec<f64> = cos.by_ref().take(own.len()).collect();
+            let lex: Vec<f64> = own.iter().map(|&p| lex.get(p as usize).copied().unwrap_or(0.0)).collect();
+            let order = order_passages(&lex, &cos, &self.settings.passage_order, self.settings.passage_order_constant);
+            order.into_iter().map(|k| at[k]).collect()
+        };
+        Ok(all.into_iter().map(order).collect())
     }
 
     /// A document's passages, best first, for a question (diagnostics; same order as step 7).
-    pub fn passage_ranking(&mut self, question: &str, doc_id: i64) -> Result<Vec<i64>> {
+    pub fn passage_ranking(&mut self, question: &str, document: u32) -> Result<Vec<u32>> {
         let (u, g) = self.question_terms(question)?;
         let qv = question_vector(&mut self.model, question)?;
-        let di = *self.doc_ix.get(&doc_id).context("unknown document")?;
         let words: Vec<Word> = u
             .iter()
             .map(|form| Word { form, bigram: false, extra: false })
             .chain(g.iter().map(|form| Word { form, bigram: true, extra: false }))
             .collect();
         let (_, lex) = self.word_scores(&words)?;
-        let ids = self.passages.row(self.docs[di].text);
-        Ok(self.passage_order(di, &qv, &lex)?.into_iter().map(|at| ids[at] as i64 + 1).collect())
+        let orders = self.passage_orders(&[document], &qv, &lex, &Nearest { best: Vec::new(), known: None })?;
+        Ok(orders[0].iter().map(|&at| self.passages(document)[at]).collect())
     }
 
-    /// A document's passages as (passage_id, first character, end character) of its text.
-    pub fn passage_spans(&self, doc_id: i64) -> Result<Vec<(i64, usize, usize)>> {
-        let di = *self.doc_ix.get(&doc_id).context("unknown document")?;
-        let mut at = 0;
-        self.passages
-            .row(self.docs[di].text)
-            .iter()
-            .map(|&p| {
-                let id = p as i64 + 1;
-                let start = at;
-                at += self.store.passage_text(id)?.chars().count();
-                Ok((id, start, at))
-            })
-            .collect()
+    /// A document's passages as (passage, first character, end character) of its text.
+    pub fn passage_spans(&self, document: u32) -> Result<Vec<(u32, usize, usize)>> {
+        let (passages, mut at) = (self.passages(document), 0);
+        let span = |(&p, text): (&u32, String)| {
+            let start = at;
+            at += text.chars().count();
+            (p, start, at)
+        };
+        Ok(passages.iter().zip(self.store.texts(passages)?).map(span).collect())
     }
 
     fn question_terms(&self, question: &str) -> Result<(Vec<String>, Vec<String>)> {
@@ -524,11 +489,6 @@ impl Reader {
             }
         }
         Ok((u, g))
-    }
-
-    pub fn project_name_of(&self, doc_id: i64) -> Result<String> {
-        let d = &self.docs[*self.doc_ix.get(&doc_id).context("unknown document")?];
-        Ok(self.project(d).map(|p| p.name.clone()).unwrap_or_default())
     }
 }
 
@@ -564,8 +524,8 @@ fn ms(t: Instant) -> f64 {
 }
 
 /// Orders passages, best first (ADR-005 step 6 and ADR-012), given the word score (0 without a
-/// match) and cosine of each.
-/// "fused": 1/(c + rank by word score), when a word matched, plus 1/(c + rank by cosine);
+/// match) and cosine (minus infinity when it is not known) of each.
+/// "fused": 1/(c + rank by word score), when a word matched, plus 1/(c + rank by cosine), when known;
 /// "meaning": cosine first, word score on ties; "words": word score first, cosine on ties.
 pub fn order_passages(lex: &[f64], cos: &[f64], mode: &str, c: f64) -> Vec<usize> {
     let mut v: Vec<usize> = (0..lex.len()).collect();
@@ -574,9 +534,9 @@ pub fn order_passages(lex: &[f64], cos: &[f64], mode: &str, c: f64) -> Vec<usize
         "words" => v.sort_by(|&a, &b| lex[b].total_cmp(&lex[a]).then(cos[b].total_cmp(&cos[a]))),
         _ => {
             let mut score = vec![0.0; lex.len()];
-            for (list, only_found) in [(lex, true), (cos, false)] {
+            for (list, none) in [(lex, 0.0), (cos, f64::NEG_INFINITY)] {
                 v.sort_by(|&a, &b| list[b].total_cmp(&list[a]).then(a.cmp(&b)));
-                for (rank, &i) in v.iter().enumerate().filter(|&(_, &i)| !only_found || list[i] > 0.0) {
+                for (rank, &i) in v.iter().enumerate().filter(|&(_, &i)| list[i] > none) {
                     score[i] += 1.0 / (c + rank as f64);
                 }
             }
@@ -610,6 +570,8 @@ mod tests {
         assert_eq!(order_passages(&lex, &cos, "words", 10.0), [0, 2, 1]);
         // fused: 0 = 1/10 + 1/12, 1 = 1/10, 2 = 1/11 + 1/11
         assert_eq!(order_passages(&lex, &cos, "fused", 10.0), [0, 2, 1]);
+        // 1 = 1/10, 0 = 1/10, 2 = 1/11: a cosine that is not known gives nothing
+        assert_eq!(order_passages(&lex, &[f64::NEG_INFINITY, 0.9, f64::NEG_INFINITY], "fused", 10.0), [0, 1, 2]);
     }
 
     #[test]

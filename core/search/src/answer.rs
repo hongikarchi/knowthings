@@ -131,7 +131,7 @@ impl Asker {
     /// once to correct the ones not found.
     pub fn answer(&self, reader: &Reader, question: &str, found: &SearchResult, limit: f64) -> Result<Outcome> {
         let t0 = Instant::now();
-        let (mut input, ids) = sources_text(reader, question, found)?;
+        let (mut input, ids) = sources_text(question, found);
         let instruction = if self.allow_more { format!("{INSTRUCTION}{MORE_RULE}") } else { INSTRUCTION.to_string() };
         let mut calls = Vec::new();
         let mut answer: Option<AiAnswer> = None;
@@ -169,9 +169,10 @@ impl Asker {
             let mut added = String::from("More passages:\n\n");
             for id in asked.iter().take(reader.settings.more_documents) {
                 let Some(Some(d)) = ids.get(id) else { continue };
-                let texts: Vec<String> = found.next.get(d).into_iter().flatten().map(|p| reader.store.passage_text(*p).map(|t| t.trim().to_string())).collect::<Result<_>>()?;
+                let texts = reader.store.texts(found.next.get(d).map_or(&[], Vec::as_slice))?;
                 if !texts.is_empty() {
-                    added.push_str(&format!("{id} (more) {}{}\n\n", reader.header(*d)?, texts.join("\n…\n")));
+                    let texts: Vec<&str> = texts.iter().map(|t| t.trim()).collect();
+                    added.push_str(&format!("{id} (more) {}{}\n\n", found.headers[d], texts.join("\n…\n")));
                 }
             }
             input.push_str(&added);
@@ -210,7 +211,7 @@ impl Asker {
                 return Ok(t.clone());
             }
             let t = match ids.get(s) {
-                Some(Some(d)) => reader.store.document_text(*d)?,
+                Some(Some(d)) => reader.document_text(found.picked.iter().find(|p| p.doc_id == *d).context("not read")?.document)?,
                 Some(None) => found.project_facts.clone().unwrap_or_default(),
                 None => String::new(),
             };
@@ -392,11 +393,11 @@ impl Asker {
 
 /// The text the AI reads: the question, then each document's passages under one source id, then
 /// the project facts. Returns the id of each source's document (None for the facts).
-pub fn sources_text(reader: &Reader, question: &str, found: &SearchResult) -> Result<(String, HashMap<String, Option<i64>>)> {
+pub fn sources_text(question: &str, found: &SearchResult) -> (String, HashMap<String, Option<i64>>) {
     let mut order: Vec<i64> = Vec::new();
     let mut by: HashMap<i64, String> = HashMap::new();
     let mut last: HashMap<i64, usize> = HashMap::new();
-    let mut given: HashMap<i64, String> = HashMap::new();
+    let mut given: HashMap<u32, String> = HashMap::new();
     for p in &found.picked {
         if !by.contains_key(&p.doc_id) {
             order.push(p.doc_id);
@@ -406,18 +407,18 @@ pub fn sources_text(reader: &Reader, question: &str, found: &SearchResult) -> Re
             // passages that follow each other in the document are joined; a gap is marked
             t.push_str(if last.get(&p.doc_id).is_some_and(|l| l + 1 == p.position) { "\n" } else { "\n…\n" });
         }
-        match given.get(&p.passage_id) {
+        match given.get(&p.passage) {
             Some(source) => t.push_str(&same_passage(source)),
             None => t.push_str(&p.text),
         }
-        given.entry(p.passage_id).or_insert_with(|| format!("S{}", order.len()));
+        given.entry(p.passage).or_insert_with(|| format!("S{}", order.len()));
         last.insert(p.doc_id, p.position);
     }
     let mut s = format!("Question: {question}\n\n");
     let mut ids = HashMap::new();
     for (k, d) in order.iter().enumerate() {
         let id = format!("S{}", k + 1);
-        s.push_str(&format!("{id} {}", reader.header(*d)?));
+        s.push_str(&format!("{id} {}", found.headers[d]));
         s.push_str(&by[d]);
         s.push_str("\n\n");
         ids.insert(id, Some(*d));
@@ -426,7 +427,7 @@ pub fn sources_text(reader: &Reader, question: &str, found: &SearchResult) -> Re
         s.push_str(&format!("P {f}\n"));
         ids.insert("P".to_string(), None);
     }
-    Ok((s, ids))
+    (s, ids)
 }
 
 /// Whether a quote occurs in a text word for word, or once runs of white space count as one.

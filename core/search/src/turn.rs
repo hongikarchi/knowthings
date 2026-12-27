@@ -4,8 +4,9 @@ use crate::{
 };
 use anyhow::{Context, Result, ensure};
 use search::answer::{CORRECTION, MORE_RULE, Quote, WIDEN};
-use search::reader::{Reader, SearchResult, same_passage};
-use search::store::Store;
+use search::reader::{SearchResult, same_passage};
+use search::settings::Settings;
+use search::store::WorkingDatabase;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -43,12 +44,12 @@ fn add(input: &mut String, places: &mut HashMap<String, Place>, place: Place) {
     places.insert(key, place);
 }
 
-fn sources(reader: &Reader, ranked: &Value) -> Result<(String, HashMap<String, Place>)> {
+fn sources(headers: &HashMap<i64, String>, ranked: &Value) -> (String, HashMap<String, Place>) {
     let mut input = String::new();
     let mut places = HashMap::new();
     for doc in ranked["documents"].as_array().unwrap() {
         let id = doc["doc_id"].as_i64().unwrap();
-        input.push_str(&reader.header(id)?);
+        input.push_str(&headers[&id]);
         for p in doc["passages"].as_array().unwrap() {
             add(
                 &mut input,
@@ -61,7 +62,7 @@ fn sources(reader: &Reader, ranked: &Value) -> Result<(String, HashMap<String, P
             );
         }
     }
-    Ok((input, places))
+    (input, places)
 }
 
 fn draft(v: Value, places: &HashMap<String, Place>) -> Result<Draft> {
@@ -90,7 +91,7 @@ fn locate(p: &Place, quote: &str, doc: &str) -> Option<usize> {
 }
 
 fn checked(
-    store: &dyn Store,
+    store: &WorkingDatabase,
     session: &mut Session,
     limit: &Limit,
     mut d: Draft,
@@ -122,7 +123,7 @@ fn checked(
             }
         }
     }
-    let max_sources = search::settings::Settings::default().max_sources;
+    let max_sources = Settings::default().max_sources;
     let mut sources: Vec<Value> = Vec::new();
     let mut sentences = Vec::new();
     for s in d.sentences {
@@ -167,7 +168,7 @@ fn write(
     found: &SearchResult,
     ranked: &Value,
 ) -> Result<(Draft, HashMap<String, Place>)> {
-    let (mut input, mut places) = sources(&database.reader.lock().unwrap(), ranked)?;
+    let (mut input, mut places) = sources(&found.headers, ranked);
     if let Some(f) = &found.project_facts {
         input.push_str(&format!("Project context (cite the document passages): {f}\n"));
     }
@@ -179,7 +180,7 @@ fn write(
     if !d.more.is_empty() {
         let mut more = String::new();
         {
-            let reader = database.reader.lock().unwrap();
+            let store = database.store()?;
             let mut seen = Vec::new();
             for key in &d.more {
                 let Some(doc) = places.get(key).map(|p| p.doc) else { continue };
@@ -187,20 +188,21 @@ fn write(
                     continue;
                 }
                 seen.push(doc);
-                more.push_str(&reader.header(doc)?);
-                for pid in found.next.get(&doc).into_iter().flatten() {
-                    let start = reader.store.start_byte(doc, *pid)?;
+                more.push_str(&found.headers[&doc]);
+                for &passage in found.next.get(&doc).into_iter().flatten() {
+                    let passage_id = passage as i64 + 1;
+                    let start = store.start_byte(doc, passage_id)?;
                     add(
                         &mut more,
                         &mut places,
                         Place {
                             doc,
                             start,
-                            text: reader.store.passage_text(*pid)?,
+                            text: store.passage_text(passage_id)?,
                         },
                     );
                 }
-                if seen.len() == reader.settings.more_documents {
+                if seen.len() == Settings::default().more_documents {
                     break;
                 }
             }
@@ -306,7 +308,6 @@ pub fn answer(database: &Database, session: &mut Session, limit: &Limit, turn: &
 #[cfg(test)]
 mod tests {
     use super::*;
-    use search::store::WorkingDatabase;
     #[test]
     fn a_shared_passage_is_written_once() {
         let (mut input, mut places) = (String::new(), HashMap::new());
