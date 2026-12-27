@@ -1,0 +1,80 @@
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdir, rename, rm, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import { createZstdDecompress } from 'node:zlib';
+import { noSpace } from '../shared/contracts.ts';
+import { digest } from './blocks.ts';
+
+/** As the pointer of the parts names it (`contracts/parts.schema.json`). */
+type ModelFile = { name: string; size: number; sha256: string };
+type Report = (received: number) => void;
+
+const size = (path: string) =>
+  stat(path).then(
+    (s) => s.size,
+    () => 0,
+  );
+
+/** Goes on where the last download was cut off. */
+async function download(url: string, part: string, whole: number, silence: number, report: Report) {
+  let held = await size(part);
+  if (held === whole) return;
+  if (held > whole) held = 0;
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), silence);
+  try {
+    const reply = await fetch(url, {
+      headers: held ? { range: `bytes=${held}-` } : {},
+      signal: stop.signal,
+    });
+    if (!reply.ok || !reply.body) throw new Error(`Model: HTTP ${reply.status}`);
+    // A server that knows no ranges sends the whole file again.
+    if (reply.status !== 206) held = 0;
+    const file = createWriteStream(part, { flags: held ? 'a' : 'w' });
+    async function* counted(chunks: AsyncIterable<Uint8Array>) {
+      for await (const chunk of chunks) {
+        timer.refresh();
+        held += chunk.length;
+        if (held > whole) throw new Error('Model: too long');
+        report(held);
+        yield chunk;
+      }
+    }
+    await pipeline(reply.body, counted, file);
+    if (held < whole) throw new Error('Model: cut off');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The path of the meaning model on this PC, downloaded once and kept unpacked. */
+export async function meaningModel(
+  folder: string,
+  address: string,
+  file: ModelFile,
+  report: Report = () => {},
+  silence = 30_000,
+) {
+  // Only a checked file gets this name, and the name of a model never comes back with other content.
+  const path = join(folder, file.name.replace(/\.zst$/, ''));
+  if (await size(path)) return path;
+  await mkdir(folder, { recursive: true });
+  const part = join(folder, file.name + '.part');
+  const url = address.replace(/\/*$/, '/') + file.name;
+  try {
+    for (let again = false; ; again = true) {
+      await download(url, part, file.size, silence, report);
+      if ((await digest(part)) === file.sha256) break;
+      await rm(part);
+      if (again) throw new Error('Model: failed its check');
+    }
+    const unpacked = path + '.new';
+    await pipeline(createReadStream(part), createZstdDecompress(), createWriteStream(unpacked));
+    await rename(unpacked, path);
+    await rm(part);
+  } catch (e) {
+    throw (e as NodeJS.ErrnoException).code === 'ENOSPC' ? noSpace : e;
+  }
+  return path;
+}

@@ -96,6 +96,7 @@ harness vector-check <db> <build> <count> <cpu|gpu>
 harness passages <db> <build> <questions dir> <gold spans.tsv> <budget> <out.jsonl>   # where the answering passage ranks (ADR-012)
 harness recall <db> <build> <questions dir> <out.jsonl>                                # where the answering document ranks (ADR-013)
 harness results <db> <build> <questions dir> <out.jsonl>                               # the whole search result of every question, to compare two searches
+harness small-model <model.onnx> <tokenizer.json> <questions dir> <out folder>           # the meaning model for office PCs, and whether it gives the same vectors (ADR-020)
 ```
 
 `judge` appends one JSON line per question and skips questions already in the file, so a run

@@ -3,6 +3,7 @@
 
 mod judge;
 mod report;
+mod small_model;
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -24,6 +25,7 @@ fn main() -> Result<()> {
         "results" => results(&args[1..]),
         "report" => report::print(&args[1..]),
         "vector-check" => vector_check(&args[1..]),
+        "small-model" => small_model::make(&args[1..]),
         _ => bail!("unknown command {cmd}"),
     }
 }

@@ -32,7 +32,7 @@ For the full archive:
 4. **A first part of 18 MB comes first.** It holds what every question needs: which passages make up which document, lengths, and where each block of the dictionary starts. With it a reader can find everything else on the server.
 5. **Until the short vectors have arrived, the reader asks the server only for passages near the question.** For this the server keeps the vectors a second time, at 1 bit, ordered in 8,192 groups. A question reads the nearest 128 groups (11.8 MB). This copy never goes to a PC.
 6. **A question runs on one version from start to end.** A published part is never changed or deleted while a program may read it. The reader follows the pointer between questions only.
-7. **The meaning model leaves the database copy.** Its word table is kept beside it at 8 bits. That gave the same vector on 41 of 41 questions and takes 397 MB on the PC. It is downloaded from the release page (335 MB), not from the file server.
+7. **The meaning model leaves the database copy.** Its word table is kept at 8 bits. It is downloaded from the release page, not from the file server.
 8. **No answers by words alone.** A question asked before the model is ready waits for it. Only if that takes longer than 10 to 15 seconds does the reader answer by words, say so, and search again by itself.
 9. **The parts have their own pointer** (SPEC "Changing the layout"), so a 0.9.x reader never receives them.
 
@@ -41,6 +41,7 @@ For the full archive:
 - **The byte layout of the parts follows from #100**, which measures the candidates first: a later change would make every PC receive everything again. Until then the sizes below stand for the layout of the throwaway programs.
 - **The parts are published as ADR-018's blocks**, without whole files beside them. A block is also the smallest piece a question reads from the server, so copying, updating and answering during the download share one mechanism and one check.
 - **The core receives the parts, not the server program** (this changes ADR-015's split). A question and the background copy need the same blocks at the same time. With one store, filled by both, nothing is received twice.
+- **The model is one file.** Its word table keeps only the rows that Korean, English, Chinese characters, digits and signs use (106,467 of 250,002), and the tokenizer that fits those rows travels inside. So a model and a tokenizer that do not belong together cannot meet. Built, it takes 419 MB on the PC and 349 MB to download, and gives the same vector on 406 of 406 made questions. A word in another script falls apart into what is left of it or becomes an unknown one.
 - **The PC keeps blocks, not files.** Two versions share the blocks they have in common, so an update needs room only for what changed, and the version before can stay for its citations.
 
 ## Quality
