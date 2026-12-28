@@ -38,7 +38,9 @@ Never supply credentials.
 
 The repository variable `KNOWTHINGS_MODEL_ADDRESS` is required: the web address, without the file's
 name, from which the reader downloads the meaning model
-([ADR-020](ADR-020-packed-parts-on-the-pc.md)).
+([ADR-020](ADR-020-packed-parts-on-the-pc.md)). It points to the pre-release `models`, which holds
+every packed model. Its tag must not change, because installed readers have the address built in.
+Add a new model to it and never replace or remove one: a pointer names its model by file and SHA-256.
 
 The [diagnostics contract](../../contracts/diagnostics.schema.json) separates beta
 measurements from the office question log so staff can send a copy without content.
