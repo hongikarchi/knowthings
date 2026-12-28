@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { badInput, noServer } from './contracts.ts';
-import { originalPath, publicationUNC } from './open.ts';
+import { folderOnly, originalPath, publicationUNC } from './open.ts';
 
 const publication = '\\\\example-host\\updates\\data';
 
@@ -50,7 +50,22 @@ test('archive components cannot choose another host, drive, parent or stream', (
   }
   assert.throws(() => originalPath(publication, 'a.pdf', 'a.pdf', 'file'), badInput);
   assert.throws(() => originalPath(publication, 'docs/a.pdf', 'b.pdf', 'folder'), badInput);
-  for (const name of ['', '..', 'x/a', '\\a', 'a.pdf:s', 'b.EXE', 'c.cmd .', 'd.LnK']) {
+  for (const name of ['', '..', 'x/a', '\\a', 'a.pdf:s', 'c.cmd .']) {
     assert.throws(() => originalPath(publication, 'docs/' + name, name, 'file'), badInput);
+  }
+});
+
+test('documents, drawings and pictures open as a file, every other kind by its folder', () => {
+  const open = (name: string, what: 'file' | 'folder') =>
+    originalPath(publication, 'docs/' + name, name, what);
+  const documents = 'hwp HWPX pdf doc docx xls XLSX pptx txt csv md rtf eml dwg';
+  const pictures = 'jpg JPEG png tif tiff gif bmp webp heic avif';
+  for (const ending of `${documents} ${pictures}`.split(' '))
+    assert.equal(open('a.' + ending, 'file'), '\\\\example-host\\docs\\a.' + ending);
+  for (const name of 'a.xlsm a.zip a.html a.3dm a.mp4 a.db b.EXE d.LnK a.pdf.ai a.pdfx pdf a'.split(
+    ' ',
+  )) {
+    assert.throws(() => open(name, 'file'), folderOnly);
+    assert.equal(open(name, 'folder'), '\\\\example-host\\docs');
   }
 });

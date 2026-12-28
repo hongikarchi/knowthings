@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { admin, badInput, coreFailed, noServer, notFound } from '../shared/contracts.ts';
 import type { Call, Progress } from '../shared/core.ts';
 import { http } from '../shared/http.ts';
+import { folderOnly } from '../shared/open.ts';
 import { save } from '../shared/settings.ts';
 import { keeperApi } from './api.ts';
 
@@ -121,8 +122,8 @@ test('open originals from the server of the folder in the settings', async (t) =
     publish_folder: '\\\\example-host\\updates\\data',
     spreadsheet: '',
   });
-  // The folder gave a server; only then is a program refused.
-  await assert.rejects(open(), badInput);
+  // The folder gave a server; only then does the kind of the file count.
+  await assert.rejects(open(), folderOnly);
 });
 
 test('expose exactly the keeper tools with their contract hints', async (t) => {

@@ -5,6 +5,14 @@ import type { Call } from './core.ts';
 import { noServer, badInput } from './contracts.ts';
 import { validPart, validServer } from './names.ts';
 
+// The plain documents, drawings and pictures of an archive. Every other kind opens by its folder.
+const openable =
+  /\.(hwpx?|pdf|docx?|xlsx?|pptx|txt|csv|md|rtf|eml|dwg|jpe?g|png|tiff?|gif|bmp|webp|heic|avif)$/i;
+export const folderOnly = {
+  code: 'bad_input',
+  message: '이 종류의 파일은 알것에서 바로 열지 않습니다. 폴더 열기를 눌러 폴더에서 여세요.',
+};
+
 const powershell = ['-NoProfile', '-NonInteractive', '-Command'];
 
 async function driveRoot(letter: string) {
@@ -49,8 +57,7 @@ export function originalPath(
   const parts = archivePath.split(/[\\/]/);
   if (parts.length < 2 || !parts.every(validPart) || parts.at(-1) !== fileName) throw badInput;
   if (what === 'folder') parts.pop();
-  else if (/\.(exe|com|bat|cmd|msi|ps1|lnk|url|scr|vbs|js|hta|reg)$/i.test(fileName))
-    throw badInput;
+  else if (!openable.test(fileName)) throw folderOnly;
   return '\\\\' + server + '\\' + parts.join('\\');
 }
 
