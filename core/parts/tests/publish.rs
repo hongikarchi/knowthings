@@ -300,6 +300,7 @@ fn what_does_not_fit_is_refused_or_made_anew() -> Result<()> {
         ("DELETE FROM passage_place WHERE start_byte = 0", "gap or an overlap"),
         ("UPDATE document SET project_id = (SELECT max(project_id) FROM project)", "is not that of their file"),
         ("DELETE FROM passage_vector WHERE passage_id > 20", "no vector"),
+        ("UPDATE passage SET text = hex(zeroblob(40000)) WHERE passage_id = (SELECT passage_id FROM passage_place)", "a passage of share/project "),
         ("UPDATE meta SET value = '1' WHERE key = 'layout_version'", "layout"),
     ];
     for (sql, message) in broken {
