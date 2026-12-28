@@ -128,7 +128,7 @@ Drawings saved before Unicode name one Korean code (949) whatever their old font
 
 A format code without its end in a text of a drawing is kept as text.
 
-Reading a drawing takes many times the size of its file in memory, so its memory limit grows with that size, up to a fixed most (`contracts/extract-limits.json`). A drawing past the limit is an error of that file, and the same extractor reads the next one.
+Reading a drawing takes many times the size of its file in memory, so its memory limit grows with that size, up to a fixed most (`contracts/extract-limits.json`). A drawing past the limit is an error of that file, and the same extractor reads the next one. The drawing files read at once share one memory total: the next one in the list starts when its limit, from its size in the listing, fits beside the limits of the others. Waiting for that does not count toward its time.
 
 A broken extractor is not a file error. Each extractor must recognize an empty file of the keeper's own when it starts and after every failure. When it cannot in three starts, or when it gives no valid reply for 20 files in a row, stop the update, leave those files unrecorded and say which extractor does not work. Also stop when a file failed and its archive folder no longer answers.
 
