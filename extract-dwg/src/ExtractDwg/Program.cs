@@ -75,7 +75,7 @@ void StopWorker()
     worker = null;
 }
 
-public sealed record Limits(int IdleMs, int TotalMs, long MaxBytes)
+public sealed record Limits(int IdleMs, int TotalMs, long MaxBytes, long DrawingMemoryBytes, long DrawingMemoryPerByte, long DrawingMemoryMaxBytes)
 {
     public static readonly Limits Current = JsonSerializer.Deserialize<Limits>(
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "extract-limits.json")),

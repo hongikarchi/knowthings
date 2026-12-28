@@ -2,5 +2,8 @@
   "idleMs": 120000,
   "totalMs": 7200000,
   "maxBytes": 268435456,
-  "pdfMaxBytes": 805306368
+  "pdfMaxBytes": 805306368,
+  "drawingMemoryBytes": 1073741824,
+  "drawingMemoryPerByte": 128,
+  "drawingMemoryMaxBytes": 17179869184
 }
