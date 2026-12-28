@@ -114,7 +114,14 @@ macOS resource forks and the lock files Office leaves beside an open document (`
 
 A file is read as what its name says, with one exception: a file named `pdf` that begins as a PNG is read as a picture. A picture in which character recognition finds no text is `empty`. It is an `error` only when it cannot be opened or the recognition itself fails.
 
-Drawings saved before Unicode name one Korean code (949) whatever their old fonts hold, and many hold the combination code (1361), some of them with its higher lead bytes moved up by 2C; newer drawings converted from them keep the misread text. Each string is judged by itself. When it does not read as common Korean in the named code but does in the combination code, take the second reading. Every other string stays as the named code gives it, so typing errors and symbol fonts are left as they are.
+Drawings saved before Unicode name one Korean code (949) whatever their old fonts hold, and newer drawings converted from them keep the misread text. Read them by what the fonts hold:
+
+- **Combination code (1361).** Many old fonts hold it, some with the lead bytes from BB on moved up by 1C, 1D or 2C. A font of a drawing (its big font, otherwise its style and font file) keeps to one code and one distance, so its strings are judged together: the strings that code 949 cannot read as common Korean decide the distance. It counts only when it leaves at most a third of their faults and no other distance does as well with a different reading.
+- **A string that both codes read** follows its font's code when that gives common Korean only and either nearly all of the font is in it or the named code gives Chinese characters.
+- **A string that code 949 cannot read as common Korean** takes the reading with the fewest faults: the named code, or the combination code with its font's distance, unmoved or moved by 2C, if that gives common syllables only. Unknown bytes, rare syllables and Chinese characters are faults.
+- **Second bytes moved down by 94** (27 to 3F, which neither code uses) are moved back in a combination-code reading.
+- **Letter parts.** One old font numbers the shapes of the parts of a syllable and writes `|` before the initial and the vowel and `~` before the final. Put the syllables together, unless a part of the string stays unread.
+- A letter that was already lost when the drawing was saved is shown as `?`. Every other string stays as the named code gives it, so typing errors, symbol fonts and texts in Western languages are left as they are.
 
 A broken extractor is not a file error. Each extractor must recognize an empty file of the keeper's own when it starts and after every failure. When it cannot in three starts, or when it gives no valid reply for 20 files in a row, stop the update, leave those files unrecorded and say which extractor does not work. Also stop when a file failed and its archive folder no longer answers.
 

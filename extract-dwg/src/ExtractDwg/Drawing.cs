@@ -3,45 +3,51 @@ using System.Text.RegularExpressions;
 using ACadSharp;
 using ACadSharp.Entities;
 using ACadSharp.IO;
+using ACadSharp.Tables;
 
 static class Drawing
 {
     static Drawing() => Korean.Register();
 
-    static string Decode(string value)
-    {
-        value = Korean.Repair(value);
-        if (!value.Contains(@"\M+")) return value;
-        int[] pages = [932, 950, 949, 1361, 936];
-        return Regex.Replace(value, @"\\M\+[1-5][0-9a-fA-F]{4}", m =>
-            Encoding.GetEncoding(pages[m.Value[3] - '1']).GetString(Convert.FromHexString(m.Value[4..])));
-    }
+    // The page numbers of \M+N escapes.
+    static readonly Encoding[] Pages = [.. new[] { 932, 950, 949, 1361, 936 }.Select(page => CodePagesEncodingProvider.Instance.GetEncoding(page)!)];
 
-    static string Plain(MText text)
-    {
-        text.Value = Decode(text.Value);
-        return text.PlainText;
-    }
+    static string Decode(Korean korean, string font, string value) =>
+        Regex.Replace(korean.Read(font, value), @"\\M\+[1-5][0-9a-fA-F]{4}", m =>
+            Pages[m.Value[3] - '1'].GetString(Convert.FromHexString(m.Value[4..]))).Replace("\0", ""); // A single byte is filled up with 00.
+
+    static string Font(TextStyle style) => string.IsNullOrEmpty(style.BigFontFilename)
+        ? $"{style.Name}/{style.Filename}"
+        : Path.GetFileNameWithoutExtension(style.BigFontFilename).ToLowerInvariant();
 
     static IEnumerable<string> Lines(CadDocument drawing)
     {
+        var texts = Texts(drawing).ToList();
+        var korean = new Korean(texts.Select(text => (text.Font, text.Multi?.Value ?? text.Value)));
         foreach (var layout in drawing.Layouts)
-            if (layout.IsPaperSpace) yield return Decode(layout.Name);
+            if (layout.IsPaperSpace) yield return Decode(korean, "", layout.Name);
+        foreach (var (font, value, multi) in texts)
+        {
+            if (multi is not null) multi.Value = Decode(korean, font, multi.Value);
+            yield return multi?.PlainText ?? Decode(korean, font, value);
+        }
+    }
 
+    static IEnumerable<(string Font, string Value, MText? Multi)> Texts(CadDocument drawing)
+    {
         // Includes the model, paper spaces and reusable blocks once each.
         foreach (var entity in drawing.BlockRecords.SelectMany(block => block.Entities))
         {
             switch (entity)
             {
                 case Insert insert:
-                    foreach (var attr in insert.Attributes)
-                        yield return attr.MText is { } multi ? Plain(multi) : Decode(attr.Value);
+                    foreach (var attr in insert.Attributes) yield return (Font(attr.Style), attr.Value, attr.MText);
                     break;
                 case MText multi:
-                    yield return Plain(multi);
+                    yield return (Font(multi.Style), "", multi);
                     break;
                 case TextEntity single when single is not AttributeDefinition:
-                    yield return Decode(single.Value);
+                    yield return (Font(single.Style), single.Value, null);
                     break;
             }
         }
