@@ -5,5 +5,6 @@
   "pdfMaxBytes": 805306368,
   "drawingMemoryBytes": 1073741824,
   "drawingMemoryPerByte": 128,
-  "drawingMemoryMaxBytes": 17179869184
+  "drawingMemoryMaxBytes": 17179869184,
+  "drawingMemoryTotalBytes": 21474836480
 }

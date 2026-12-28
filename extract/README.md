@@ -23,7 +23,7 @@ $env:EXTRACT_DWG = (Resolve-Path extract-dwg/src/ExtractDwg/bin/Debug/net8.0/Ext
 
 ## 처리 한도
 
-두 프로그램은 [공통 설정](../contracts/extract-limits.json)을 읽습니다. 한도를 바꾸면 도면 프로그램을 다시 빌드합니다.
+두 프로그램과 관리 프로그램은 [공통 설정](../contracts/extract-limits.json)을 읽습니다. 한도를 바꾸면 도면 프로그램과 관리 프로그램을 다시 빌드합니다.
 
 | 항목 | 한도 | 적용 방식 |
 |---|---:|---|
@@ -32,6 +32,7 @@ $env:EXTRACT_DWG = (Resolve-Path extract-dwg/src/ExtractDwg/bin/Debug/net8.0/Ext
 | PDF | 768MiB | 한 쪽씩 분리합니다. 분리할 수 없으면 원본에서 쪽 번호를 지정해 읽습니다. |
 | 그 밖의 파일 | 256MiB | 도면과 메일 원본을 포함합니다. |
 | 도면 하나를 읽는 메모리 | 1GiB에 파일 크기의 128배를 더한 값, 최대 16GiB | 넘으면 그 도면만 `error`로 기록하고 다음 도면을 읽습니다. |
+| 함께 읽는 도면의 메모리 합계 | 20GiB | 관리 프로그램이 도면별 한도를 더합니다. 합계를 넘기는 도면은 자리가 날 때까지 기다리며, 이 시간은 파일 전체 시간에 넣지 않습니다. 메일에 딸린 도면은 합계에 넣지 않습니다. |
 
 용량을 넘으면 `too_large`로 기록합니다. 시간 제한에 걸리면 완료한 PDF 쪽과 메일 본문·첨부파일을
 `partial` 표시와 함께 돌려줍니다. 보관한 글이 없으면 `error`를 돌려줍니다.
