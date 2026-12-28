@@ -34,6 +34,9 @@ async function serve(root: string, path: string, res: ServerResponse) {
   res.writeHead(404).end();
 }
 
+// The page runs only the scripts it came with and is never shown inside another page.
+const policy = "script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+
 // Inputs are validated against the operation before crossing into program code.
 export type Handler = (op: string, input: any, progress: Progress) => Promise<unknown>;
 export function http(
@@ -58,6 +61,7 @@ export function http(
   return createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', policy);
     const send = (value: unknown, code = 200) =>
       res.writeHead(code, { 'Content-Type': 'application/json' }).end(JSON.stringify(value));
     const line = (value: unknown) => {
