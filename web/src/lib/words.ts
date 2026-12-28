@@ -26,9 +26,19 @@ export const cutWords: Partial<Record<AnswerStatus, string>> = {
   ai_failed: '답을 쓰다가 여기서 멈췄습니다.',
 };
 
-/** Text taken from a document, as it is shown: a line break inside a table cell is kept in the text as `<br>`.
-    Only for the screen; places in a document and quotes count on the text as it is. */
-export const documentWords = (text: string): string => text.replace(/(?<!\\)<br>/g, '\n');
+/** What the extractor writes in a table cell for a line break and for a letter that is a sign of the table. */
+const meant: Record<string, string> = {
+  '<br>': '\n',
+  '&lt;': '<',
+  '&gt;': '>',
+  '&amp;': '&',
+  '\\|': '|',
+};
+export const signs = /(?<!\\)<br>|&(?:lt|gt|amp);|\\\|/g;
+
+/** Text taken from a document, as it is shown. Only for the screen; places in a document and quotes count on the text
+    as it is. */
+export const documentWords = (text: string): string => text.replace(signs, (sign) => meant[sign]!);
 
 export const number = (n: number): string => n.toLocaleString('ko-KR');
 
