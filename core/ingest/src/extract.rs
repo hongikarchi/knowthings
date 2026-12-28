@@ -2,8 +2,8 @@
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::Mutex;
 use std::sync::mpsc::{RecvTimeoutError, SyncSender, sync_channel};
+use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, ensure};
@@ -140,6 +140,18 @@ const SILENT_IN_A_ROW: usize = 20;
 // What one extractor can grow to while it recognizes text.
 const EXTRACTOR_MEMORY: u64 = 2 << 30;
 
+static LIMITS: LazyLock<serde_json::Value> =
+    LazyLock::new(|| serde_json::from_str(include_str!("../../../contracts/extract-limits.json")).unwrap());
+
+fn limit(name: &str) -> u64 {
+    LIMITS[name].as_u64().unwrap()
+}
+
+/// The memory limit the drawing extractor gives a drawing of this size (Drawing.cs).
+fn drawing_memory(size: u64) -> u64 {
+    (limit("drawingMemoryBytes") + limit("drawingMemoryPerByte") * size).min(limit("drawingMemoryMaxBytes"))
+}
+
 fn free_memory() -> u64 {
     #[cfg(windows)]
     {
@@ -232,15 +244,46 @@ struct Pool {
     drawing: bool,
     jobs: Mutex<std::vec::IntoIter<String>>,
     slots: [Mutex<Option<Process>>; EXTRACTORS],
+    /// The limit of the drawing each extractor took last. It can hold that much until it ends or
+    /// takes the next.
+    memory: Mutex<[u64; EXTRACTORS]>,
 }
 
 impl Pool {
     fn new(drawing: bool, paths: Vec<String>) -> Self {
-        Self { drawing, jobs: Mutex::new(paths.into_iter()), slots: std::array::from_fn(|_| Mutex::new(None)) }
+        Self {
+            drawing,
+            jobs: Mutex::new(paths.into_iter()),
+            slots: std::array::from_fn(|_| Mutex::new(None)),
+            memory: Mutex::default(),
+        }
+    }
+
+    /// Takes the next file for the `n`th extractor. None when none is left or when the next is a
+    /// drawing that does not fit beside the others yet. It stays first, so no later one overtakes it.
+    fn next(&self, n: usize, scan: &crate::walk::Scan) -> Option<String> {
+        let mut jobs = self.jobs.lock().unwrap();
+        if self.drawing {
+            let total = limit("drawingMemoryTotalBytes");
+            let own = drawing_memory(scan.files[jobs.as_slice().first()?].size).min(total);
+            let mut memory = self.memory.lock().unwrap();
+            if memory.iter().sum::<u64>() - memory[n] + own > total {
+                return None;
+            }
+            memory[n] = own;
+        }
+        jobs.next()
+    }
+
+    /// Ends the `n`th extractor and gives its memory back.
+    fn end(&self, n: usize) {
+        self.slots[n].lock().unwrap().take();
+        self.memory.lock().unwrap()[n] = 0;
     }
 
     fn command(&self, script: &Path) -> Result<Command> {
-        if self.drawing {
+        // Tests stand in for both kinds with one script.
+        if self.drawing && !cfg!(test) {
             let program = std::env::var_os("EXTRACT_DWG").map(PathBuf::from).unwrap_or_else(|| "ExtractDwg.exe".into());
             return Ok(Command::new(program));
         }
@@ -268,29 +311,28 @@ type Reading = (String, bool, Option<Output>);
 impl Shared<'_> {
     /// Reads files of one kind with one extractor, the `n`th of that kind, until none is left.
     fn work(&self, pool: &Pool, n: usize, send: SyncSender<Result<Reading>>) {
-        let slot = &pool.slots[n];
         let mut worker = None;
         while !*self.gate.lock().unwrap() {
-            if self.short_of_memory(n, worker.is_some()) {
+            let short = self.short_of_memory(n, worker.is_some());
+            let Some(path) = (if short { None } else { pool.next(n, self.scan) }) else {
                 worker = None;
-                slot.lock().unwrap().take();
+                pool.end(n);
                 if pool.jobs.lock().unwrap().len() == 0 {
                     break;
                 }
-                std::thread::sleep(Duration::from_secs(1));
+                std::thread::sleep(Duration::from_millis(200));
                 continue;
-            }
-            let Some(path) = pool.jobs.lock().unwrap().next() else { break };
+            };
             let out = match self.known.content(self.scan, &path, self.gate) {
                 Some(hash) => Ok(Some(Output::copy(hash, None, vec![]))),
-                None => self.read(pool, slot, &mut worker, &path),
+                None => self.read(pool, n, &mut worker, &path),
             };
             let failed = out.is_err();
             if send.send(out.map(|out| (path, pool.drawing, out))).is_err() || failed {
                 break;
             }
         }
-        slot.lock().unwrap().take();
+        pool.end(n);
     }
 
     /// The first of each kind always runs. The others leave memory for the rest of the PC.
@@ -313,11 +355,12 @@ impl Shared<'_> {
     /// Without a valid reply the result is none, and a new worker is ready for the next file.
     fn read<'s>(
         &self,
-        pool: &Pool,
-        slot: &'s Mutex<Option<Process>>,
+        pool: &'s Pool,
+        n: usize,
         worker: &mut Option<Worker<'s>>,
         path: &str,
     ) -> Result<Option<Output>> {
+        let slot = &pool.slots[n];
         if worker.is_none() {
             *worker = Some(self.start(pool, slot)?);
         }
@@ -332,7 +375,7 @@ impl Shared<'_> {
         match reply {
             Ok(out) => Ok(Some(out)),
             Err(err) => {
-                slot.lock().unwrap().take();
+                pool.end(n);
                 ensure!(!*self.gate.lock().unwrap(), "stopped");
                 crate::log_failure("extract", &err.context(path.to_owned()));
                 *worker = Some(self.start(pool, slot)?);
@@ -383,9 +426,8 @@ pub fn run(
     known: &Known,
     accept: impl FnMut(String, Output) -> Result<()>,
 ) -> Result<()> {
-    let limits: serde_json::Value = serde_json::from_str(include_str!("../../../contracts/extract-limits.json"))?;
     // Allow the parser to return partial results at its own deadline.
-    let timeout = Duration::from_millis(limits["totalMs"].as_u64().unwrap() + limits["idleMs"].as_u64().unwrap());
+    let timeout = Duration::from_millis(limit("totalMs") + limit("idleMs"));
     run_workers(scan, paths, script, gate, known, timeout, free_memory, accept)
 }
 
@@ -656,6 +698,95 @@ mod tests {
         // The waiting ones must not outlive a failed update.
         let failed = run_workers(&scan, paths, &script, &gate, &Known::default(), Duration::from_secs(30), || 0, |_, _| Err(anyhow!("full")));
         assert!(failed.is_err());
+        Ok(())
+    }
+
+    // Notes "+" when a drawing starts and "-" when it ends. The number in its name says how many
+    // must have started before it ends.
+    const DRAWINGS: &str = r#"
+        import {createInterface} from 'node:readline';
+        import {appendFileSync,readFileSync} from 'node:fs';
+        const steps=import.meta.dirname+'/steps';
+        const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+        for await (const line of createInterface({input:process.stdin})) {
+          const {id,path}=JSON.parse(line);
+          const reply=reason=>console.log(JSON.stringify({id,state:'not_read',reason,documents:[]}));
+          if (id===0) { reply('empty'); continue; }
+          const [,count,name]=path.match(/(\d+)([a-z]+)\.dwg$/);
+          appendFileSync(steps,'+');
+          do await sleep(200); while (readFileSync(steps,'utf8').split('+').length<=+count);
+          appendFileSync(steps,'-');
+          if (name==='crash') process.exit(1);
+          if (name==='hang') await sleep(600000);
+          reply(name==='error' ? 'error' : 'empty');
+        }
+    "#;
+
+    /// Reads made-up drawings in this order. The large ones have a size of which no two fit the total.
+    fn read_drawings(
+        names: &[&str],
+        large: &[&str],
+        timeout: u64,
+        gate: &Mutex<bool>,
+        mut accept: impl FnMut(&str, Output),
+    ) -> Result<(String, Result<()>)> {
+        let dir = tempfile::tempdir()?;
+        let archive = dir.path().join("archive");
+        std::fs::create_dir(&archive)?;
+        let script = dir.path().join("test.mjs");
+        std::fs::write(&script, DRAWINGS)?;
+        for name in names {
+            std::fs::write(archive.join(format!("{name}.dwg")), "")?;
+        }
+        let mut scan = crate::walk::scan(&[archive], gate)?;
+        for name in large {
+            scan.files.get_mut(&format!("archive/{name}.dwg")).unwrap().size = 100 << 20;
+        }
+        let paths = names.iter().map(|name| format!("archive/{name}.dwg")).collect();
+        let result = run_workers(&scan, paths, &script, gate, &Known::default(), Duration::from_secs(timeout), || u64::MAX, |path, out| {
+            accept(path.strip_prefix("archive/").unwrap().strip_suffix(".dwg").unwrap(), out);
+            Ok(())
+        });
+        Ok((std::fs::read_to_string(dir.path().join("steps"))?, result))
+    }
+
+    #[test]
+    fn large_drawings_share_one_memory_total() -> Result<()> {
+        // Every way a reading ends makes room for the next.
+        let names = ["1first", "1crash", "1error", "1hang", "1last"];
+        let mut seen = vec![];
+        let (steps, result) = read_drawings(&names, &names, 5, &Mutex::new(false), |name, out| {
+            seen.push(format!("{name}:{}", out.reason.unwrap()));
+        })?;
+        result?;
+        assert_eq!(steps, "+-".repeat(names.len()));
+        seen.sort();
+        assert_eq!(seen, ["1crash:error", "1error:error", "1first:empty", "1hang:error", "1last:empty"]);
+        Ok(())
+    }
+
+    #[test]
+    fn small_drawings_run_together_and_a_stop_ends_the_wait() -> Result<()> {
+        // None of the four ends before all have started.
+        let mut seen = 0;
+        let (_, result) = read_drawings(&["4a", "4b", "4c", "4d"], &[], 30, &Mutex::new(false), |_, out| {
+            assert_eq!(out.reason.as_deref(), Some("empty"));
+            seen += 1;
+        })?;
+        result?;
+        assert_eq!(seen, 4);
+
+        // The small one ends while the first is being read and the last waits for it.
+        let gate = Mutex::new(false);
+        let mut stopped = None;
+        let (steps, result) = read_drawings(&["99first", "2small", "1last"], &["99first", "1last"], 600, &gate, |name, _| {
+            assert_eq!(name, "2small");
+            *gate.lock().unwrap() = true;
+            stopped = Some(Instant::now());
+        })?;
+        assert_eq!(result.unwrap_err().to_string(), "stopped");
+        assert!(stopped.unwrap().elapsed() < Duration::from_secs(30));
+        assert_eq!(steps, "++-");
         Ok(())
     }
 }
