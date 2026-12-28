@@ -166,6 +166,15 @@ A person can ask from the first minute. What a question does depends on what the
 - When the AI wrote the first answer but fails or is late with the new one, the first answer stays, on the screen and in the log. The same holds when the new search ends with an error.
 - `search_documents` of the tools waits for the model in the same way, and then says in its result that only the words were searched. It does not search again by itself.
 
+### While the program starts
+
+The window does not wait for the data. The page shows as soon as the server listens. The data on this PC and the meaning model open behind it, side by side ([ADR-015](adr/ADR-015-server-and-core.md#the-start)).
+
+- Settings, the connection, the question log and the conversations work at once. The date up to which the archive was read shows as soon as it is known which version will answer, before that version is open.
+- Everything that needs the data waits until it is open: a question, a tool, a project, a document. A question says meanwhile that the search is being prepared, in the words for a meaning model that is not ready, and can be stopped. It is then answered without being asked again.
+- The wait counts as part of the 12 seconds after which a question is answered by words alone.
+- The reader looks for a new version only when the data is open.
+
 ### While the answer is written
 
 The window shows the answer sentence by sentence, as it is written (ADR-021). As soon as the AI has finished a sentence with its sources and quotes, the reader checks its quotes (step 9) and passes it on.
@@ -358,6 +367,7 @@ States of an answer on the Ask screen:
 | No document matches | that nothing was found; the AI is not called |
 | No answer within 30 seconds, or the AI failed | that the answer could not be written, the documents found, and a button that asks again. When sentences were shown, they stay, and it says that the answer stopped there |
 | No AI program is signed in | how to sign in, and the documents found |
+| The program has just started | that the question waits until the search is ready, for a few seconds. The answer looks as always |
 | The data is still arriving | next to the question box, one line: how much has arrived, and that asking works already but takes a little longer. The answer looks as always |
 | The meaning model is not ready | that the question waits for it; after the wait of "While the data arrives", the answer found by words alone, marked as that, and later the new answer in its place |
 | The disk is too small for the data | how much room is missing; asking goes on from the file server |

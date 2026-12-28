@@ -54,7 +54,7 @@ test('reader: the window gets the rewrite and the documents before the checked a
   };
   for (const progress of [
     { step: 'understand' }, { step: 'search', standalone: '제출일은 언제인가요?' },
-    { step: 'write', documents }, { step: 'check' },
+    { step: 'write', documents, database_version: 'v1' }, { step: 'check' },
   ]) {
     valid({ ...turn, progress });
     assert.deepEqual(event('create_answer', { progress }), []);
@@ -135,6 +135,7 @@ test('the copy reports the whole state, and its percent is bounded', () => {
   const none = { database_version: null, built_at: null, read_up_to: null, copying: null, progress: null };
   const open = { id: 'v', op: 'open_database' };
   valid({ ...open, input: { home: 'parts' } });
+  valid({ ...open, progress: none });
   valid({ ...open, result: none });
   valid({ id: 'm', op: 'load_model', input: { model: 'model-1.onnx', model_file: 'm.onnx' } });
   const copy = { id: 'c', op: 'copy_database' };

@@ -13,7 +13,7 @@ const home = resolve(
 );
 const executable = join(root, 'core', 'target', 'release', 'search.exe');
 let core: ReturnType<typeof startCore> | undefined;
-let ready: Promise<void> | undefined;
+let ready: Promise<unknown> | undefined;
 const api = readerApi(home, (...args) => core!.call(...args));
 function start() {
   core = startCore(executable, () => {
@@ -25,8 +25,9 @@ function start() {
 const server = http(
   'reader',
   join(root, 'web', 'dist', 'reader'),
-  async (...args) => {
-    await (ready ??= start());
+  // What needs the data waits for it in the core.
+  (...args) => {
+    ready ??= start();
     return api.handle(...args);
   },
   api.diagnostics,
@@ -35,10 +36,11 @@ const url = new URL(reader.servers[0].url);
 listen(
   () =>
     server.listen(Number(url.port), url.hostname, async () => {
-      api.startDiagnostics();
-      await (ready ??= start());
-      api.refresh();
+      ready ??= start();
       console.log(url.origin);
+      api.startDiagnostics();
+      await ready;
+      api.refresh();
     }),
   close,
   api.prepareQuit,
