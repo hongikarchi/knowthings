@@ -27,6 +27,8 @@ export interface Turn {
     Answer,
     'database_version' | 'question_id' | 'status' | 'sentences' | 'sources' | 'can_widen'
   > | null;
+  /** What has come of an answer still being written. */
+  written: Pick<Answer, 'database_version' | 'sentences' | 'sources'> | null;
   /** The answer was found by words alone. It is replaced when the search is ready, or stays when that fails. */
   draft: 'replaced' | 'stays' | null;
   /** No answer because no AI program was signed in when it was asked. */
@@ -72,6 +74,7 @@ export function conversation(state: Conversation, action: ConversationAction): C
             waitedFor: null,
             found: [],
             answer: null,
+            written: null,
             draft: null,
             signedOut: false,
             error: null,
@@ -80,13 +83,7 @@ export function conversation(state: Conversation, action: ConversationAction): C
         ],
       };
     case 'progress':
-      return change(action.key, (t) => ({
-        step: action.progress.step,
-        standalone:
-          action.progress.step === 'search' ? (action.progress.standalone ?? null) : t.standalone,
-        waitedFor: action.progress.step === 'wait' ? action.progress.for : t.waitedFor,
-        found: action.progress.step === 'write' ? action.progress.documents : t.found,
-      }));
+      return change(action.key, (t) => progressed(t, action.progress));
     case 'answered':
     case 'drafted': {
       // an answer to a conversation that was left meanwhile belongs to the log, not to the one now open
@@ -101,7 +98,10 @@ export function conversation(state: Conversation, action: ConversationAction): C
       };
     }
     case 'failed':
-      return change(action.key, (t) => (t.draft ? { draft: 'stays' } : { error: action.error }));
+      return change(action.key, (t) => ({
+        error: t.answer ? null : action.error,
+        draft: t.draft && 'stays',
+      }));
     case 'rated':
       return {
         ...state,
@@ -121,6 +121,7 @@ export function conversation(state: Conversation, action: ConversationAction): C
           waitedFor: null,
           found: [],
           answer: { ...e, can_widen: false },
+          written: null,
           draft: null,
           signedOut: false,
           error: null,
@@ -130,6 +131,25 @@ export function conversation(state: Conversation, action: ConversationAction): C
     case 'closed':
       return emptyConversation;
   }
+}
+
+function progressed(t: Turn, p: AnswerProgress): Partial<Turn> {
+  const { step } = p;
+  if (step === 'search') return { step, standalone: p.standalone ?? null };
+  if (step === 'wait') return { step, waitedFor: p.for };
+  if (step !== 'write') return { step };
+  if ('documents' in p)
+    return {
+      step,
+      found: p.documents,
+      written: { database_version: p.database_version, sentences: [], sources: [] },
+      draft: p.words_only ? 'replaced' : t.draft,
+    };
+  const { sentence, sources } = p;
+  return {
+    step,
+    written: t.written && { ...t.written, sentences: [...t.written.sentences, sentence], sources },
+  };
 }
 
 export const isRunning = (c: Conversation): boolean => {

@@ -29,7 +29,7 @@ What each screen holds is in `docs/SPEC.md`, "Screens". Both programs stand in `
 
 | Screen | Made of |
 |---|---|
-| Ask | OfficeLogo (the preset's brand pictures, the white one in the dark theme), AskBox, StepList, AnswerView, MaterialPanel, Button, Banner |
+| Ask | OfficeLogo (the preset's brand pictures, the white one in the dark theme), AskBox, StepList, AnswerView, Spinner, MaterialPanel, Button, Banner |
 | Projects | SearchBar, Table, NoSearchResults; one project: PageHeader, KeyValueList, FileTable, PassagePanel |
 | Questions | SearchBar, Select, DateRangePicker, Table, Tag; one question: AnswerView, MaterialPanel |
 | First start, Settings | SingleColumnFrame (first start), TextField, StatusDot, ProgressBar, ButtonLoading |

@@ -128,7 +128,7 @@
         "summary": "Asks a question in the reader's window: runs steps 1 to 9 of \"Answering a question\", writes the answer through the AI program signed in on the PC, and adds the question and answer to the log. Window only: no MCP tool.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateAnswerInput" } } } },
         "responses": {
-          "200": { "description": "One AnswerEvent per line. Optional wait and understand, then search with the rewrite if any, write with documents before waiting for AI, then check for an answer. No match skips write and check. Exactly one terminal answer or error, including stopped. HTTP errors apply before streaming.", "content": { "application/x-ndjson": { "schema": { "$ref": "#/components/schemas/AnswerEvent" } } } },
+          "200": { "description": "One AnswerEvent per line. Optional wait and understand, then search with the rewrite if any, write with documents before waiting for AI, write with each sentence as soon as it is checked, then check once the AI has finished an answer. The sentences held back until then follow. No match skips write and check. The answer holds the sentences that were sent, unchanged and in order, also when it ends as ai_late or ai_failed. Exactly one terminal answer or error, including stopped. HTTP errors apply before streaming.", "content": { "application/x-ndjson": { "schema": { "$ref": "#/components/schemas/AnswerEvent" } } } },
           "400": { "$ref": "#/components/responses/BadInput" },
           "403": { "$ref": "#/components/responses/OriginRefused" },
           "404": { "$ref": "#/components/responses/NotFound" },
@@ -223,6 +223,19 @@
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Empty" } } } },
         "responses": {
           "200": { "description": "One CopyEvent per line. Ends with the state of the data as soon as the file server has answered and a version can answer questions, or with an error. The rest arrives in the background, with its progress in get_database.", "content": { "application/x-ndjson": { "schema": { "$ref": "#/components/schemas/CopyEvent" } } } },
+          "403": { "$ref": "#/components/responses/OriginRefused" },
+          "503": { "$ref": "#/components/responses/Unavailable" }
+        }
+      }
+    },
+    "/api/prepare_answer": {
+      "post": {
+        "operationId": "prepare_answer",
+        "summary": "Window only. Starts the AI program for the next question, when the person begins to type. Does nothing when it runs already.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PrepareAnswerInput" } } } },
+        "responses": {
+          "200": { "description": "Started, or left to the question itself.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Empty" } } } },
+          "400": { "$ref": "#/components/responses/BadInput" },
           "403": { "$ref": "#/components/responses/OriginRefused" },
           "503": { "$ref": "#/components/responses/Unavailable" }
         }
@@ -594,14 +607,19 @@
           "read_up_to": { "$ref": "#/components/schemas/Date" },
           "status": {
             "enum": ["answered", "not_in_passages", "no_match", "ai_late", "ai_failed"],
-            "description": "answered; not_in_passages: the AI said the passages do not hold the answer; no_match: no document matched and the AI was not called; ai_late: no answer within the time limit; ai_failed: no AI program could answer."
+            "description": "answered; not_in_passages: the AI said the passages do not hold the answer; no_match: no document matched and the AI was not called; ai_late: no complete answer within the time limit; ai_failed: no AI program could complete an answer. The last two hold the sentences that were checked and sent before."
           },
-          "ai_program": { "enum": ["claude", "codex", null], "description": "Which AI program wrote the answer; null when none did." },
+          "ai_program": { "enum": ["claude", "codex", null], "description": "Which AI program wrote the answer; null when none completed one." },
           "sentences": { "type": "array", "items": { "$ref": "#/components/schemas/Sentence" }, "description": "The answer, short first." },
           "sources": { "type": "array", "maxItems": 10, "items": { "$ref": "#/components/schemas/Source" } },
           "found": { "type": "array", "items": { "$ref": "#/components/schemas/DocumentRef" }, "description": "The documents the search found, shown when the status is not_in_passages, ai_late or ai_failed; empty otherwise." },
           "can_widen": { "type": "boolean", "description": "The reader offers to try again with wider words (status not_in_passages, not already widened)." }
         }
+      },
+      "PrepareAnswerInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": { "conversation_id": { "type": "string", "description": "The open conversation; absent for a new one." } }
       },
       "CreateAnswerInput": {
         "type": "object",
@@ -775,9 +793,25 @@
           },
           {
             "type": "object",
-            "required": ["step", "documents"],
+            "required": ["step", "documents", "database_version"],
             "additionalProperties": false,
-            "properties": { "step": { "const": "write" }, "documents": { "type": "array", "items": { "$ref": "#/components/schemas/RankedDocument" } } }
+            "properties": {
+              "step": { "const": "write" },
+              "documents": { "type": "array", "items": { "$ref": "#/components/schemas/RankedDocument" } },
+              "database_version": { "type": "string", "description": "The version the question runs on, for opening a source while the answer is written." },
+              "words_only": { "const": true, "description": "The answer that follows was found by words alone and comes as a draft." }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The next sentence of the answer, checked. Not sent for the answer that takes the place of a draft.",
+            "required": ["step", "sentence", "sources"],
+            "additionalProperties": false,
+            "properties": {
+              "step": { "const": "write" },
+              "sentence": { "$ref": "#/components/schemas/Sentence" },
+              "sources": { "type": "array", "maxItems": 10, "items": { "$ref": "#/components/schemas/Source" }, "description": "The sources of all sentences so far." }
+            }
           }
         ]
       },

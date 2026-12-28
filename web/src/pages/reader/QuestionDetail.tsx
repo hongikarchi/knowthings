@@ -10,7 +10,7 @@ import { readerApi } from '../../lib/reader-api';
 import { useLoaded } from '../../lib/use-loaded';
 import { go } from '../../lib/use-route';
 import { useTarget } from '../../lib/use-target';
-import { statusWords, timeWords } from '../../lib/words';
+import { cutWords, statusWords, timeWords } from '../../lib/words';
 import { RatingTag } from './RatingTag';
 
 export interface QuestionDetailProps {
@@ -72,13 +72,16 @@ export function QuestionDetail({ id, onAskAgain }: QuestionDetailProps) {
               {entry.question}
             </PageHeader>
             {entry.sentences.length ? (
-              <AnswerView
-                sentences={entry.sentences}
-                onCite={(c) => {
-                  const cited = citedTarget(c, entry, []);
-                  if (cited) open(cited);
-                }}
-              />
+              <>
+                <AnswerView
+                  sentences={entry.sentences}
+                  onCite={(c) => {
+                    const cited = citedTarget(c, entry, []);
+                    if (cited) open(cited);
+                  }}
+                />
+                {cutWords[entry.status] && <p className="ui-quiet">{cutWords[entry.status]}</p>}
+              </>
             ) : (
               <p>{statusWords[entry.status]}</p>
             )}

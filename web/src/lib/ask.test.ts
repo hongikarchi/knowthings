@@ -46,7 +46,7 @@ const signedIn = async () => ({ ai_program: 'claude' as const, file_server: true
 
 test('the steps and the answer reach the conversation, and the next question goes on with it', async () => {
   const first = await ask(async (_, onProgress) => {
-    onProgress?.({ step: 'write', documents: [] });
+    onProgress?.({ step: 'write', documents: [], database_version: 'v' });
     return answer('not_in_passages');
   }, signedIn);
   expect(first.logged).toBe(true);

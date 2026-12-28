@@ -76,7 +76,7 @@ test('the reader sample answers as the contract says', async () => {
   });
   await vi.runAllTimersAsync();
   const answer = await task;
-  expect(steps).toEqual(['search', 'write', 'check']);
+  expect(steps).toEqual(['search', 'write', 'write', 'write', 'check']);
   vi.useRealTimers();
   const { question_id } = answer;
   fits(file, 'create_answer', { answer });
@@ -85,6 +85,7 @@ test('the reader sample answers as the contract says', async () => {
   const own = await sampleReader.get_conversation({ conversation_id: answer.conversation_id });
   fits(file, 'get_conversation', own);
   expect(own.entries[0]!.question_id).toBe(question_id);
+  fits(file, 'prepare_answer', await sampleReader.prepare_answer({}));
   fits(file, 'get_connection', await sampleReader.get_connection());
   const settings = await sampleReader.get_settings();
   fits(file, 'get_settings', settings);
@@ -138,7 +139,35 @@ test('so does the sample while the data arrives', async () => {
   );
   await vi.runAllTimersAsync();
   await task;
-  expect(steps).toEqual(['wait', 'search', 'write', 'check', 'draft']);
+  expect(steps).toEqual(['wait', 'search', 'write', 'write', 'write', 'check', 'draft']);
+});
+
+test('the answer holds the sentences that were sent, however it ended', async () => {
+  const file = 'reader.openapi.json';
+  for (const [state, status, count] of [
+    ['answered', 'answered', 2],
+    ['unchecked', 'answered', 2],
+    ['at_once', 'answered', 2],
+    ['cut', 'ai_late', 1],
+    ['late', 'ai_late', 0],
+  ] as const) {
+    scenario.set(state);
+    vi.useFakeTimers();
+    const sent: unknown[] = [];
+    const task = sampleReader.create_answer(
+      { question: '가나다 주택의 설계비는 얼마였나요?', request_id: state },
+      (progress) => {
+        fits(file, 'create_answer', { progress });
+        if ('sentence' in progress) sent.push(progress.sentence);
+      },
+    );
+    await vi.runAllTimersAsync();
+    const answer = await task;
+    vi.useRealTimers();
+    fits(file, 'create_answer', { answer });
+    expect([answer.status, sent.length], state).toEqual([status, count]);
+    expect(answer.sentences).toEqual(sent);
+  }
 });
 
 test('the keeper sample answers as the contract says', async () => {

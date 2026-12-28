@@ -10,6 +10,7 @@ import {
   type Material,
 } from '../../components/material-panel/MaterialPanel';
 import { OfficeLogo } from '../../components/office-logo/OfficeLogo';
+import { Spinner } from '../../components/spinner/Spinner';
 import { StepList } from '../../components/step-list/StepList';
 import { Workspace } from '../../components/workspace/Workspace';
 import {
@@ -27,6 +28,7 @@ import type { Connection, DatabaseState, Rating } from '../../lib/reader-types';
 import { uiIcon } from '../../lib/ui/react';
 import { go } from '../../lib/use-route';
 import { useTarget } from '../../lib/use-target';
+import { cutWords } from '../../lib/words';
 import './Ask.css';
 
 const waits = { data: '자료의 첫 부분 받기', model: '검색 준비 기다리기' };
@@ -45,6 +47,9 @@ export interface AskProps {
   onAsk: (question: string, widen?: Turn) => void;
   onRate: (question_id: string, rating: Rating) => void;
 }
+
+/** Whether the answer, or a first sentence of it, is on the screen. */
+const isOut = (turn: Turn): boolean => !!turn.answer || !!turn.written?.sentences.length;
 
 /** The documents of a question for the right column: its sources, or what the search found. At most 10 are shown. */
 function materialOf(turn: Turn): Material {
@@ -76,7 +81,15 @@ export function Ask(props: AskProps) {
   };
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'start' });
-  }, [last?.key, last?.found.length, last?.answer, last?.error, connection?.file_server]);
+    // not while more of an answer comes: the person is reading it
+  }, [
+    last?.key,
+    last?.found.length,
+    last && isOut(last),
+    !last?.draft,
+    last?.error,
+    connection?.file_server,
+  ]);
 
   const box = (
     <AskBox
@@ -86,6 +99,10 @@ export function Ask(props: AskProps) {
       busy={isRunning(talk)}
       disabled={noData}
       oneLine={!talk.turns.length}
+      onBegin={() => {
+        // only a head start: a question starts the program itself
+        void readerApi.prepare_answer(talk.id ? { conversation_id: talk.id } : {}).catch(() => {});
+      }}
       onAsk={(q) => ask(q)}
     />
   );
@@ -144,8 +161,8 @@ export function Ask(props: AskProps) {
                 targetOf(
                   doc_id,
                   followed.found,
-                  citationFrom(doc_id, followed.answer),
-                  followed.answer?.database_version,
+                  citationFrom(doc_id, followed.answer ?? followed.written),
+                  (followed.answer ?? followed.written)?.database_version,
                 ),
               )
             }
@@ -214,6 +231,9 @@ interface TurnViewProps {
 
 function TurnView({ turn, ref, followUp, busy, followed, onPick, onAsk, onRate }: TurnViewProps) {
   const { answer, error, found } = turn;
+  const text = answer ?? turn.written;
+  const out = isOut(turn);
+  const writing = !answer && !error;
   const material = materialOf(turn);
   const again = (
     <Button variant="secondary" size="s" disabled={busy} onClick={() => onAsk(turn.question)}>
@@ -231,26 +251,29 @@ function TurnView({ turn, ref, followUp, busy, followed, onPick, onAsk, onRate }
       )}
 
       <div className="kt-turn__answer" aria-live="polite">
-        {!answer && !error && <Waiting turn={turn} followUp={followUp} />}
-        {error && (
-          <Say text="답을 받지 못했습니다." note={error}>
-            {again}
-          </Say>
-        )}
-        {turn.draft && (
+        {writing && !out && <Waiting turn={turn} followUp={followUp} />}
+        {turn.draft && out && (
           <p className="kt-turn__draft">
             검색 준비가 끝나지 않아 같은 낱말이 든 문서만 찾아 답했습니다.
             {turn.draft === 'replaced' && ' 준비되면 다시 찾아 이 답을 바꿉니다.'}
           </p>
         )}
-        {answer?.status === 'answered' && (
+        {(writing || !!text?.sentences.length) && (
           <AnswerView
-            sentences={answer.sentences}
+            // the answer that takes the place of one found by words alone is there at once
+            key={turn.draft ? 'draft' : 'answer'}
+            sentences={text?.sentences ?? []}
+            writing={writing}
             onCite={(c) => {
-              const cited = citedTarget(c, answer, found);
+              const cited = text && citedTarget(c, text, found);
               if (cited) onPick(cited);
             }}
           />
+        )}
+        {error && (
+          <Say text={out ? '답을 끝까지 받지 못했습니다.' : '답을 받지 못했습니다.'} note={error}>
+            {again}
+          </Say>
         )}
         {answer?.status === 'not_in_passages' && (
           <Say
@@ -277,14 +300,16 @@ function TurnView({ turn, ref, followUp, busy, followed, onPick, onAsk, onRate }
         )}
         {answer?.status === 'ai_late' && (
           <Say
-            text="30초 안에 답이 나오지 않아 멈췄습니다."
+            text={
+              answer.sentences.length ? cutWords.ai_late! : '30초 안에 답이 나오지 않아 멈췄습니다.'
+            }
             note="찾은 문서는 열어 볼 수 있습니다."
           >
             {again}
           </Say>
         )}
         {answer?.status === 'ai_failed' &&
-          (turn.signedOut ? (
+          (turn.signedOut && !answer.sentences.length ? (
             <Say
               text="이 PC에서 AI에 로그인되어 있지 않아 답을 쓰지 못했습니다."
               note="이 PC의 Claude Code나 Codex 프로그램을 열어 로그인한 다음 다시 물어보세요."
@@ -292,7 +317,10 @@ function TurnView({ turn, ref, followUp, busy, followed, onPick, onAsk, onRate }
               {again}
             </Say>
           ) : (
-            <Say text="답을 쓰지 못했습니다." note="찾은 문서는 열어 볼 수 있습니다.">
+            <Say
+              text={answer.sentences.length ? cutWords.ai_failed! : '답을 쓰지 못했습니다.'}
+              note="찾은 문서는 열어 볼 수 있습니다."
+            >
               {again}
             </Say>
           ))}
@@ -310,6 +338,11 @@ function TurnView({ turn, ref, followUp, busy, followed, onPick, onAsk, onRate }
           >
             {materialLabel(material)}
           </Button>
+        )}
+        {writing && out && (
+          <Spinner size="s" label="true">
+            답 쓰는 중
+          </Spinner>
         )}
         {answer &&
           turn.draft !== 'replaced' &&

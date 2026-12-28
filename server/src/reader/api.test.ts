@@ -281,6 +281,7 @@ test('an answer by words alone is out and in the log until the next one takes it
   const home = await mkdtemp(join(tmpdir(), 'draft-'));
   t.after(() => rm(home, { recursive: true, force: true }));
   let turns: number | undefined;
+  let first = {};
   let second = Promise.withResolvers<string | void>();
   const call: Call = async <T>(_op: string, input: any, progress?: Progress) => {
     const { question_id, request, history } = input;
@@ -298,7 +299,7 @@ test('an answer by words alone is out and in the log until the next one takes it
       can_widen: false,
     });
     if (request.question !== '낱말') return answer('답') as T;
-    progress!({ draft: answer('첫 답') });
+    progress!({ draft: { ...answer('첫 답'), ...first } });
     const status = await second.promise;
     const none = { status, sentences: [], ai_program: null };
     return { ...answer('새 답'), ...(status && none) } as T;
@@ -353,6 +354,16 @@ test('an answer by words alone is out and in the log until the next one takes it
     assert.equal(await follow(id), undefined);
   }
 
+  // So does a first answer that ended early. The next question brings what it said.
+  first = { status: 'ai_late', ai_program: null };
+  second = Promise.withResolvers();
+  const cut = await ask('cut', id);
+  second.resolve('ai_failed');
+  await assert.rejects(cut.last, { code: 'ai_failed' });
+  assert.deepEqual((await logged())[0], ['낱말', '첫 답']);
+  assert.ok((await follow(id))! > 0);
+  first = {};
+
   // Waiting for a second answer does not keep the program open.
   second = Promise.withResolvers();
   const waiting = await ask('d', id);
@@ -361,11 +372,11 @@ test('an answer by words alone is out and in the log until the next one takes it
   await waiting.last;
   const lines = (await api.diagnostics()).trim().split('\n');
   const events = lines.map((line) => JSON.parse(line).event);
-  assert.equal(events.filter((e) => e.words_only).length, 6);
+  assert.equal(events.filter((e) => e.words_only).length, 7);
   const failed = events.filter((e) => e.kind === 'question' && e.outcome !== 'answer');
   assert.deepEqual(
     failed.map((e) => e.outcome),
-    ['error', 'error', 'timeout'],
+    ['error', 'error', 'timeout', 'timeout', 'error'],
   );
   await api.syncDiagnostics();
 });

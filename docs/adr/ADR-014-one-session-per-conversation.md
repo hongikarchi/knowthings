@@ -10,6 +10,7 @@ Status: accepted, 2026-12-16 (the user, issue #19).
 ## Decision
 
 - The reader starts Claude Code once per conversation with ADR-010's flags and `--input-format stream-json`, and writes each question with its new passages to the same process. The session lives in that process only; nothing is written to the person's Claude history.
+- [ADR-021](ADR-021-sentences-while-written.md) starts that process before the question and ends it after a long idle time.
 - Codex, the fallback, continues a conversation with `codex exec resume`.
 - The question log stays the lasting record. A conversation opened again, or moved to the other program, starts a session from the log's questions and answers, without their old passages.
 - A follow-up is first rewritten by the AI, in the session, into a question that stands alone, and that question is searched.
