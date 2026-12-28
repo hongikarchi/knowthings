@@ -34,7 +34,19 @@ export function unread(reason: string) {
   return { state: 'not_read', reason, date: null, documents: [] }
 }
 
+// The parts of a file are told apart by name.
+export function unique(base: string, names: Set<string>) {
+  let name = base
+  for (let n = 2; names.has(name); n++) name = `${base} (${n})`
+  names.add(name)
+  return name
+}
+
 // A character cut in half would make the whole line invalid for the keeper.
-export function toLine(reply: object) {
-  return JSON.stringify(reply, (_, value) => typeof value === 'string' ? value.toWellFormed() : value) + '\n'
+export function toLine(reply: { id: number, [key: string]: unknown }): string {
+  try {
+    return JSON.stringify(reply, (_, value) => typeof value === 'string' ? value.toWellFormed() : value) + '\n'
+  } catch { // longer than a string can be
+    return toLine({ id: reply.id, ...unread('error') })
+  }
 }

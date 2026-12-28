@@ -1,7 +1,7 @@
 import { win32 } from 'node:path'
 import { htmlToText } from 'html-to-text'
 import { simpleParser } from 'mailparser'
-import { isSidecar, type Document, type Progress } from './document.ts'
+import { isSidecar, type Document, type Progress, unique } from './document.ts'
 
 export async function readMail(
   data: Buffer,
@@ -32,13 +32,10 @@ export async function readMail(
     const file = win32.basename(part.filename ?? '').replace(/[\x00-\x1f:]/g, '_') || fallback
     const labels = new Map<string | null, string>()
     function attachment(doc: Document) {
-      const base = doc.name ? `${file}/${doc.name}` : file
       let name = labels.get(doc.name)
       if (!name) {
-        name = base
-        for (let n = 2; names.has(name); n++) name = `${base} (${n})`
+        name = unique(doc.name ? `${file}/${doc.name}` : file, names)
         labels.set(doc.name, name)
-        names.add(name)
       }
       return { ...doc, name, kind: doc.name ? doc.kind : 'attachment' }
     }
