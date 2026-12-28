@@ -1,5 +1,6 @@
 import '../../lib/ui/topics/ai.css';
 import type { Citation, Sentence } from '../../lib/reader-types';
+import { documentWords } from '../../lib/words';
 import { Tag } from '../tag/Tag';
 import './AnswerView.css';
 
@@ -16,7 +17,7 @@ export function AnswerView({ sentences, onCite }: AnswerViewProps) {
       {sentences.map((s, i) => (
         <div key={i} className="kt-answer__sentence">
           <p>
-            {s.text}
+            {documentWords(s.text)}
             {s.citations.map((c) => (
               <button
                 key={c.source}
@@ -37,7 +38,8 @@ export function AnswerView({ sentences, onCite }: AnswerViewProps) {
             )}
           </p>
           {s.citations.map(
-            (c) => c.quote && <blockquote key={c.source}>“{c.quote.text}”</blockquote>,
+            (c) =>
+              c.quote && <blockquote key={c.source}>“{documentWords(c.quote.text)}”</blockquote>,
           )}
         </div>
       ))}

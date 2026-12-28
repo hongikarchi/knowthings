@@ -20,3 +20,25 @@ test('only a sentence whose quote was not found is marked as not checked', () =>
   expect(html(true)).not.toContain('원문에서 확인하지 못함');
   expect(html(true)).toContain('출처 2 열기');
 });
+
+test('a quote from a table shows the lines of its cell, not their mark', () => {
+  const html = renderToStaticMarkup(
+    <AnswerView
+      sentences={[
+        {
+          text: '1층은 주차장입니다.',
+          checked: true,
+          citations: [
+            {
+              source: 1,
+              quote: { text: '1층<br>주차장', start_byte: 2 },
+              passage: { start_byte: 0, byte_length: 40 },
+            },
+          ],
+        },
+      ]}
+      onCite={() => {}}
+    />,
+  );
+  expect(html).toContain('“1층\n주차장”');
+});
