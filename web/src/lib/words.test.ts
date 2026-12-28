@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { archiveNote, duration, folderOf, spokenDay } from './words';
+import { archiveNote, documentWords, duration, folderOf, spokenDay } from './words';
 
 test('long estimates use whole days and hours', () => {
   expect(duration(61)).toBe('2분');
@@ -11,6 +11,12 @@ test('long estimates use whole days and hours', () => {
 test('database paths and Windows paths show the same folder', () => {
   expect(folderOf('가나다/회의/기록.txt')).toBe('가나다 › 회의');
   expect(folderOf('가나다\\회의\\기록.txt')).toBe('가나다 › 회의');
+});
+
+test('the line breaks of a table cell are shown as line breaks', () => {
+  expect(documentWords('| 1층<br>주차장 | 2층<br>회의실 |')).toBe('| 1층\n주차장 | 2층\n회의실 |');
+  // a document that itself holds these letters has them escaped
+  expect(documentWords('표시는 \\<br>로 적는다')).toBe('표시는 \\<br>로 적는다');
 });
 
 test('a day is said with its year only when it is not this year', () => {

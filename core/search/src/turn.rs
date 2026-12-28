@@ -393,6 +393,11 @@ mod tests {
         let p = Place { doc_id: 1, document: 0, start: 6, text: "별 빛".into() };
         assert_eq!(locate(&p, "별 빛", "별   별 빛"), Some(6));
         assert_eq!(locate(&p, "별빛", "별   별 빛"), None);
+        // a line break inside a table cell is part of the text a quote must match
+        let table = "| 1층<br>주차장 | 2층 |";
+        let p = Place { doc_id: 1, document: 0, start: 0, text: table.into() };
+        assert_eq!(locate(&p, "1층<br>주차장", table), Some(2));
+        assert_eq!(locate(&p, "1층 주차장", table), None);
         assert!(
             draft(
                 json!({"found":true,"sentences":[{"text":"답","citations":[{"source":"S99"}]}]}),

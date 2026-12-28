@@ -5,7 +5,7 @@ import type { PassageTarget } from '../../lib/conversation';
 import type { ReaderApi } from '../../lib/reader-types';
 import { uiIcon } from '../../lib/ui/react';
 import { errorWords, useLoaded } from '../../lib/use-loaded';
-import { dateWords } from '../../lib/words';
+import { dateWords, documentWords } from '../../lib/words';
 import { BackNavigation } from '../back-navigation/BackNavigation';
 import { Button } from '../button/Button';
 import { DetailPanel } from '../detail-panel/DetailPanel';
@@ -64,10 +64,11 @@ export function PassagePanel({
       () => setOpenError(null),
       (e: unknown) => setOpenError(errorWords(e)),
     );
-  const [before, marked, after] =
+  const [before, marked, after] = (
     document && target.mark
       ? cutBytes(document.text, target.mark.start, target.mark.length)
-      : [document?.text ?? '', '', ''];
+      : [document?.text ?? '', '', '']
+  ).map(documentWords);
 
   return (
     <DetailPanel

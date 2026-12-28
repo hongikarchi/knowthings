@@ -187,6 +187,8 @@ Words that differ but mean the same are found by the meaning list; no dictionary
 
 A quote that is not found word for word in its document is not shown as a quote. The reader asks the AI once to correct it from the passages; if it is still not found, the quote is taken out and its sentence is marked as not checked against the source.
 
+The extractor writes a line break inside a table cell as `<br>`, and it stays in the stored text, in quotes and in what the API and the MCP tools give. Only the window shows it as a line break.
+
 When no document matches at all, the reader says so without calling the AI.
 
 What a person sees is under "Screens".
