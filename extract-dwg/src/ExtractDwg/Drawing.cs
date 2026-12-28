@@ -14,7 +14,7 @@ static class Drawing
 
     static string Decode(Korean korean, string font, string value) =>
         Regex.Replace(korean.Read(font, value), @"\\M\+[1-5][0-9a-fA-F]{4}", m =>
-            Pages[m.Value[3] - '1'].GetString(Convert.FromHexString(m.Value[4..])));
+            Pages[m.Value[3] - '1'].GetString(Convert.FromHexString(m.Value[4..]))).Replace("\0", ""); // A single byte is filled up with 00.
 
     static string Font(TextStyle style) => string.IsNullOrEmpty(style.BigFontFilename)
         ? $"{style.Name}/{style.Filename}"

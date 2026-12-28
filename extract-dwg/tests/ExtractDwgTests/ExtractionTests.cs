@@ -45,6 +45,7 @@ public class ExtractionTests : IDisposable
         var drawing = new CadDocument(ACadVersion.AC1027);
         drawing.Header.UpdateDateTime = new DateTime(2020, 4, 3);
         drawing.Entities.Add(new TextEntity(@"도면 \M+3B0A1"));
+        drawing.Entities.Add(new TextEntity(@"축열\M+30041"));
         drawing.Entities.Add(new MText(@"층별\P범례"));
         var title = new BlockRecord("Title");
         title.Entities.Add(new AttributeDefinition { Tag = "LABEL" });
@@ -83,7 +84,7 @@ public class ExtractionTests : IDisposable
         Assert.Equal("2020-04-03", (string?)result["date"]);
         var doc = result["documents"]![0]!;
         Assert.Empty(doc["flags"]!.AsArray());
-        foreach (var word in new[] { "도면 가", "층별", "범례", "표제란", "배치도" })
+        foreach (var word in new[] { "도면 가", "축열A", "층별", "범례", "표제란", "배치도" })
             Assert.Contains(word, (string?)doc["text"]);
     }
 
