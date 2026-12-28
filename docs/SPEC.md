@@ -41,6 +41,7 @@ One SQLite file (ADR-004) with a word index and meaning vectors (ADR-005). It is
 
 A passage is stored, indexed and embedded once, however many files hold it, and every place it stands in stays known (ADR-019).
 
+- A passage runs to the start of the next one, so it holds the blanks after its words. It has at most 65,535 bytes: a longer run of blanks is split into several passages, and no word is cut. When the builder still meets a longer passage, it publishes nothing and names the file in the local log.
 - Two passages are one when their bytes are the same. Nothing is folded, so a document's text comes back to the byte.
 - A passage the search finds stands for every document whose text holds it. Project, date, file name and folder are read from those documents, never from the passage.
 - Sharing changes no score: a word is weighed as if every copy were stored.
@@ -108,11 +109,13 @@ A preview lists the files to read again, which are the unread handover files and
 
 The keeper checks the working drive before and during an update. With less than 15 GiB free, it stops as for a manual stop, reports the shortage and offers to resume once space is available.
 
-An unreadable file, invalid extractor reply, crashed worker or worker exceeding the extraction deadline counts as one file error. Replace a failed worker before the next file. A file recorded as `error` is read once more in the next update, even when its size and time match. If it fails again, leave it until it changes.
+An unreadable file, invalid extractor reply, crashed worker or worker exceeding the extraction deadline counts as one file error. Replace a failed worker before the next file. A valid reply that cannot be stored, such as two parts of one name or a text too long for one reply, is an error of that file and says nothing about the extractor. A file recorded as `error` is read once more in the next update, even when its size and time match. If it fails again, leave it until it changes.
 
 macOS resource forks and the lock files Office leaves beside an open document (`~$`) are not documents. They are skipped by path and have no row; the next update removes the row of one recorded before.
 
 A file is read as what its name says, with one exception: a file named `pdf` that begins as a PNG is read as a picture. A picture in which character recognition finds no text is `empty`. It is an `error` only when it cannot be opened or the recognition itself fails.
+
+Equal sheet names in one workbook are numbered like equal attachment names in one mail: `A`, `A (2)`.
 
 Drawings saved before Unicode name one Korean code (949) whatever their old fonts hold, and newer drawings converted from them keep the misread text. Read them by what the fonts hold:
 
@@ -122,6 +125,10 @@ Drawings saved before Unicode name one Korean code (949) whatever their old font
 - **Second bytes moved down by 94** (27 to 3F, which neither code uses) are moved back in a combination-code reading.
 - **Letter parts.** One old font numbers the shapes of the parts of a syllable and writes `|` before the initial and the vowel and `~` before the final. Put the syllables together, unless a part of the string stays unread.
 - A letter that was already lost when the drawing was saved is shown as `?`. Every other string stays as the named code gives it, so typing errors, symbol fonts and texts in Western languages are left as they are.
+
+A format code without its end in a text of a drawing is kept as text.
+
+Reading a drawing takes many times the size of its file in memory, so its memory limit grows with that size, up to a fixed most (`contracts/extract-limits.json`). A drawing past the limit is an error of that file, and the same extractor reads the next one.
 
 A broken extractor is not a file error. Each extractor must recognize an empty file of the keeper's own when it starts and after every failure. When it cannot in three starts, or when it gives no valid reply for 20 files in a row, stop the update, leave those files unrecorded and say which extractor does not work. Also stop when a file failed and its archive folder no longer answers.
 

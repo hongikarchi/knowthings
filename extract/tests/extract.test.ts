@@ -32,12 +32,18 @@ test('half a character does not break the line', () => {
   assert.equal(toLine({ id: 1, documents: [{ text: '회의\ud83d' }] }), '{"id":1,"documents":[{"text":"회의\ufffd"}]}\n')
 })
 
-async function workbook() {
+test('a reply too long for one line is an error of its file', () => {
+  const document = { get text() { throw new RangeError('Invalid string length') } }
+  assert.equal(toLine({ id: 1, documents: [document] }), '{"id":1,"state":"not_read","reason":"error","date":null,"documents":[]}\n')
+})
+
+async function workbook(sheets = [['봄', '민들레'], ['달', '토끼']]) {
   const zip = new JSZip()
   zip.file('[Content_Types].xml', '<Types><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>')
-  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="봄" sheetId="1" r:id="rId1"/><sheet name="달" sheetId="2" r:id="rId2"/></sheets></workbook>')
-  zip.file('xl/_rels/workbook.xml.rels', '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>')
-  for (const [index, value] of ['민들레', '토끼'].entries()) {
+  const each = (line: (name: string, n: number) => string) => sheets.map(([name], i) => line(name!, i + 1)).join('')
+  zip.file('xl/workbook.xml', `<workbook><sheets>${each((name, n) => `<sheet name="${name}" sheetId="${n}" r:id="rId${n}"/>`)}</sheets></workbook>`)
+  zip.file('xl/_rels/workbook.xml.rels', `<Relationships>${each((_, n) => `<Relationship Id="rId${n}" Target="worksheets/sheet${n}.xml"/>`)}</Relationships>`)
+  for (const [index, [, value]] of sheets.entries()) {
     zip.file(`xl/worksheets/sheet${index + 1}.xml`,
       `<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>${value}</t></is></c></row></sheetData></worksheet>`)
   }
@@ -80,6 +86,27 @@ test('one result per line, then a workbook and mail after unreadable files', asy
   assert.equal(mail.name, null)
   assert.equal(attachment.name, 'notes.hwpx')
   assert.match(attachment.text, /별빛 사무소/)
+})
+
+test('equal sheet names are numbered, also in a mail', async t => {
+  const folder = mkdtempSync(join(tmpdir(), 'extract-'))
+  t.after(() => rmSync(folder, { recursive: true }))
+  const book = await workbook([['A', 'one'], ['A', 'two'], ['A (2)', 'three'], ['5', 'four'], ['', 'five']])
+  writeFileSync(join(folder, 'book.xlsx'), book)
+  writeFileSync(join(folder, 'letter.eml'), [
+    'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=test', '',
+    '--test', 'Content-Type: application/octet-stream', 'Content-Disposition: attachment; filename="book.xlsx"',
+    'Content-Transfer-Encoding: base64', '', book.toString('base64'), '--test--', '',
+  ].join('\r\n'))
+  const input = ['book.xlsx', 'letter.eml'].map((name, id) => JSON.stringify({ id, path: join(folder, name) })).join('\n') + '\n'
+  const output = execFileSync(process.execPath, ['src/main.ts'], { input, encoding: 'utf8', timeout: 20000 })
+  const [sheets, mail] = output.trimEnd().split('\n').map(line => JSON.parse(line).documents)
+  const names = ['A', 'A (2)', 'A (2) (2)', '5', '5 (2)']
+  assert.deepEqual(sheets.map((d: { name: string }) => d.name), names)
+  assert.deepEqual(mail.map((d: { name: string }) => d.name), names.map(name => 'book.xlsx/' + name))
+  for (const documents of [sheets, mail]) {
+    for (const [i, value] of ['one', 'two', 'three', 'four', 'five'].entries()) assert.match(documents[i].text, new RegExp(value))
+  }
 })
 
 test('keeps a long scan, preserves pages of a stalled attachment and restarts', async t => {

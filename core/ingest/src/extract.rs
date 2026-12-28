@@ -195,7 +195,9 @@ impl<'a> Worker<'a> {
 
     fn request(&mut self, path: &Path, id: i64) -> Result<Output> {
         let stdin = &mut self.stdin;
-        writeln!(stdin, "{}", json!({"path":path,"id":id}))?;
+        // Node also ends a line at these two characters, which a file name may hold.
+        let line = json!({"path":path,"id":id}).to_string().replace('\u{2028}', r"\u2028").replace('\u{2029}', r"\u2029");
+        writeln!(stdin, "{line}")?;
         stdin.flush()?;
         let mut line = String::new();
         ensure!(self.lines.read_line(&mut line)? != 0, "extractor closed stdout");
@@ -213,7 +215,9 @@ impl<'a> Worker<'a> {
         let count = out.documents.len();
         out.documents.retain(|d| !d.flags.iter().any(|s| s == "broken_korean") && !d.text.trim().is_empty());
         let mut parts = std::collections::HashSet::new();
-        ensure!(out.documents.iter().all(|doc| parts.insert(&doc.name)), "duplicate document part");
+        if !out.documents.iter().all(|doc| parts.insert(&doc.name)) {
+            return Ok(Output::failed()); // a valid reply, so the fault is the file's
+        }
         out.partial = !out.documents.is_empty()
             && (count != out.documents.len() || out.documents.iter().any(|d| d.flags.iter().any(|s| s == "partial")));
         if out.reason.is_none() && out.documents.is_empty() {
@@ -472,6 +476,37 @@ mod tests {
             Ok(())
         })?;
         assert_eq!(done, 8);
+        Ok(())
+    }
+
+    #[test]
+    fn odd_names_only_concern_their_file() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let archive = dir.path().join("archive");
+        std::fs::create_dir(&archive)?;
+        let script = dir.path().join("test.mjs");
+        std::fs::write(&script, r#"
+            import {createInterface} from 'node:readline';
+            for await (const line of createInterface({input:process.stdin})) {
+              const {id,path}=JSON.parse(line);
+              const part={name:'1',kind:'sheet',text:path,flags:[]};
+              console.log(JSON.stringify(path.endsWith('.dwg') ? {id,state:'not_read',reason:'empty',documents:[]}
+                : {id,state:'read',documents:path.endsWith('twice') ? [part,part] : [part]}));
+            }
+        "#)?;
+        let gate = Mutex::new(false);
+        let scan = crate::walk::scan(&[archive], &gate)?;
+        for (name, reason) in [("twice", Some("error")), ("a\u{2028}b\u{2029}c", None)] {
+            let paths = (0..=SILENT_IN_A_ROW).map(|n| format!("archive/{n}{name}")).collect();
+            let mut done = 0;
+            run_workers(&scan, paths, &script, &gate, &Known::default(), Duration::from_secs(30), || u64::MAX, |path, out| {
+                assert_eq!(out.reason.as_deref(), reason);
+                assert!(out.documents.iter().all(|d| d.text.ends_with(path.strip_prefix("archive/").unwrap())));
+                done += 1;
+                Ok(())
+            })?;
+            assert_eq!(done, SILENT_IN_A_ROW + 1);
+        }
         Ok(())
     }
 

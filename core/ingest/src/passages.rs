@@ -3,10 +3,13 @@
 //! A passage closes at the first line end once it holds at least 400 characters; a line over 800
 //! characters is cut at a space near 400; a short tail joins the passage before it. The cut gives
 //! the spans that are embedded; the stored passages cover the whole text with nothing between
-//! (`contracts/database.sql`), each running to the start of the next.
+//! (`contracts/database.sql`), each running to the start of the next. Only blanks can make one longer
+//! than `MOST`; those over it become passages of their own.
 
 const TARGET: usize = 400;
 const LONG: usize = 800;
+/// Bytes of a stored passage. The parts count them in 16 bits (`contracts/parts.md`).
+const MOST: usize = u16::MAX as usize;
 
 /// Spans in characters `[a, b)` of the text that hold something other than white space.
 pub fn cut(text: &str) -> Vec<(usize, usize)> {
@@ -78,15 +81,28 @@ pub fn passages(text: &str) -> Vec<Passage> {
         return Vec::new();
     }
     let byte_of: Vec<usize> = text.char_indices().map(|(b, _)| b).chain(std::iter::once(text.len())).collect();
-    if spans.is_empty() {
-        let n = byte_of.len() - 1;
-        return vec![Passage { start: 0, end: text.len(), embed: (0, text.len()), chars: (0, n) }];
-    }
     let mut out = Vec::with_capacity(spans.len());
+    let blanks = |out: &mut Vec<Passage>, mut start: usize, stop: usize| {
+        while start < stop {
+            let end = text.floor_char_boundary(stop.min(start + MOST));
+            let char_at = |byte| byte_of.partition_point(|&b| b < byte);
+            out.push(Passage { start, end, embed: (start, end), chars: (char_at(start), char_at(end)) });
+            start = end;
+        }
+    };
+    if spans.is_empty() {
+        blanks(&mut out, 0, text.len());
+    }
     for (k, &(a, b)) in spans.iter().enumerate() {
-        let start = if k == 0 { 0 } else { byte_of[a] };
-        let end = spans.get(k + 1).map(|&(na, _)| byte_of[na]).unwrap_or(text.len());
+        let mut start = if k == 0 { 0 } else { byte_of[a] };
+        if byte_of[b] - start > MOST {
+            blanks(&mut out, start, byte_of[a]);
+            start = byte_of[a];
+        }
+        let next = spans.get(k + 1).map(|&(na, _)| byte_of[na]).unwrap_or(text.len());
+        let end = text.floor_char_boundary(next.min(start + MOST));
         out.push(Passage { start, end, embed: (byte_of[a], byte_of[b]), chars: (a, b) });
+        blanks(&mut out, end, next);
     }
     out
 }
@@ -125,6 +141,32 @@ mod tests {
         for w in p.windows(2) {
             assert_eq!(w[0].end, w[1].start);
             assert!(t[..w[1].start].ends_with(' '));
+        }
+    }
+
+    #[test]
+    fn a_long_run_of_blanks_is_split_into_several_passages() {
+        let (one, two) = ("가나 다\n".repeat(100), "라마 바\n".repeat(100));
+        for blank in ["\n", " ", "\t", "\r\n", "\u{3000}", " \u{2003}\n"] {
+            for bytes in [100, MOST - 1500, MOST, MOST + 1, 3 * MOST] {
+                let gap = blank.repeat(bytes / blank.len());
+                for t in [format!("{one}{gap}{two}"), format!("{gap}{one}"), format!("{one}{gap}"), gap.clone()] {
+                    let p = passages(&t);
+                    assert!(p.iter().all(|p| p.start < p.end && p.end - p.start <= MOST));
+                    assert_eq!(p.iter().map(|p| &t[p.start..p.end]).collect::<String>(), t);
+                    // Every word stays whole, in the passage that is embedded with it.
+                    let words = |s: &str| s.split_whitespace().map(str::to_owned).collect::<Vec<_>>();
+                    assert_eq!(p.iter().flat_map(|p| words(&t[p.start..p.end])).collect::<Vec<_>>(), words(&t));
+                    for p in &p {
+                        assert_eq!(t[p.start..p.end].trim(), t[p.embed.0..p.embed.1].trim());
+                        assert!(p.start <= p.embed.0 && p.embed.1 <= p.end);
+                        assert_eq!(t.chars().skip(p.chars.0).take(p.chars.1 - p.chars.0).collect::<String>(), t[p.embed.0..p.embed.1]);
+                    }
+                    if t.len() <= MOST {
+                        assert_eq!(p.len(), cut(&t).len().max(1));
+                    }
+                }
+            }
         }
     }
 

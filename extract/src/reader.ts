@@ -4,7 +4,7 @@ import { parse, type ParseSuccess } from 'kordoc'
 import { PDFDocument } from 'pdf-lib'
 import WordExtractor from 'word-extractor'
 import limits from '../../contracts/extract-limits.json' with { type: 'json' }
-import { addPage, type Content, type Document, type Progress, skipReason, unread } from './document.ts'
+import { addPage, type Content, type Document, type Progress, skipReason, unique, unread } from './document.ts'
 import { readMail } from './mail.ts'
 
 class TooLarge extends Error {}
@@ -51,11 +51,13 @@ async function read(kind: string, data: Buffer, depth: number, save: Progress): 
 
   const documents: Document[] = []
   if (result.fileType === 'xls' || result.fileType === 'xlsx') {
-    const names = new Map(blocks.filter(b => b.type === 'heading').map(b => [b.pageNumber, b.text]))
+    const headings = new Map(blocks.filter(b => b.type === 'heading').map(b => [b.pageNumber, b.text]))
+    const names = new Set<string>()
     for (const page of result.pages ?? []) {
-      const name = names.get(page.pageNumber) || String(page.pageNumber)
       const text = page.markdown.trim()
-      if (text) documents.push({ name, kind: 'sheet', text, pages: null, flags })
+      if (!text) continue
+      const name = unique(headings.get(page.pageNumber) || String(page.pageNumber), names)
+      documents.push({ name, kind: 'sheet', text, pages: null, flags })
     }
   } else {
     const text = result.markdown.trim()

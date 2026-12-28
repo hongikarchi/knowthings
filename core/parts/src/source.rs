@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use common::layout::LAYOUT_VERSION;
 use common::lists::Lists;
 use rayon::prelude::*;
@@ -41,6 +41,12 @@ pub struct Document {
     pub text: u32,
 }
 
+/// The path of a file that holds the passage.
+fn file_of(db: &Connection, passage: i64) -> Result<String> {
+    let sql = "SELECT path FROM passage_place JOIN document USING (text_id) JOIN file USING (file_id) WHERE passage_id = ?1 LIMIT 1";
+    Ok(db.query_row(sql, [passage], |r| r.get(0))?)
+}
+
 impl Source {
     pub fn open(file: &Path) -> Result<Source> {
         let mut source =
@@ -55,8 +61,12 @@ impl Source {
             db.prepare_cached("SELECT passage_id, text FROM passage WHERE passage_id >= ?1 AND passage_id < ?2")?
                 .query_and_then([ids.start, ids.end], |r| {
                     let text = r.get_ref(1)?.as_bytes()?;
-                    let bytes = u16::try_from(text.len()).ok().context("a passage is too long for the parts")?;
-                    Ok(Passage { id: r.get(0)?, bytes, hash: hash(text) })
+                    let id = r.get(0)?;
+                    let bytes = u16::try_from(text.len()).or_else(|_| {
+                        let file = file_of(db, id)?;
+                        bail!("a passage of {file} is too long for the parts: {} bytes", text.len())
+                    })?;
+                    Ok(Passage { id, bytes, hash: hash(text) })
                 })?
                 .collect()
         })?;

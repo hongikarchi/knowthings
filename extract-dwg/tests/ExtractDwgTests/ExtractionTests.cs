@@ -16,7 +16,9 @@ public class ExtractionTests : IDisposable
 
     public void Dispose() => folder.Delete(true);
 
-    static Process Start(params string[] args)
+    static Process Start(params string[] args) => StartIn("", args);
+
+    static Process StartIn(string program, params string[] args)
     {
         var start = new ProcessStartInfo("dotnet")
         {
@@ -25,7 +27,7 @@ public class ExtractionTests : IDisposable
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             StandardInputEncoding = new UTF8Encoding(false),
-            ArgumentList = { "ExtractDwg.dll" }
+            ArgumentList = { Path.Combine(program, "ExtractDwg.dll") }
         };
         foreach (var arg in args) start.ArgumentList.Add(arg);
         return Process.Start(start)!;
@@ -86,6 +88,45 @@ public class ExtractionTests : IDisposable
         Assert.Empty(doc["flags"]!.AsArray());
         foreach (var word in new[] { "도면 가", "축열A", "층별", "범례", "표제란", "배치도" })
             Assert.Contains(word, (string?)doc["text"]);
+    }
+
+    [Fact]
+    public async Task ReadsOnAfterADrawingOverTheMemoryLimit()
+    {
+        string small = Path.Combine(folder.FullName, "small.dwg"), large = Path.Combine(folder.FullName, "large.dwg");
+        var drawing = new CadDocument(ACadVersion.AC1027);
+        drawing.Entities.Add(new TextEntity("위치"));
+        DwgWriter.Write(small, drawing);
+        drawing = new CadDocument(ACadVersion.AC1027);
+        for (int i = 0; i < 40000; i++) drawing.Entities.Add(new TextEntity("위치"));
+        DwgWriter.Write(large, drawing);
+
+        // A copy of the program with a limit of its own.
+        foreach (var file in new DirectoryInfo(".").EnumerateFiles()) file.CopyTo(Path.Combine(folder.FullName, file.Name));
+        string settings = Path.Combine(folder.FullName, "extract-limits.json");
+        var limits = JsonNode.Parse(File.ReadAllText(settings))!;
+        limits["drawingMemoryBytes"] = 32 << 20;
+        limits["drawingMemoryPerByte"] = 1;
+        File.WriteAllText(settings, limits.ToJsonString());
+
+        async Task<string[]> States(Process process)
+        {
+            using (process)
+            {
+                var states = new List<string>();
+                foreach (var path in new[] { small, large, small })
+                {
+                    await process.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { id = 1, path }));
+                    var result = await Response(process, 1);
+                    states.Add((string?)result["reason"] ?? (string)result["state"]!);
+                }
+                process.StandardInput.Close();
+                await process.WaitForExitAsync();
+                return [.. states];
+            }
+        }
+        Assert.Equal(["read", "read", "read"], await States(Start()));
+        Assert.Equal(["read", "error", "read"], await States(StartIn(folder.FullName)));
     }
 
     [Theory]
@@ -193,6 +234,20 @@ public class ExtractionTests : IDisposable
         drawing.Entities.Add(new TextEntity("FAÇADE ±0.00"));
         drawing.Entities.Add(new TextEntity("평면도 25°C"));
         Assert.Equal(["FAÇADE ±0.00", "평면도 25°C"], await LinesOf(drawing));
+    }
+
+    [Theory]
+    [InlineData(@"설계\H", "설계H")]
+    [InlineData(@"\fArial|b0 설계", "fArial|b0 설계")]
+    [InlineData(@"설계 \C1 도면\P범례", "설계 C1 도면", "범례")]
+    [InlineData(@"\H2.5x;설계;\A1 도면\P범례 \pxqc", "설계;A1 도면", "범례 pxqc")]
+    [InlineData(@"\A1;설계\\H 도면\~\{범례\}\", @"설계\H 도면~{범례}\")]
+    public async Task KeepsTheTextAfterAnUnfinishedFormatCode(string stored, params string[] shown)
+    {
+        var drawing = new CadDocument(ACadVersion.AC1027);
+        drawing.Entities.Add(new MText(stored));
+        drawing.Entities.Add(new TextEntity("위치"));
+        Assert.Equal(shown.Append("위치"), await LinesOf(drawing));
     }
 
     [Fact]
