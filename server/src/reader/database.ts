@@ -47,6 +47,9 @@ export function database(
   let loaded = '';
   let download: Pick<State, 'copying' | 'progress'> | undefined;
   let problem: Failure | undefined;
+  /** When it is known which version will answer, and when it is open. Neither fails. */
+  let known: Promise<unknown> = Promise.resolve();
+  let opened = known;
   const quit = new AbortController();
   /** What ends because the program quits has not failed. */
   function failed(error: unknown) {
@@ -70,16 +73,29 @@ export function database(
     loaded = model;
   }
 
-  /** Opens what is on this PC. What cannot be opened is received again. */
-  async function restore() {
+  /** Opens what is on this PC, data and model side by side. What cannot be opened is received again. */
+  function restore() {
     [active, loaded] = [empty, ''];
-    try {
-      active = await call<State>('open_database', { home: join(home, 'parts') });
+    const first = Promise.withResolvers<void>();
+    known = first.promise;
+    const data = call<State>('open_database', { home: join(home, 'parts') }, (state) => {
+      active = state as State;
+      first.resolve();
+    })
+      .catch((error) => {
+        failed(error);
+        return empty;
+      })
+      .then((state) => {
+        active = state;
+        first.resolve();
+      });
+    const model = async () => {
       for (const name of await readdir(models).catch(() => []))
         if (name.endsWith('.onnx')) await load(join(models, name));
-    } catch (error) {
-      metrics?.error(error);
-    }
+    };
+    opened = Promise.all([data, model().catch(failed)]);
+    return opened;
   }
 
   async function receiveParts(folder: string, arrived: () => void) {
@@ -165,7 +181,8 @@ export function database(
   function update(locate: () => Promise<string>, notify?: Progress) {
     if (!running) {
       const first = Promise.withResolvers<void>();
-      const done = locate()
+      const done = opened
+        .then(locate)
         .then((folder) => refresh(folder, first))
         .catch((e) => {
           if (e.code === 'no_space' || e === noModel) problem = e;
@@ -185,5 +202,12 @@ export function database(
     }
     return { arrived: arrived.finally(() => notify && listeners.delete(notify)).then(state), done };
   }
-  return { state, restore, update, busy: () => !!running, quit: () => quit.abort() };
+  return {
+    state,
+    known: () => known,
+    restore,
+    update,
+    busy: () => !!running,
+    quit: () => quit.abort(),
+  };
 }

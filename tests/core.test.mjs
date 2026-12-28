@@ -135,6 +135,7 @@ test('the copy reports the whole state, and its percent is bounded', () => {
   const none = { database_version: null, built_at: null, read_up_to: null, copying: null, progress: null };
   const open = { id: 'v', op: 'open_database' };
   valid({ ...open, input: { home: 'parts' } });
+  valid({ ...open, progress: none });
   valid({ ...open, result: none });
   valid({ id: 'm', op: 'load_model', input: { model: 'model-1.onnx', model_file: 'm.onnx' } });
   const copy = { id: 'c', op: 'copy_database' };

@@ -45,10 +45,8 @@ impl Language {
     }
 
     /// Before that, questions are searched by their words alone.
-    pub fn load_model(&self, model_file: &Path, tokenizer_file: &Path) -> Result<()> {
-        let model = Model::load(model_file, tokenizer_file, 4, Device::Cpu)?;
+    pub fn take_model(&self, model: Model) {
         *self.model.lock().unwrap() = Some(model);
-        Ok(())
     }
 
     fn vector(&self, question: &str) -> Result<Option<Vec<f32>>> {
@@ -58,6 +56,11 @@ impl Language {
         ensure!(v.len() == DIMS, "wrong embedding dimensions");
         Ok(Some(v))
     }
+}
+
+/// The meaning model as a question uses it.
+pub fn load_model(model_file: &Path, tokenizer_file: &Path) -> Result<Model> {
+    Model::load(model_file, tokenizer_file, 4, Device::Cpu)
 }
 
 /// One version of the data as the search holds it. Passages, texts and documents go by their numbers.

@@ -128,6 +128,32 @@ test('data and model arrive side by side, and the first part is enough to go on'
   assert.equal(again.state().database_version, 'v2');
 });
 
+test('data and model open side by side, and which data it is comes first', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'open-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  await mkdir(join(home, 'model'));
+  await writeFile(join(home, 'model', 'm1.onnx'), '');
+  const asked = new Map<string, () => void>();
+  const call: Call = async <T>(op: string, _input: unknown, progress?: Progress) => {
+    if (op === 'open_database') progress!(version('v1'));
+    await new Promise<void>((resolve) => asked.set(op, resolve));
+    return version('v1') as T;
+  };
+  const db = database(home, call, '');
+  const opened = db.restore();
+  let located = false;
+  const update = db.update(async () => ((located = true), ''));
+  update.arrived.catch(() => {});
+  await db.known();
+  assert.equal(db.state().database_version, 'v1');
+  while (asked.size < 2) await new Promise(setImmediate);
+  assert.equal(located, false);
+  asked.forEach((finish) => finish());
+  await opened;
+  await assert.rejects(update.done, { code: 'no_server' });
+  assert.ok(located);
+});
+
 test('old data makes room when the disk is too small for both', async (t) => {
   const home = await mkdtemp(join(tmpdir(), 'room-'));
   t.after(() => rm(home, { recursive: true, force: true }));

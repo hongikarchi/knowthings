@@ -125,7 +125,7 @@ fn run(versions: &Versions, op: &str, input: &Value, say: impl Fn(Value)) -> Res
     let path = |key: &str| Path::new(input[key].as_str().unwrap_or_default());
     let build = || Ok::<_, anyhow::Error>(PathBuf::from(std::env::var_os("KNOWTHINGS_BUILD").context("missing build")?));
     match op {
-        "open_database" => versions.open(path("home"), &build()?.join("kiwi")),
+        "open_database" => versions.open(path("home"), &build()?.join("kiwi"), say),
         "load_model" => {
             let model = input["model"].as_str().context("bad_input")?;
             versions.load_model(model, path("model_file"), &build()?.join("model").join("tokenizer.json"))?;

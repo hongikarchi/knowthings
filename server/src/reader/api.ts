@@ -92,6 +92,7 @@ export function readerApi(home: string, call: Call) {
         return { ai_program, file_server };
       }
       case 'get_database':
+        await db.known();
         return db.state();
       case 'copy_database':
         return copy(progress);

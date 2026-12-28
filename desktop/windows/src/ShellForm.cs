@@ -97,14 +97,16 @@ internal sealed class ShellForm : Form
         Activate();
     }
 
-    protected override async void OnLoad(EventArgs e)
+    protected override async void OnShown(EventArgs e)
     {
-        base.OnLoad(e);
+        base.OnShown(e);
+        Update();
         try
         {
-            var origin = await server.Address;
+            // The server starts meanwhile.
             var environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Startup.Home, "webview"));
             await view.EnsureCoreWebView2Async(environment);
+            var origin = await server.Address;
             var browser = view.CoreWebView2;
             browser.Settings.AreDevToolsEnabled = false;
             browser.Settings.IsStatusBarEnabled = false;

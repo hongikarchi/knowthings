@@ -145,7 +145,7 @@ fn open_reader(data: &str, build: &str) -> Result<search::reader::Reader> {
         _ => Box::new(search::store::WorkingDatabase::open(&database(data))?),
     };
     let language = search::reader::Language::new(Analyzer::load(&b.join("kiwi"))?.into());
-    language.load_model(&b.join("model").join("bge-m3-int8.onnx"), &b.join("model").join("tokenizer.json"))?;
+    language.take_model(search::reader::load_model(&b.join("model").join("bge-m3-int8.onnx"), &b.join("model").join("tokenizer.json"))?);
     search::reader::Reader::open(
         store,
         language.into(),

@@ -79,7 +79,7 @@
               "required": ["home"],
               "additionalProperties": false,
               "properties": { "home": { "type": "string", "minLength": 1 } },
-              "description": "At startup. The folder in which this PC keeps the parts, made when missing."
+              "description": "At startup, before anything else. The folder in which this PC keeps the parts, made when missing. The other requests may follow at once: what needs the data waits until it is open."
             }
           }
         },
@@ -170,6 +170,16 @@
     },
     "ReaderReply": {
       "oneOf": [
+        {
+          "type": "object",
+          "required": ["id", "op", "progress"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "op": { "const": "open_database" },
+            "progress": { "$ref": "reader.openapi.json#/components/schemas/DatabaseState", "description": "Once, as soon as it is known which version will answer. All null when there is none." }
+          }
+        },
         {
           "type": "object",
           "required": ["id", "op", "result"],

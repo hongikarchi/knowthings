@@ -9,7 +9,7 @@ use parts::bytes::{u16s, u32s};
 use parts::codes::{self, HALF, Question, keep_nearest};
 use parts::first::{self, First};
 use parts::pages::Catalogue;
-use parts::store::View;
+use parts::store::{Adopted, View};
 use parts::version::Head;
 use parts::words::{Index, read_list};
 use rayon::prelude::*;
@@ -77,17 +77,16 @@ impl Packed {
         Ok(Packed { first: Arc::new(first), words, names, catalogues: Mutex::default(), asking, view })
     }
 
+    pub fn adopted(&self) -> &Adopted {
+        &self.view.adopted
+    }
+
     pub fn version(&self) -> &str {
         &self.view.adopted.pointer.version
     }
 
     pub fn head(&self) -> &Head {
         &self.view.version().head
-    }
-
-    /// Whether nothing is read from the file server any more.
-    pub fn complete(&self) -> bool {
-        self.view.adopted.complete()
     }
 
     /// The number of a document that this version holds.
