@@ -4,6 +4,8 @@ export const scenarios = {
   answered: '답이 나옴',
   not_in_archive: '자료에 답이 없음',
   late: '제시간에 답이 안 옴',
+  cut: '쓰다가 시간이 다 됨',
+  at_once: '답이 한꺼번에 옴(Codex)',
   unchecked: '원문에서 확인 못 한 문장',
   nothing: '찾은 문서 없음',
   signed_out: 'AI 로그인 안 됨',

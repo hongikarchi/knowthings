@@ -56,6 +56,8 @@ pub struct Settings {
     pub answer_timeout_seconds: f64,
     /// How long a question waits for the meaning model before it is answered by words alone.
     pub model_wait_seconds: f64,
+    /// How long the AI program is kept running without a question.
+    pub ai_idle_minutes: f64,
 }
 
 fn fused() -> String {

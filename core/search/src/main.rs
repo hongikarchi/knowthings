@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
@@ -85,6 +85,7 @@ fn valid(op: &str, v: &Value) -> bool {
                 && v.get("limit").is_none_or(|l| l.as_u64().is_some_and(|n| (1..=200).contains(&n)))
         }
         "get_file" => obj.len() == 1 && (text("path") || id("file_id")),
+        "prepare_answer" => keys(&["conversation_id"]) && v.get("conversation_id").is_none_or(Value::is_string),
         "create_answer" => {
             keys(&["request", "question_id", "history"])
                 && text("question_id")
@@ -159,6 +160,14 @@ fn main() {
     let pending = &Pending::default();
     let session = &Mutex::new(Session::default());
     std::thread::scope(|scope| {
+        let (open, closed) = mpsc::channel::<()>();
+        scope.spawn(move || {
+            while closed.recv_timeout(Duration::from_secs(60)) == Err(mpsc::RecvTimeoutError::Timeout) {
+                // the programs end after the lock is given back, so that no question meets it
+                let ended = session.try_lock().map(|mut s| s.idle());
+                drop(ended);
+            }
+        });
         for line in io::stdin().lock().lines().map_while(Result::ok) {
             let Ok(msg) = serde_json::from_str::<Value>(&line) else { continue };
             let Some(id) = msg["id"].as_str().filter(|s| !s.is_empty()).map(String::from) else {
@@ -172,6 +181,14 @@ fn main() {
             }
             if op == "stop" {
                 finish(&id, &op, stop(pending, input["target_id"].as_str().unwrap()));
+                continue;
+            }
+            if op == "prepare_answer" {
+                // while an answer is written, its program runs. Here in the loop, so that no question comes in between
+                if let Ok(mut session) = session.try_lock() {
+                    session.prepare(input["conversation_id"].as_str());
+                }
+                finish(&id, &op, Ok(json!({})));
                 continue;
             }
             if op != "create_answer" {
@@ -197,6 +214,7 @@ fn main() {
                 }
             });
         }
+        drop(open);
         versions.close();
         for stopped in pending.lock().unwrap().values() {
             stopped.store(true, Ordering::Release);
@@ -214,6 +232,7 @@ mod tests {
         assert!(!valid("list_project_files", &json!({"project_id":1,"limit":201})));
         assert!(!valid("get_file", &json!({"file_id":1,"path":"a"})));
         assert!(valid("search_documents", &json!({"question":"별","extra_terms":["하늘"]})));
+        assert!(valid("prepare_answer", &json!({})) && !valid("prepare_answer", &json!({"conversation_id":1})));
         assert!(stop(&Pending::default(), "finished").is_err());
     }
 }

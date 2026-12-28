@@ -448,6 +448,25 @@ pub fn parse_json<T: for<'de> Deserialize<'de>>(reply: &str) -> Result<T> {
     serde_json::from_str(s).or_else(|_| serde_json::from_str(&escape_controls(s))).map_err(Into::into)
 }
 
+/// The sentences that are finished in a reply still being written. None before the reply has said that the answer
+/// was found, in the form it is asked for: `{"found":true,"sentences":[`.
+pub fn finished_sentences<T: for<'de> Deserialize<'de>>(reply: &str) -> Vec<T> {
+    let reply = escape_controls(reply);
+    let mut finished = Vec::new();
+    let Some((head, mut rest)) = reply.split_once('[') else { return finished };
+    let head: String = head.chars().skip_while(|c| *c != '{').filter(|c| !c.is_whitespace()).collect();
+    if head != r#"{"found":true,"sentences":"# {
+        return finished;
+    }
+    loop {
+        rest = rest.trim_start_matches(|c: char| c == ',' || c.is_whitespace());
+        let mut values = serde_json::Deserializer::from_str(rest).into_iter();
+        let Some(Ok(sentence)) = values.next() else { return finished };
+        finished.push(sentence);
+        rest = &rest[values.byte_offset()..];
+    }
+}
+
 /// Escapes raw control characters inside JSON strings (a line break written as is).
 fn escape_controls(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
@@ -493,6 +512,25 @@ mod tests {
         let a: AiAnswer = parse_json("{\"found\": false, \"more\": [\"S2\", \"S5\"]}").unwrap();
         assert!(!a.found && a.sources.is_empty());
         assert_eq!(a.more, ["S2", "S5"]);
+    }
+
+    #[test]
+    fn sentences_are_finished_one_by_one() {
+        let of = |reply: &str| finished_sentences::<Quote>(reply).into_iter().map(|q| q.source).collect::<Vec<_>>();
+        let whole = "```json\n{ \"found\": true,\n \"sentences\": [ {\"source\": \"첫\n줄\"},\n {\"source\": \"{둘]\"} ]}\n```";
+        assert_eq!(of(whole), ["첫\n줄", "{둘]"]);
+        // at every place the reply can break off, only what is complete, in order
+        let mut most = 0;
+        for (end, _) in whole.char_indices() {
+            let now = of(&whole[..end]);
+            assert!(now.len() >= most && now.iter().zip(["첫\n줄", "{둘]"]).all(|(a, b)| a == b));
+            most = now.len();
+        }
+        assert_eq!(most, 2);
+        // not in the form that was asked for, or not found
+        assert!(of(r#"{"sentences":[{"source":"S1"}],"found":true}"#).is_empty());
+        assert!(of(r#"{"found":false,"sentences":[{"source":"S1"}]}"#).is_empty());
+        assert!(of(r#"{"found":true,"sentences":[{"text":"no source"},{"source":"S1"}]}"#).is_empty());
     }
 
     #[test]

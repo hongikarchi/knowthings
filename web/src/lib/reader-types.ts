@@ -206,7 +206,9 @@ export type AnswerProgress =
   | { step: 'wait'; for: 'data' | 'model' }
   | { step: 'understand' | 'check' }
   | { step: 'search'; standalone?: string }
-  | { step: 'write'; documents: RankedDocument[] };
+  | { step: 'write'; documents: RankedDocument[]; database_version: string; words_only?: true }
+  /** The next sentence, checked, with the sources of all sentences so far. */
+  | { step: 'write'; sentence: Sentence; sources: Source[] };
 
 export interface ConversationSummary {
   conversation_id: string;
@@ -255,6 +257,8 @@ export interface ReaderApi {
     /** An answer found by words alone, until the promise gives the one that takes its place. */
     onDraft?: (draft: Answer) => void,
   ): Promise<Answer>;
+  /** Starts the AI program for the next question. */
+  prepare_answer(input: { conversation_id?: string }): Promise<Record<string, never>>;
   stop_answer(input: { request_id: string }): Promise<Record<string, never>>;
   update_answer(input: { question_id: string; rating: Rating }): Promise<QuestionEntry>;
   get_settings(): Promise<ReaderSettings>;

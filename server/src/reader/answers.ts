@@ -53,6 +53,7 @@ export function answers(
       }
       let standalone: string | undefined;
       let draft: typeof live;
+      let shown = false;
       async function record({ can_widen, found, ...answer }: Answer) {
         const event = { ...answer, kind: 'question' as const, question, standalone };
         await log.append(person, { ...event, widen_of: widen });
@@ -70,6 +71,7 @@ export function answers(
             timing = report.question(question_id, partial);
             timing.step('wait');
             drafted.add(request_id);
+            shown = answer.sentences.length > 0 || answer.ai_program !== null;
             void record(answer).catch(report.error);
             if (answer.ai_program) live = draft = { id: answer.conversation_id, person, log };
             return progress(p);
@@ -81,7 +83,7 @@ export function answers(
         question_id,
       );
       // The AI wrote the first answer but not this one, so the first one stays, as after an error.
-      if (draft && (answer.status === 'ai_failed' || answer.status === 'ai_late'))
+      if (shown && (answer.status === 'ai_failed' || answer.status === 'ai_late'))
         throw { code: answer.status };
       timing.step('log');
       await record(answer);

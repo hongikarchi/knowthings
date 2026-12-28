@@ -20,6 +20,12 @@ export const statusWords: Record<AnswerStatus, string> = {
   ai_failed: '답을 쓰지 못했습니다.',
 };
 
+/** What is said under the sentences of an answer that ended before it was complete. */
+export const cutWords: Partial<Record<AnswerStatus, string>> = {
+  ai_late: '30초 안에 답을 다 쓰지 못해 여기서 멈췄습니다.',
+  ai_failed: '답을 쓰다가 여기서 멈췄습니다.',
+};
+
 /** Text taken from a document, as it is shown: a line break inside a table cell is kept in the text as `<br>`.
     Only for the screen; places in a document and quotes count on the text as it is. */
 export const documentWords = (text: string): string => text.replace(/(?<!\\)<br>/g, '\n');

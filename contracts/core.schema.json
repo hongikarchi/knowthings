@@ -159,6 +159,12 @@
           "required": ["id", "op", "input"],
           "additionalProperties": false,
           "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "create_answer" }, "input": { "$ref": "#/$defs/Turn" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "input"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "prepare_answer" }, "input": { "$ref": "reader.openapi.json#/components/schemas/PrepareAnswerInput" } }
         }
       ]
     },
@@ -252,6 +258,12 @@
           "required": ["id", "op", "result"],
           "additionalProperties": false,
           "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "create_answer" }, "result": { "$ref": "reader.openapi.json#/components/schemas/Answer" } }
+        },
+        {
+          "type": "object",
+          "required": ["id", "op", "result"],
+          "additionalProperties": false,
+          "properties": { "id": { "$ref": "#/$defs/Id" }, "op": { "const": "prepare_answer" }, "result": { "$ref": "reader.openapi.json#/components/schemas/Empty" } }
         }
       ]
     },

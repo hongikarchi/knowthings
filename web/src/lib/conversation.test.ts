@@ -32,7 +32,7 @@ test('the documents found are kept while the answer is written and shown when th
   const found = conversation(asked, {
     type: 'progress',
     key: 'a',
-    progress: { step: 'write', documents },
+    progress: { step: 'write', documents, database_version: 'v' },
   });
   expect(isRunning(found)).toBe(true);
   const late = conversation(found, { type: 'answered', key: 'a', answer: answer('ai_late') });
@@ -56,6 +56,45 @@ test('an answer found by words alone gives way to the real one, and stays when t
   const real = { ...answer('answered'), question_id: 'q2' };
   const last = conversation(draft, { type: 'answered', key: 'a', answer: real }).turns[0]!;
   expect([last.draft, last.answer?.question_id]).toEqual([null, 'q2']);
+});
+
+test('sentences gather while the answer is written, and stay when it breaks off', () => {
+  const fee = log.find((e) => e.question_id === 'sample-6')!;
+  const write = (words_only?: true) =>
+    conversation(asked, {
+      type: 'progress',
+      key: 'a',
+      progress: { step: 'write', documents, database_version: 'v', words_only },
+    });
+  const say = (talk: typeof asked) =>
+    fee.sentences.reduce(
+      (t, sentence) =>
+        conversation(t, {
+          type: 'progress',
+          key: 'a',
+          progress: { step: 'write', sentence, sources: fee.sources },
+        }),
+      talk,
+    );
+  const half = say(write());
+  expect(isRunning(half)).toBe(true);
+  const { written, answer } = half.turns[0]!;
+  expect(answer).toBeNull();
+  expect(written).toEqual({
+    database_version: 'v',
+    sentences: fee.sentences,
+    sources: fee.sources,
+  });
+  // a source can be opened before the answer is complete
+  expect(citedTarget(citationFrom(103, written)!, written!, [])?.database_version).toBe('v');
+
+  const broken = conversation(half, { type: 'failed', key: 'a', error: '연결 끊김' }).turns[0]!;
+  expect(broken).toMatchObject({ written, error: '연결 끊김', draft: null });
+  // found by words alone: marked from the first sentence on
+  const draft = say(write(true));
+  expect(draft.turns[0]!.draft).toBe('replaced');
+  const cut = conversation(draft, { type: 'failed', key: 'a', error: '연결 끊김' }).turns[0]!;
+  expect(cut).toMatchObject({ written, error: '연결 끊김', draft: 'stays' });
 });
 
 test('an answer that comes after the conversation was left does not enter the new one', () => {

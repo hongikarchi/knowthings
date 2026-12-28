@@ -46,6 +46,7 @@ export const serverReader: ReaderApi = {
   get_conversation: (input) => read('get_conversation', input),
   get_database: () => read('get_database'),
   create_answer: (input, progress, draft) => stream('create_answer', input, progress, draft),
+  prepare_answer: (input) => read('prepare_answer', input),
   stop_answer: (input) => read('stop_answer', input),
   update_answer: (input) => read('update_answer', input),
   get_settings: () => read('get_settings'),

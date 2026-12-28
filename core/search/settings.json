@@ -28,5 +28,6 @@
   "passage_order_constant": 10,
   "max_sources": 10,
   "answer_timeout_seconds": 30,
-  "model_wait_seconds": 12
+  "model_wait_seconds": 12,
+  "ai_idle_minutes": 30
 }

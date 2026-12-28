@@ -12,6 +12,8 @@ export interface AskBoxProps {
   disabled?: boolean;
   /** One line high until more is typed, the button beside the words. */
   oneLine?: boolean;
+  /** The person began to type a question. */
+  onBegin?: () => void;
   onAsk: (question: string) => void;
 }
 
@@ -20,8 +22,17 @@ export const sends = (e: { key: string; shiftKey: boolean; isComposing: boolean 
   e.key === 'Enter' && !e.shiftKey && !e.isComposing;
 
 /** The question box: the design system's prompt input (its look only: the preset has no React part for it). */
-export function AskBox({ draft = '', placeholder, busy, disabled, oneLine, onAsk }: AskBoxProps) {
+export function AskBox({
+  draft = '',
+  placeholder,
+  busy,
+  disabled,
+  oneLine,
+  onBegin,
+  onAsk,
+}: AskBoxProps) {
   const [text, setText] = useState(draft);
+  const begun = useRef(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const ready = !!text.trim() && !busy && !disabled;
 
@@ -37,6 +48,7 @@ export function AskBox({ draft = '', placeholder, busy, disabled, oneLine, onAsk
     if (!ready) return;
     onAsk(text.trim());
     setText('');
+    begun.current = false;
   };
   return (
     <form
@@ -55,7 +67,11 @@ export function AskBox({ draft = '', placeholder, busy, disabled, oneLine, onAsk
         placeholder={placeholder}
         disabled={disabled}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          if (!begun.current) onBegin?.();
+          begun.current = true;
+        }}
         onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => {
           const { key, shiftKey } = e;
           if (!sends({ key, shiftKey, isComposing: e.nativeEvent.isComposing })) return;

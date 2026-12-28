@@ -166,6 +166,28 @@ A person can ask from the first minute. What a question does depends on what the
 - When the AI wrote the first answer but fails or is late with the new one, the first answer stays, on the screen and in the log. The same holds when the new search ends with an error.
 - `search_documents` of the tools waits for the model in the same way, and then says in its result that only the words were searched. It does not search again by itself.
 
+### While the answer is written
+
+The window shows the answer sentence by sentence, as it is written (ADR-021). As soon as the AI has finished a sentence with its sources and quotes, the reader checks its quotes (step 9) and passes it on.
+
+- No sentence or quote is shown before its check, not for a moment. When a quote is not in its document, the sentence is held back, and so are those after it, so that the order stays. They come when the writing has ended and the correction call has settled them.
+- A sentence that is shown does not change and does not vanish. Once one is shown, no other call writes the answer from the start.
+- The last event is the whole checked answer. It holds the sentences that were shown, and it is what the log gets.
+
+| When | What is shown |
+|---|---|
+| The AI asks for more passages (step 8) | nothing yet: such a reply holds no sentence |
+| Claude Code fails, or its reply breaks the form, before a sentence is shown | nothing yet: Codex writes the answer |
+| The same after a sentence is shown | the sentences stay, and the answer ends there as one the AI failed to write |
+| The 30 seconds pass | the sentences stay, and the answer ends there as late. A sentence still held back is left out |
+| The answer is stopped, or ends with an error such as a lost file server | the sentences stay on the screen with the error under them. Nothing is logged |
+| Codex writes | its message comes in one piece, so the checked sentences come together |
+| The answer was found by words alone | its sentences come one by one, marked as that from the first on. They stay while the new answer is written, which takes their place in one step when it is complete. This is the only text that is ever replaced |
+
+An answer that ended early is logged with the sentences that were shown and with its status. It is not rated. A follow-up starts a new session that is given those sentences, as after reopening.
+
+In the window, text that has arrived flows in word by word at an even pace, with the source numbers and quotes of a sentence after its words. The flow never holds the end back: once the answer is complete, the rest appears within half a second. The whole text is in the page from the moment it arrives, so copying takes all of it and a screen reader is told whole sentences. With reduced motion, in a reopened conversation and after a change of screen, the text is there at once.
+
 ### Settings of the search
 
 Each step is cut by what is scarce in it, never by a score: a score's size differs from question to question, and no score was found that tells a question with an answer from one without (ADR-005).
@@ -234,7 +256,7 @@ Reader:
 | `get_database` | the version the reader answers from, whether it is complete on this PC or still read from the file server, the date up to which the archive was read, and the progress of the first or a later copy |
 | `get_connection` | which AI program is signed in and whether the file server can be reached |
 
-In the reader window, `create_answer` streams newline-delimited JSON. Progress gives the step, the stand-alone question when rewritten and the documents as soon as they are found. The stream ends with the checked answer or an error. `stop_answer` cancels the matching request before completion without logging a partial answer. The window rates with `update_answer`. An AI using the tools writes its own answer. The window lists the configured person's conversations with `list_conversations`, reopens one with `get_conversation` and continues it by its id. `copy_database` starts receiving the data and ends when the file server has answered and the first part is there. The rest, and every later copy, reports its progress through `get_database`.
+In the reader window, `create_answer` streams newline-delimited JSON. Progress gives the step, the stand-alone question when rewritten, the documents as soon as they are found and each sentence as soon as it is checked. The stream ends with the checked answer or an error. `prepare_answer` starts the AI program for the next question. `stop_answer` cancels the matching request before completion without logging a partial answer. The window rates with `update_answer`. An AI using the tools writes its own answer. The window lists the configured person's conversations with `list_conversations`, reopens one with `get_conversation` and continues it by its id. `copy_database` starts receiving the data and ends when the file server has answered and the first part is there. The rest, and every later copy, reports its progress through `get_database`.
 
 Both windows use `get_settings` and `update_settings` for their own local settings and `open_file` for the original or its folder. Packing supplies the initial database folder and the model's address. The folder's address stays out of the repository.
 
@@ -263,6 +285,7 @@ Each TypeScript server starts its own Rust executable as a long-lived child (ADR
 
 - A person can go on asking after an answer. One conversation is one session of the AI program, kept open while the conversation is: the AI still has every earlier question, answer and passage of it (ADR-014). Every follow-up question is searched again, and only its new passages are added.
 - A follow-up such as "and when did it start?" holds no words to search by. Before the search the AI turns it, inside the same session, into a question that stands alone; the person sees that question.
+- The AI program is started when the person begins to type, and at the latest together with the search, so that the question does not wait for it (ADR-021). It is given nothing before the question. After 30 minutes without a question or typing (a setting) it is ended. The conversation then goes on like one opened again.
 - A conversation opened again later, or one that moves from Claude Code to Codex because a call failed, starts a new session that is first given the conversation's questions and answers from the log.
 - Every question and its answer are kept in one record for the whole office: everyone can read what was asked, by whom and when, and the answer given. It is a log on the file server: entries are only added, never changed.
 - While the file server is unreachable, completed entries wait on this PC for the same database folder to return. The reader never sends them to a different folder.
@@ -328,11 +351,12 @@ States of an answer on the Ask screen:
 | State | The person sees |
 |---|---|
 | Searching and writing | which step is running, and the documents found as soon as the search has them (about a second), before the answer |
-| Answered | the short answer; each sentence with the numbers of its sources; quotes set apart |
+| Being written | each sentence as soon as it is checked, in place of the steps, and under it that the answer is still being written. The documents found stay in the right column |
+| Answered | the short answer; each sentence with the numbers of its sources; quotes set apart. The good and bad buttons come now |
 | A quote not found in its document | the sentence marked as not checked against the original |
 | The archive does not hold it | that it does not, the documents found, and a button that tries again with wider words |
 | No document matches | that nothing was found; the AI is not called |
-| No answer within 30 seconds, or the AI failed | that the answer could not be written, the documents found, and a button that asks again |
+| No answer within 30 seconds, or the AI failed | that the answer could not be written, the documents found, and a button that asks again. When sentences were shown, they stay, and it says that the answer stopped there |
 | No AI program is signed in | how to sign in, and the documents found |
 | The data is still arriving | next to the question box, one line: how much has arrived, and that asking works already but takes a little longer. The answer looks as always |
 | The meaning model is not ready | that the question waits for it; after the wait of "While the data arrives", the answer found by words alone, marked as that, and later the new answer in its place |

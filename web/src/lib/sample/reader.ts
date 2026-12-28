@@ -7,6 +7,7 @@ import type {
   QuestionEntry,
   ReaderApi,
   ReaderSettings,
+  Sentence,
 } from '../reader-types';
 import { answerTo, log as firstLog, ME } from './answers';
 import {
@@ -62,6 +63,7 @@ const needServer = () => {
 const outcome: Partial<Record<Scenario, Answer['status']>> = {
   not_in_archive: 'not_in_passages',
   late: 'ai_late',
+  cut: 'ai_late',
   signed_out: 'ai_failed',
 };
 
@@ -192,23 +194,44 @@ export const sampleReader: ReaderApi = {
       await pause(1000);
       const found = state === 'nothing' ? [] : searchResult(a.found).documents;
       const status = found.length ? (outcome[state] ?? 'answered') : 'no_match';
-      if (found.length) {
-        onProgress?.({ step: 'write', documents: found });
-        await pause(status === 'ai_failed' ? 400 : status === 'ai_late' ? LATE_MS : 3500);
-      }
-      if (status === 'answered') {
-        onProgress?.({ step: 'check' });
-        await pause(500);
-      }
-      const sentences = status === 'answered' ? [...a.sentences] : [];
-      const last = sentences.at(-1);
+      const whole = status === 'answered' ? [...a.sentences] : [];
+      if (state === 'cut') whole.push(...a.sentences.slice(0, 1));
+      const last = whole.at(-1);
       if (state === 'unchecked' && last)
-        sentences[sentences.length - 1] = {
+        whole[whole.length - 1] = {
           ...last,
           checked: false,
           citations: last.citations.map((c) => ({ ...c, quote: null })),
         };
-      const sources = status === 'answered' ? a.sources : [];
+      const sentences: Sentence[] = [];
+      let sources: Answer['sources'] = [];
+      const send = (sentence: Sentence) => {
+        sentences.push(sentence);
+        const named = sentences.flatMap((s) => s.citations.map((c) => c.source));
+        sources = a.sources.filter((s) => named.includes(s.number));
+        onProgress?.({ step: 'write', sentence, sources });
+      };
+      if (found.length) {
+        onProgress?.({
+          step: 'write',
+          documents: found,
+          database_version: VERSION,
+          ...(state === 'model_late' && { words_only: true as const }),
+        });
+        await pause(status === 'ai_failed' ? 400 : 1500);
+        if (state === 'at_once') await pause(2500);
+        else
+          while (whole[0]?.checked) {
+            await pause(1000);
+            send(whole.shift()!);
+          }
+        if (status === 'ai_late') await pause(LATE_MS);
+      }
+      if (status === 'answered') {
+        onProgress?.({ step: 'check' });
+        await pause(500);
+        whole.forEach(send);
+      }
       asked += 1;
       const question_id = `sample-new-${asked}`;
       const conversation_id = input.conversation_id ?? question_id;
@@ -249,6 +272,10 @@ export const sampleReader: ReaderApi = {
     } finally {
       pending.delete(input.request_id);
     }
+  },
+
+  async prepare_answer() {
+    return {};
   },
 
   async stop_answer({ request_id }) {

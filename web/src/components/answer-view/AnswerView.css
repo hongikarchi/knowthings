@@ -13,3 +13,18 @@
   border-left: var(--line-hair) solid var(--color-line);
   color: var(--color-ink-2);
 }
+/* A sentence that has just come flows in, piece after piece at an even pace. Its text is in the page at once. */
+.kt-answer__piece {
+  animation: kt-answer-piece var(--motion-slow) var(--motion-ease) backwards;
+  animation-delay: calc(var(--wait, 0ms) + var(--nth) * var(--motion-fast) / 3);
+}
+@keyframes kt-answer-piece {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kt-answer__piece {
+    animation: none;
+  }
+}
