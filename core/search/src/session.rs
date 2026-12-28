@@ -8,7 +8,7 @@ use std::sync::{
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail, ensure};
-use search::answer::{Asker, Program, parse_json};
+use search::answer::{Asker, Program, only_wrote, parse_json};
 use search::settings::Settings;
 use serde_json::{Value, json};
 
@@ -110,25 +110,29 @@ impl Process {
     }
 
     fn codex(&mut self, prompt: &str, thread: &mut Option<String>, limit: &Limit) -> Result<String> {
+        // a thread is gone on with only after a run that ended well
+        let old = thread.take();
         self.child.stdin.take().unwrap().write_all(prompt.as_bytes())?;
         let mut text = None;
-        let mut started = false;
+        let mut started = None;
         loop {
             let v = self.read(limit)?;
+            only_wrote(&v)?;
             match v["type"].as_str() {
                 Some("thread.started") => {
                     let id = v["thread_id"].as_str().context("missing thread")?;
-                    ensure!(thread.as_deref().is_none_or(|old| old == id), "unexpected thread");
-                    *thread = Some(id.to_owned());
-                    started = true;
+                    ensure!(old.as_deref().is_none_or(|old| old == id), "unexpected thread");
+                    started = Some(id.to_owned());
                 }
                 Some("item.completed") if v["item"]["type"] == "agent_message" => text = v["item"]["text"].as_str().map(String::from),
-                Some("turn.completed") if started => {
+                Some("turn.completed") if started.is_some() => {
                     while self.child.try_wait()?.is_none() {
                         limit.check()?;
                         std::thread::sleep(Duration::from_millis(10));
                     }
-                    return text.context("missing answer");
+                    let text = text.context("missing answer")?;
+                    *thread = started;
+                    return Ok(text);
                 }
                 Some("error" | "turn.failed") => bail!("Codex failed"),
                 _ => {}
@@ -253,17 +257,22 @@ impl Session {
     }
 }
 
-/// A session whose AI program has already written these lines and then writes no more.
+/// An AI program that has already written these lines and then writes no more.
 #[cfg(test)]
-pub fn scripted(lines: &[Value]) -> Session {
+fn written(lines: &[Value]) -> Process {
     let mut mute = Command::new("cmd");
     mute.args(["/c", "more"]).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::null());
     let (tx, rx) = mpsc::channel();
     lines.iter().for_each(|line| tx.send(line.to_string()).unwrap());
     // the program is still there while the test runs
     std::mem::forget(tx);
-    let process = Process { child: mute.spawn().unwrap(), lines: rx, isolated: false };
-    Session { claude: Some(process), ..Session::default() }
+    Process { child: mute.spawn().unwrap(), lines: rx, isolated: false }
+}
+
+/// A session whose AI program has already written these lines and then writes no more.
+#[cfg(test)]
+pub fn scripted(lines: &[Value]) -> Session {
+    Session { claude: Some(written(lines)), ..Session::default() }
 }
 
 /// What Claude Code writes for one reply that comes in these pieces.
@@ -318,6 +327,39 @@ mod tests {
             };
             let error = scripted(lines).run("", &limit, &mut hear).unwrap_err();
             assert_eq!(error.to_string(), "unexpected capabilities");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_codex_run_counts_when_it_only_wrote() -> Result<()> {
+        let limit = Limit { until: Instant::now() + Duration::from_secs(20), stopped: &AtomicBool::new(false) };
+        let run = |event: &str, kind: &str, thread: &mut Option<String>| {
+            let lines = [
+                json!({"type":"thread.started","thread_id":"one"}),
+                json!({"type":"turn.started"}),
+                json!({"type":event,"item":{"type":kind,"text":"{}"}}),
+                json!({"type":"item.completed","item":{"type":"agent_message","text":"{\"a\":1}"}}),
+                json!({"type":"turn.completed"}),
+            ];
+            written(&lines).codex("", thread, &limit)
+        };
+        let mut thread = None;
+        for kind in ["agent_message", "reasoning", "error"] {
+            // the next question goes on in the same thread
+            assert_eq!(run("item.completed", kind, &mut thread)?, "{\"a\":1}");
+            assert_eq!(thread.as_deref(), Some("one"));
+        }
+        for (event, kind) in [
+            ("item.started", "command_execution"),
+            ("item.completed", "command_execution"),
+            ("item.completed", "mcp_tool_call"),
+            ("item.updated", "todo_list"),
+            ("item.completed", "a later kind"),
+        ] {
+            let mut thread = Some("one".to_owned());
+            assert!(run(event, kind, &mut thread).is_err(), "{event} {kind}");
+            assert_eq!(thread, None, "{event} {kind}");
         }
         Ok(())
     }

@@ -4,7 +4,7 @@ import { request } from 'node:http';
 import { text } from 'node:stream/consumers';
 import { once } from 'node:events';
 import { http } from './http.ts';
-import { reader } from './contracts.ts';
+import { admin, reader } from './contracts.ts';
 
 test('only the local origin, valid payloads, and known routes reach handlers', async (t) => {
   const server = http('reader', '.', async (op, input, progress) => {
@@ -47,4 +47,28 @@ test('only the local origin, valid payloads, and known routes reach handlers', a
       .map((line) => JSON.parse(line)),
     [{ progress: { step: 'search' } }, { error: { code: 'stopped', message: '중지' } }],
   );
+});
+
+test('a page of either program runs its own scripts and stands in a window of its own', async (t) => {
+  for (const [api, doc] of [
+    ['reader', reader],
+    ['admin', admin],
+  ] as const) {
+    const server = http(api, '.', async () => ({})).listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => {
+      server.close();
+    });
+    const { port } = server.address() as { port: number };
+    const { host } = new URL(doc.servers[0].url);
+    const req = request({ port, host: '127.0.0.1', headers: { Host: host } }).end();
+    const [res] = await once(req, 'response');
+    res.resume();
+    assert.deepEqual(res.headers['content-security-policy']?.split('; '), [
+      "script-src 'self'",
+      "object-src 'none'",
+      "base-uri 'none'",
+      "frame-ancestors 'none'",
+    ]);
+  }
 });

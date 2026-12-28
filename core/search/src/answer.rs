@@ -372,6 +372,10 @@ impl Asker {
                             }
                         }
                         Program::Codex => {
+                            if let Err(e) = only_wrote(&v) {
+                                let _ = child.kill();
+                                return Err(e);
+                            }
                             if v["type"] == "item.completed" && v["item"]["type"] == "agent_message" {
                                 result = v["item"]["text"].as_str().map(str::to_string);
                                 first.get_or_insert(t0.elapsed().as_secs_f64());
@@ -388,6 +392,15 @@ impl Asker {
             Some(r) => Ok(r),
             None => Err(anyhow!("{p:?} gave no answer (exit {status})")),
         }
+    }
+}
+
+/// Fails on an event of a Codex run that shows anything but writing. An `error` item is a notice: what ends a run
+/// comes as an event of its own.
+pub fn only_wrote(event: &serde_json::Value) -> Result<()> {
+    match event.get("item").map(|item| item["type"].as_str()) {
+        None | Some(Some("agent_message" | "reasoning" | "error")) => Ok(()),
+        _ => bail!("Codex did more than write; answer dropped"),
     }
 }
 
@@ -531,6 +544,23 @@ mod tests {
         assert!(of(r#"{"sentences":[{"source":"S1"}],"found":true}"#).is_empty());
         assert!(of(r#"{"found":false,"sentences":[{"source":"S1"}]}"#).is_empty());
         assert!(of(r#"{"found":true,"sentences":[{"text":"no source"},{"source":"S1"}]}"#).is_empty());
+    }
+
+    #[test]
+    fn a_codex_run_counts_when_it_only_wrote() {
+        let dir = tempfile::tempdir().unwrap();
+        let codex = dir.path().join("codex.cmd");
+        std::fs::write(&codex, "@type \"%~dp0lines.txt\"").unwrap();
+        let asker = Asker { programs: vec![Program::Codex], claude: PathBuf::new(), codex, workdir: dir.path().join("empty"), allow_more: false };
+        let run = |kind: &str| {
+            let item = |kind: &str| serde_json::json!({"type":"item.completed","item":{"type":kind,"text":"{}"}});
+            let lines = [item(kind), item("agent_message"), serde_json::json!({"type":"turn.completed"})];
+            std::fs::write(dir.path().join("lines.txt"), lines.map(|l| l.to_string()).join("\n")).unwrap();
+            asker.run(Program::Codex, "", "", 20.0).map(|(text, _)| text).map_err(|(_, call)| call.error)
+        };
+        assert_eq!(run("reasoning"), Ok("{}".into()));
+        assert!(run("command_execution").is_err());
+        assert!(run("a later kind").is_err());
     }
 
     #[test]

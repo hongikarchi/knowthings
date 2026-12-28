@@ -114,4 +114,4 @@ On acceptance:
 
 - The answer works on any PC where the person has Claude Code signed in, with no office key and no change to the person's own setup.
 - Each question uses the person's subscription; a busy service can push a single answer near 30 seconds, so the reader must handle the limit.
-- A future Claude Code or Codex release can change these flags; for Claude Code the reader checks that the start event of each call shows no tools, MCP servers or skills, and drops the answer otherwise; Codex shows no such event, so its flags are checked again with each new Codex release.
+- A future Claude Code or Codex release can change these flags; for Claude Code the reader checks that the start event of each call shows no tools, MCP servers or skills, and drops the answer otherwise; Codex shows no such event, so its flags are checked again with each new Codex release. A reply of Codex counts when its run reported nothing but writing; the names of the reported items are compared again with each release too (last with Codex CLI 0.178.0).
