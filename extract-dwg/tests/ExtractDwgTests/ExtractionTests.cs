@@ -114,9 +114,14 @@ public class ExtractionTests : IDisposable
             drawing.Entities.Add(new TextEntity(pages.GetEncoding(1252)!.GetString([0xEE, 0x82, 0xEC, 0xE2])));
             expected = [.. expected, "콘크리트 옹벽", "축척"];
         }
+        Assert.Equal(expected, await LinesOf(drawing));
+    }
+
+    async Task<string[]> LinesOf(CadDocument drawing)
+    {
         string file = Path.Combine(folder.FullName, "old.dwg");
         DwgWriter.Write(file, drawing);
-        if (!unicode)
+        if (drawing.Header.Version < ACadVersion.AC1021)
         {
             using var stream = File.OpenWrite(file);
             stream.Position = 0x13;
@@ -126,7 +131,93 @@ public class ExtractionTests : IDisposable
         await process.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { id = 1, path = file }));
         var doc = (await Response(process, 1))["documents"]![0]!;
         Assert.Empty(doc["flags"]!.AsArray());
-        Assert.Equal(expected, ((string)doc["text"]!).Split('\n').Select(line => line.Trim()).Where(line => line != "Layout1"));
+        return [.. ((string)doc["text"]!).Split('\n').Select(line => line.Trim()).Where(line => line != "Layout1")];
+    }
+
+    // Adds texts, given as bytes, in a style with a big font of its own.
+    static void Add(CadDocument drawing, string font, params byte[][] texts)
+    {
+        var style = new TextStyle(font) { BigFontFilename = font + ".shx" };
+        drawing.TextStyles.Add(style);
+        foreach (var bytes in texts)
+            drawing.Entities.Add(new TextEntity(CodePagesEncodingProvider.Instance.GetEncoding(1252)!.GetString(bytes)) { Style = style });
+    }
+
+    static byte[] Named(string text) => CodePagesEncodingProvider.Instance.GetEncoding(949)!.GetBytes(text);
+
+    static byte[] Combination(string text, int move = 0)
+    {
+        byte[] bytes = CodePagesEncodingProvider.Instance.GetEncoding(1361)!.GetBytes(text);
+        for (int i = 0; i < bytes.Length; i++)
+        {
+            if (bytes[i] < 0x80) continue;
+            if (bytes[i] >= 0xBB) bytes[i] += (byte)move;
+            i++;
+        }
+        return bytes;
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(0x1C)]
+    [InlineData(0x1D)]
+    [InlineData(0x2C)]
+    public async Task JudgesTheStringsOfAFontTogether(int move)
+    {
+        var drawing = new CadDocument(ACadVersion.AC1015);
+        // Alone, the last word reads as common Korean or as Chinese characters in the named code.
+        string[] texts = ["콘크리트 타설", "창호 평면도", "층별 계획", "코킹"];
+        Add(drawing, "moved", [.. texts.Select(text => Combination(text, move))]);
+        // Another font of the same drawing is in the named code.
+        Add(drawing, "named", Named("위치 확인"), Named("위치"));
+        string[] expected = [.. texts, "위치 확인", "위치"];
+        Assert.Equal(expected, await LinesOf(drawing));
+    }
+
+    [Fact]
+    public async Task KeepsCommonKoreanOfAFontWithBothCodes()
+    {
+        var drawing = new CadDocument(ACadVersion.AC1015);
+        Add(drawing, "both", Combination("콘크리트 옹벽"), Named("현장 확인"), Named("담당 승인"), Named("위치"));
+        // The last one reads as Chinese characters in the named code.
+        Add(drawing, "moved", Combination("콘크리트 타설", 0x1D), Combination("창호 평면도", 0x1D), Named("현장 확인"), Combination("코킹", 0x1D));
+        string[] expected = ["콘크리트 옹벽", "현장 확인", "담당 승인", "위치", "콘크리트 타설", "창호 평면도", "현장 확인", "코킹"];
+        Assert.Equal(expected, await LinesOf(drawing));
+    }
+
+    [Fact]
+    public async Task KeepsWesternTextOfANewerDrawing()
+    {
+        var drawing = new CadDocument(ACadVersion.AC1027);
+        drawing.Entities.Add(new TextEntity("FAÇADE ±0.00"));
+        drawing.Entities.Add(new TextEntity("평면도 25°C"));
+        Assert.Equal(["FAÇADE ±0.00", "평면도 25°C"], await LinesOf(drawing));
+    }
+
+    [Fact]
+    public async Task ReadsSecondBytesMovedDownAndSingleLetters()
+    {
+        var drawing = new CadDocument(ACadVersion.AC1015);
+        byte[] room = Combination("화장실");
+        Assert.Equal(0xC1, room[1]);
+        room[1] -= 0x94;
+        Add(drawing, "converted", Combination("설계 도면"), room, [0x94, 0x41, .. "-100x50"u8]);
+        Assert.Equal(["설계 도면", "화장실", "ㄷ-100x50"], await LinesOf(drawing));
+    }
+
+    [Fact]
+    public async Task PutsSyllablesTogetherFromLetterParts()
+    {
+        static byte[] Parts(string text) => [.. text.SelectMany(c =>
+        {
+            int code = c - '가', final = code % 28;
+            if (c == ' ') return "| "u8.ToArray();
+            byte[] parts = [(byte)'|', (byte)(0x21 + code / 588), (byte)'|', (byte)(0xD6 + code / 28 % 21)];
+            return final == 0 ? parts : [.. parts, (byte)'~', (byte)(0x20 + final)];
+        })];
+        var drawing = new CadDocument(ACadVersion.AC1015);
+        Add(drawing, "parts", Parts("설계 도면"), Parts("위치"), "A | B"u8.ToArray());
+        Assert.Equal(["설계 도면", "위치", "A | B"], await LinesOf(drawing));
     }
 
     [Fact]
