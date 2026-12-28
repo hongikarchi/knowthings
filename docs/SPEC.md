@@ -197,7 +197,7 @@ The window shows the answer sentence by sentence, as it is written (ADR-021). As
 | The same after a sentence is shown | the sentences stay, and the answer ends there as one the AI failed to write |
 | The 30 seconds pass | the sentences stay, and the answer ends there as late. A sentence still held back is left out |
 | The answer is stopped, or ends with an error such as a lost file server | the sentences stay on the screen with the error under them. Nothing is logged |
-| Codex writes | its message comes in one piece, so the checked sentences come together |
+| Codex writes | its message comes in one piece and is used once its run has ended, so the checked sentences come together |
 | The answer was found by words alone | its sentences come one by one, marked as that from the first on. They stay while the new answer is written, which takes their place in one step when it is complete. This is the only text that is ever replaced |
 
 An answer that ended early is logged with the sentences that were shown and with its status. It is not rated. A follow-up starts a new session that is given those sentences, as after reopening.
@@ -244,11 +244,11 @@ There are two ways to ask, over the same search:
 
 The reader opens itself to the AI program as the office rule says (code-manager skill, `references/ai-access.md`): one API that its own window also uses, an MCP server that wraps it, and a skill. It has no command for a terminal: people ask in the window and the AI program uses the MCP tools, so nobody needs one.
 
-The answer call uses Claude Code with none of the person's settings, memory, skills, hooks or MCP servers and no tools; when Claude Code is missing or fails, Codex, which also reads the office's shared global instructions (ADR-010). The instruction asks for quotes exact to spacing and punctuation and never shortened. When no answer has come after 30 seconds, the reader shows the sources it found and says that the AI did not answer in time.
+The answer call uses Claude Code with none of the person's settings, memory, skills, hooks or MCP servers and no tools; when Claude Code is missing or fails, Codex, which also reads the office's shared global instructions (ADR-010). A reply of Codex counts when its run did nothing but write. Otherwise the call has failed, and the next one starts a new session. The instruction asks for quotes exact to spacing and punctuation and never shortened. When no answer has come after 30 seconds, the reader shows the sources it found and says that the AI did not answer in time.
 
 ## API and MCP tools
 
-Each program serves its API and its MCP server on `127.0.0.1` only, checks the `Origin` header, and has no sign-in (ADR-006). The server owns the two OpenAPI files in `contracts/`. Each operation with `x-mcp` in those files is also a Streamable HTTP MCP tool of the same name with the same input and output. The tables below list those tools. All other operations are window only. Every reader tool only reads.
+Each program serves its API and its MCP server on `127.0.0.1` only, checks the `Origin` header, and has no sign-in (ADR-006). The page of a program runs only its own scripts and is shown only in a window of its own, never inside another page. The server owns the two OpenAPI files in `contracts/`. Each operation with `x-mcp` in those files is also a Streamable HTTP MCP tool of the same name with the same input and output. The tables below list those tools. All other operations are window only. Every reader tool only reads.
 
 | Program | Port | MCP server |
 |---|---|---|
@@ -274,7 +274,7 @@ Reader:
 
 In the reader window, `create_answer` streams newline-delimited JSON. Progress gives the step, the stand-alone question when rewritten, the documents as soon as they are found and each sentence as soon as it is checked. The stream ends with the checked answer or an error. `prepare_answer` starts the AI program for the next question. `stop_answer` cancels the matching request before completion without logging a partial answer. The window rates with `update_answer`. An AI using the tools writes its own answer. The window lists the configured person's conversations with `list_conversations`, reopens one with `get_conversation` and continues it by its id. `copy_database` starts receiving the data and ends when the file server has answered and the first part is there. The rest, and every later copy, reports its progress through `get_database`.
 
-Both windows use `get_settings` and `update_settings` for their own local settings and `open_file` for the original or its folder. Packing supplies the initial database folder and the model's address. The folder's address stays out of the repository.
+Both windows use `get_settings` and `update_settings` for their own local settings and `open_file` for the original or its folder. An original opens when its ending is that of a plain document, drawing or picture (`server/src/shared/open.ts`). For any other kind the window says so and names the folder button, which works for every file. Packing supplies the initial database folder and the model's address. The folder's address stays out of the repository.
 
 Keeper's program:
 
