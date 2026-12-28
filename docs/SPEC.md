@@ -225,7 +225,18 @@ Words that differ but mean the same are found by the meaning list; no dictionary
 
 A quote that is not found word for word in its document is not shown as a quote. The reader asks the AI once to correct it from the passages; if it is still not found, the quote is taken out and its sentence is marked as not checked against the source.
 
-The extractor writes a line break inside a table cell as `<br>`, and it stays in the stored text, in quotes and in what the API and the MCP tools give. Only the window shows it as a line break.
+The extractor writes a line break inside a table cell as `<br>`, and `&`, `<`, `>` and `|` in a cell as `&amp;`, `&lt;`, `&gt;` and `\|`. They stay in the stored text, in quotes and in what the API and the MCP tools give. Only the window shows the sign that is meant.
+
+### Tables of a document
+
+The extractor writes a table in the text in one of two forms: HTML when cells are merged or hold a table (`<table>`, `<tr>`, `<th>`, `<td>`, with `colspan` and `rowspan`), else Markdown (rows between `|`, a row of `---` under the first). The passage column shows both as tables. Only the display does: places in the text still count its bytes, signs included.
+
+- Only these signs and the two span attributes are read, and the page gets elements of its own for them. Everything else in the text is shown as text, whatever it looks like.
+- What is not a whole table in one of the two forms is shown as the text it is: a table without its end, words between two cells, a Markdown row whose number of cells differs from the first. So is a row of more than 1,000 columns and a table more than 5 tables deep. A cell reaches over at most 1,000 rows. No word of the document is left out.
+- The first row is read as the head of the columns, as the extractor writes it.
+- The marked place is marked in every cell it touches, and its beginning is scrolled to. When it begins or ends inside a sign, only words are marked.
+- A table wider than the column scrolls inside itself.
+- In a long document the rows far from the marked place, or from the start when none is marked, first stand there as plain words and become rows of the table shortly before they come into view.
 
 When no document matches at all, the reader says so without calling the AI.
 
@@ -326,7 +337,7 @@ Three screens, and the first start. The menu holds, from the top: a new conversa
 |---|---|---|
 | Ask (opens first) | at the start only the office's logo with the question box under it, a little above the middle of an otherwise empty screen; once a question is asked, the conversation with its answers and the box below it; after each sentence the numbers of its sources; under each answer, also one that says the archive does not hold it, how many documents it has and the good and bad buttons | a source number opens its passage in the right column |
 | Right column of Ask, from the first question on | the question it belongs to: the one whose answer the person last pressed, else the newest; the documents found while the answer is written, then the answer's sources | a document opens its passage |
-| Passage, in the right column | the passage the sentence rests on, marked, with the text around it; the question; project, file name, date; buttons that open the original file and its folder | back to the list of documents |
+| Passage, in the right column | the passage the sentence rests on, marked, with the text around it, its [tables](#tables-of-a-document) as tables; the question; project, file name, date; buttons that open the original file and its folder | back to the list of documents |
 | Projects | the list of all projects, the latest first, with a box that narrows it by any of a project's names; for one project its basic facts with the documents they rest on, its other names, and its files: read or not read, and why not | a document opens in the right column, which closes again; "ask about this project" opens Ask with the project named |
 | Questions | the office's question log, newest first: question, person, date, rating; filters by person, date and rating, and a text search | one entry opens its answer, with its sources in the right column, as they were; "ask again" opens Ask with the question |
 | First start | the person's name for the question log, the publication folder only if the installer has no default, a check that Claude Code or Codex is signed in, and one button that begins to receive the data | Ask, as soon as the first part is there |

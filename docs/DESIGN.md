@@ -25,7 +25,7 @@ Design system: Design System, the office preset.
 
 ## Screens
 
-What each screen holds is in `docs/SPEC.md`, "Screens". Both programs stand in `ProgramFrame` (the preset's AppFrame), which holds `ProgramMenu` (the preset's SideNav, folded to its icons at the rail's width). A screen with documents is a `Workspace` (the preset's SplitView): the screen and the right column, which holds `MaterialPanel` (DetailPanel, the list in `DocumentList`) or one document in `PassagePanel` (DetailPanel, PageHeader, KeyValueList, FilePath).
+What each screen holds is in `docs/SPEC.md`, "Screens". Both programs stand in `ProgramFrame` (the preset's AppFrame), which holds `ProgramMenu` (the preset's SideNav, folded to its icons at the rail's width). A screen with documents is a `Workspace` (the preset's SplitView): the screen and the right column, which holds `MaterialPanel` (DetailPanel, the list in `DocumentList`) or one document in `PassagePanel` (DetailPanel, PageHeader, KeyValueList, FilePath; its text in `DocumentText`, whose tables are the preset's Table, compact, with a hairline round every cell so that merged cells can be told apart).
 
 | Screen | Made of |
 |---|---|
@@ -38,4 +38,4 @@ What each screen holds is in `docs/SPEC.md`, "Screens". Both programs stand in `
 | Bad answers | Box, List, AnswerView, MaterialPanel, AllDone |
 | Settings (keeper) | TextArea, TextField, ButtonLoading |
 
-The project's own parts, beside the preset's in `web/src/components/`: `program-frame`, `program-menu`, `workspace`, `material-panel`, `passage-panel`, `office-logo`, `ask-box`, `answer-view`, `step-list`, `document-list`, `file-table`, `dev-switch`. The preset draws a prompt input, citations and agent steps but has no React part for them; `ask-box`, `answer-view` and `step-list` give them one with the preset's own classes.
+The project's own parts, beside the preset's in `web/src/components/`: `program-frame`, `program-menu`, `workspace`, `material-panel`, `passage-panel`, `document-text`, `office-logo`, `ask-box`, `answer-view`, `step-list`, `document-list`, `file-table`, `dev-switch`. The preset draws a prompt input, citations and agent steps but has no React part for them; `ask-box`, `answer-view` and `step-list` give them one with the preset's own classes.

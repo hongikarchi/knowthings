@@ -1,7 +1,8 @@
 // The contracts count places in a text in bytes of its UTF-8 form; a screen cuts strings.
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder();
+// a byte order mark inside a text is a letter of it: without it the places after it would shift
+const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
 
 export const byteLength = (text: string): number => encoder.encode(text).length;
 

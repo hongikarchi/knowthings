@@ -1,21 +1,19 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import '../../lib/ui/topics/search.css';
-import { cutBytes } from '../../lib/bytes';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { PassageTarget } from '../../lib/conversation';
 import type { ReaderApi } from '../../lib/reader-types';
 import { uiIcon } from '../../lib/ui/react';
 import { errorWords, useLoaded } from '../../lib/use-loaded';
-import { dateWords, documentWords } from '../../lib/words';
+import { dateWords } from '../../lib/words';
 import { BackNavigation } from '../back-navigation/BackNavigation';
 import { Button } from '../button/Button';
 import { DetailPanel } from '../detail-panel/DetailPanel';
+import { DocumentText } from '../document-text/DocumentText';
 import { ErrorState } from '../error-state/ErrorState';
 import { FilePath } from '../file-path/FilePath';
 import { InlineError } from '../inline-error/InlineError';
 import { KeyValueList } from '../key-value-list/KeyValueList';
 import { PageHeader } from '../page-header/PageHeader';
 import { Spinner } from '../spinner/Spinner';
-import './PassagePanel.css';
 
 export interface PassagePanelProps {
   target: PassageTarget;
@@ -48,15 +46,11 @@ export function PassagePanel({
     [doc_id, database_version],
   );
   const [openError, setOpenError] = useState<string | null>(null);
-  const mark = useRef<HTMLElement>(null);
   const document =
     data?.doc_id === doc_id && (!database_version || data.database_version === database_version)
       ? data
       : null;
 
-  useEffect(() => {
-    mark.current?.scrollIntoView({ block: 'center' });
-  }, [document, target]);
   useEffect(() => setOpenError(null), [target.doc_id]);
 
   const openOriginal = (what: 'file' | 'folder') =>
@@ -64,11 +58,6 @@ export function PassagePanel({
       () => setOpenError(null),
       (e: unknown) => setOpenError(errorWords(e)),
     );
-  const [before, marked, after] = (
-    document && target.mark
-      ? cutBytes(document.text, target.mark.start, target.mark.length)
-      : [document?.text ?? '', '', '']
-  ).map(documentWords);
 
   return (
     <DetailPanel
@@ -126,15 +115,7 @@ export function PassagePanel({
               { label: '쪽수', value: document.pages && `${document.pages}쪽` },
             ]}
           />
-          <p className="kt-passage">
-            {before}
-            {marked && (
-              <mark ref={mark} className="ui-match-highlight">
-                {marked}
-              </mark>
-            )}
-            {after}
-          </p>
+          <DocumentText text={document.text} mark={target.mark} />
           <FilePath kind="folder" aria-label="폴더 위치 복사">
             {document.folder}
           </FilePath>

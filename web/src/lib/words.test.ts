@@ -17,6 +17,13 @@ test('the line breaks of a table cell are shown as line breaks', () => {
   expect(documentWords('| 1층<br>주차장 | 2층<br>회의실 |')).toBe('| 1층\n주차장 | 2층\n회의실 |');
   // a document that itself holds these letters has them escaped
   expect(documentWords('표시는 \\<br>로 적는다')).toBe('표시는 \\<br>로 적는다');
+  expect(documentWords('표시는 &lt;br&gt;로 적는다')).toBe('표시는 <br>로 적는다');
+});
+
+test('a letter that is a sign of the table is shown as itself, once', () => {
+  expect(documentWords('철물 &amp; 앵커 &lt; 3개')).toBe('철물 & 앵커 < 3개');
+  expect(documentWords('가 \\| 나')).toBe('가 | 나');
+  expect(documentWords('&amp;lt;')).toBe('&lt;');
 });
 
 test('a day is said with its year only when it is not this year', () => {

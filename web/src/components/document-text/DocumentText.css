@@ -1,0 +1,31 @@
+.kt-document {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  line-height: 1.6;
+}
+/* the document's text keeps its own lines */
+.kt-document p {
+  white-space: pre-wrap;
+}
+/* as wide as its longest words ask for; what the column has no room for scrolls in the frame */
+.kt-document .ui-table-wrap {
+  grid-template-columns: minmax(min-content, 1fr);
+}
+.kt-document .ui-table {
+  border-style: hidden;
+}
+.kt-document .ui-table tbody tr > :is(th, td) {
+  height: auto;
+  padding: var(--space-1) var(--space-2);
+  border: var(--line-hair) solid var(--color-line);
+  vertical-align: top;
+  white-space: pre-line;
+}
+/* words of rows that are not drawn yet: as wide as there is room, about as high as the rows will be, and not laid out
+   before they come near */
+.kt-document__ahead {
+  contain: inline-size;
+  content-visibility: auto;
+  contain-intrinsic-block-size: calc(var(--rows) * (1lh + 2 * var(--space-1)));
+}
