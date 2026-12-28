@@ -54,7 +54,7 @@ test('reader: the window gets the rewrite and the documents before the checked a
   };
   for (const progress of [
     { step: 'understand' }, { step: 'search', standalone: '제출일은 언제인가요?' },
-    { step: 'write', documents }, { step: 'check' },
+    { step: 'write', documents, database_version: 'v1' }, { step: 'check' },
   ]) {
     valid({ ...turn, progress });
     assert.deepEqual(event('create_answer', { progress }), []);
