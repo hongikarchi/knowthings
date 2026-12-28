@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 
 const root = resolve(import.meta.dirname, '../..');
 const read = (file) => readFileSync(resolve(root, file), 'utf8');
@@ -11,10 +12,22 @@ function licence(folder) {
   return files.map((name) => read(join(folder, name))).join('\n');
 }
 
+// A momentary fault is tried again, for about a minute in all.
 async function github(path) {
-  const response = await fetch('https://raw.githubusercontent.com/' + path);
-  if (!response.ok) throw new Error(`Missing licence: ${path} (${response.status})`);
-  return response.text();
+  let fault;
+  for (const seconds of [0, 2, 5, 10, 20]) {
+    await setTimeout(seconds * 1000);
+    try {
+      const response = await fetch('https://raw.githubusercontent.com/' + path,
+        { signal: AbortSignal.timeout(5000) });
+      if (response.ok) return await response.text();
+      fault = response.status;
+      if (fault !== 429 && fault < 500) break;
+    } catch (error) {
+      fault = error.cause?.code ?? error.message;
+    }
+  }
+  throw new Error(`Missing licence: ${path} (${fault})`);
 }
 
 // Only normal dependencies reachable from search, never the entire workspace.
