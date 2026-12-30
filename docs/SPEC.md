@@ -324,7 +324,7 @@ Each TypeScript server starts its own Rust executable as a long-lived child (ADR
 - Every question and its answer are kept in one record for the whole office: everyone can read what was asked, by whom and when, and the answer given. It is a log on the file server: entries are only added, never changed.
 - While the file server is unreachable, completed entries wait on this PC for the same database folder to return. The reader never sends them to a different folder.
 - Every answer can be rated good or bad, once, by the person who asked. Nothing else is asked of them.
-- The keeper's program lists the answers rated bad. For each, the keeper either picks the document that answers it, from candidates an AI program finds with the same search in the keeper's program, or marks it as having no answer in the archive. The keeper's choice is added to the log as a new entry.
+- The keeper's program lists the answers rated bad. For each, the keeper either picks the document that answers it, from the candidates that the same search as the reader's finds for the question, or marks it as having no answer in the archive. The keeper's choice is added to the log as a new entry.
 
 The log lives in the `questions/` subfolder of the database folder with one file per PC per day, so that no two PCs write the same file. Its entries are a question with its answer, a rating, and the keeper's resolution, each a line of JSON in the form of `contracts/question-log.schema.json`, which also says how the files are named and how the entries of one question are read together. It is kept as long as the archive is.
 
@@ -404,7 +404,7 @@ States of an answer on the Ask screen:
 |---|---|---|
 | Archive (opens first) | under the title, the date through which the archive was read, then the last update time; totals of files, read and not read; a table of projects with the same counts, sortable; the reasons for not reading, each with its count | a project opens its files with their state and reason |
 | Update | a preview of what would be added, changed, moved and removed, with an estimate of the time; a button that starts it; while it runs, the step, the count and the time left; at the end what was read, what failed and why, and that the new version is published | Archive |
-| Bad answers | the answers rated bad that are not resolved: the list of their questions and, for the open one, its answer; in the right column the candidate documents found by an AI program; two actions: "this document answers it", on an opened document, and "the archive has no answer" | the next one |
+| Bad answers | the answers rated bad that are not resolved: the list of their questions and, for the open one, its answer; in the right column the candidate documents found by the same search as the reader's; two actions: "this document answers it", on an opened document, and "the archive has no answer" | the next one |
 | Settings | the archive's folders, the folder on the file server where the database is published, and the shared spreadsheet | — |
 
 The menu holds Archive, Update, and Bad answers with their number; the row at its foot shows the same read-through date as the reader.

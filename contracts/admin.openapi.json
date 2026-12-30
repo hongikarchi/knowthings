@@ -134,7 +134,7 @@
     "/api/list_candidates": {
       "post": {
         "operationId": "list_candidates",
-        "summary": "Call list_bad_answers first. Finds candidate documents for one unresolved entry using AI and the same search as the reader.",
+        "summary": "Call list_bad_answers first. Finds candidate documents for one unresolved entry with the same search as the reader.",
         "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListCandidatesInput" } } } },
         "responses": {
