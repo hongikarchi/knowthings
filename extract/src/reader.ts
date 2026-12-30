@@ -11,7 +11,8 @@ class TooLarge extends Error {}
 const maxBytes = (kind: string) => kind === 'pdf' ? limits.pdfMaxBytes : limits.maxBytes
 
 async function read(kind: string, data: Buffer, depth: number, save: Progress): Promise<Content> {
-  if (kind === 'pdf') return data.toString('latin1', 1, 4) === 'PNG' ? read('png', data, depth, save) : readPdf(data, save)
+  if (kind === 'pdf') return data.toString('latin1', 1, 4) === 'PNG' ? read('png', data, depth, save) : readPages(kind, data, save)
+  if (/^tiff?$/.test(kind)) return readPages(kind, data, save)
   if (kind === 'eml') {
     return readMail(data, async (name, bytes, progress) => {
       const ext = extname(name).slice(1).toLowerCase()
@@ -89,23 +90,25 @@ async function singlePage(source: PDFDocument, page: number) {
   return Buffer.from((await out.save({ useObjectStreams: false })).buffer)
 }
 
-async function readPdf(data: Buffer, save: Progress): Promise<Content> {
-  const source = await PDFDocument.load(data, { updateMetadata: false }).catch(() => null)
+// A PDF or a tif, which can hold several pictures.
+async function readPages(kind: string, data: Buffer, save: Progress): Promise<Content> {
+  const pdf = kind === 'pdf'
+  const source = pdf ? await PDFDocument.load(data, { updateMetadata: false }).catch(() => null) : null
   let total = source?.getPageCount() ?? 1
   let date: string | null = null
   try {
     date = (source?.getCreationDate() ?? source?.getModificationDate())?.toISOString().slice(0, 10) ?? null
   } catch { /* Malformed metadata does not invalidate the pages. */ }
-  const doc: Document = { name: null, kind: 'pdf', pages: 0, text: '', flags: [] }
+  const doc: Document = { name: null, kind, pages: 0, text: '', flags: [] }
   for (let page = 1; page <= total; page++) {
     const part = source && total > 1 ? await singlePage(source, page).catch(() => null) : null
     const options = { images: false, plain: true, removeHeaderFooter: false, pages: part ? 1 : page }
-    let result = await parse(part ?? data, { ...options, ocr: false })
+    let result = await parse(part ?? data, { ...options, ocr: !pdf })
     // Do not run image-region recognition over artwork on a page with a usable text layer.
-    if (result.success && (!result.markdown.trim() || result.pageQuality?.some(q => q.needsOcr))) {
+    if (pdf && result.success && (!result.markdown.trim() || result.pageQuality?.some(q => q.needsOcr))) {
       result = await parse(part ?? data, { ...options, ocr: true })
     }
-    if (!result.success || result.fileType !== 'pdf') {
+    if (!result.success || pdf && result.fileType !== 'pdf') {
       if (!doc.text) throw new Error()
       if (!doc.flags.includes('partial')) doc.flags.push('partial')
       break
@@ -116,7 +119,7 @@ async function readPdf(data: Buffer, save: Progress): Promise<Content> {
     addPage(doc, chunk)
     save({ date, documents: [chunk] }, true)
   }
-  if (!doc.text && doc.flags.includes('ocr_failed')) throw new Error()
+  if (pdf && !doc.text && doc.flags.includes('ocr_failed')) throw new Error()
   return { date, documents: doc.text ? [doc] : [] }
 }
 

@@ -149,6 +149,23 @@ test('keeps a long scan, preserves pages of a stalled attachment and restarts', 
   assert.equal(large.reason, 'too_large')
 })
 
+test('a tif is read page by page, and one of its pages may take longer than a PDF page', async t => {
+  const folder = mkdtempSync(join(tmpdir(), 'scan-'))
+  t.after(() => rmSync(folder, { recursive: true }))
+  const drawn = await sharp({ text: { text: 'Moon report', font: 'sans 40', rgba: true } }).flatten({ background: 'white' }).png().toBuffer()
+  const path = join(folder, 'scan.tif')
+  await sharp(Array(65).fill(drawn), { join: { animated: true } }).tiff().toFile(path)
+  const output = execFileSync(process.execPath, ['--import', './tests/slow-ocr.ts', 'src/main.ts'],
+    { input: JSON.stringify({ id: 0, path }) + '\n', encoding: 'utf8', timeout: 30000 })
+  const result = JSON.parse(output)
+  const [scan] = result.documents
+  assert.ok(validate(result), JSON.stringify(validate.errors))
+  assert.equal(scan.kind, 'tif')
+  assert.equal(scan.pages, 65)
+  assert.match(scan.text, /^Moon report page 1\n[^]*\nMoon report page 65$/)
+  assert.ok(!scan.flags.includes('partial'))
+})
+
 test('a picture without text is empty, and one named pdf is read as a picture', async t => {
   const folder = mkdtempSync(join(tmpdir(), 'scan-'))
   t.after(() => rmSync(folder, { recursive: true }))
