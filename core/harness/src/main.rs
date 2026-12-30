@@ -18,9 +18,8 @@ use search::packed::Packed;
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let Some(cmd) = args.first() else { bail!("usage: harness <embed-speed|...> ...") };
+    let Some(cmd) = args.first() else { bail!("usage: harness <build|ask|judge|...> ...") };
     match cmd.as_str() {
-        "embed-speed" => embed_speed(&args[1..]),
         "build" => build(&args[1..]),
         "judge" => judge_cmd(&args[1..]),
         "ask" => ask(&args[1..]),
@@ -34,27 +33,6 @@ fn main() -> Result<()> {
         "receive" => receive(&args[1..]),
         _ => bail!("unknown command {cmd}"),
     }
-}
-
-/// embed-speed <model.onnx> <tokenizer.json> <text file> <cpu|gpu> <batch> <count>
-fn embed_speed(a: &[String]) -> Result<()> {
-    let text = std::fs::read_to_string(&a[2])?;
-    let device = if a[3] == "gpu" { Device::Gpu } else { Device::Cpu };
-    let batch: usize = a[4].parse()?;
-    let count: usize = a[5].parse()?;
-    let chars: Vec<char> = text.chars().collect();
-    let pieces: Vec<String> = (0..count).map(|i| chars.iter().cycle().skip(i * 97).take(420).collect()).collect();
-    let t = Instant::now();
-    let mut m = Model::load(&PathBuf::from(&a[0]), &PathBuf::from(&a[1]), 8, device)?;
-    eprintln!("load {:.1} s", t.elapsed().as_secs_f64());
-    let t = Instant::now();
-    for c in pieces.chunks(batch) {
-        let refs: Vec<&str> = c.iter().map(String::as_str).collect();
-        m.embed(&refs)?;
-    }
-    let s = t.elapsed().as_secs_f64();
-    eprintln!("{count} passages in {s:.1} s = {:.0} per second", count as f64 / s);
-    Ok(())
 }
 
 /// build <corpus dir> <kiwi dir> <out.sqlite> <import:NPY:ORDER | model:ONNX:TOKENIZER:cpu|gpu:BATCH | none> [projects]

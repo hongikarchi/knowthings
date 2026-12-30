@@ -110,7 +110,7 @@ pub fn build(opt: &Options) -> Result<Report> {
 
     let mut rep = Report::default();
     let mut next_passage: i64 = 1;
-    // per passage: (bundle id, char span) for importing vectors, and the embedded byte span
+    // per passage: (bundle id, char span) for importing vectors
     let mut passage_keys: Vec<(String, usize, usize)> = Vec::new();
     let mut copy_keys: Vec<(i64, [u8; 32])> = Vec::new();
     let mut version_keys: Vec<(i64, String)> = Vec::new();

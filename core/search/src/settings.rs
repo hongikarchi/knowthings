@@ -1,10 +1,8 @@
 //! Every tunable number of the search, in one file (`settings.json`), read by the reader.
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
-pub const DEFAULT_JSON: &str = include_str!("../settings.json");
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct Settings {
     pub source: String,
     pub word_list_documents: usize,
@@ -17,17 +15,13 @@ pub struct Settings {
     #[serde(default = "fused")]
     pub passage_order: String,
     /// The first this many documents of the fused order get `first_documents_passages` passages.
-    #[serde(default)]
     pub first_documents: usize,
-    #[serde(default = "one")]
     pub first_documents_passages: usize,
     /// Passages before and after each chosen passage that are handed over with it.
     #[serde(default)]
     pub neighbours: usize,
     /// The AI's one request for more: at most this many documents, this many next passages each.
-    #[serde(default)]
     pub more_documents: usize,
-    #[serde(default)]
     pub more_passages_per_document: usize,
     /// Weight of the other words of the retry in the word list.
     #[serde(default = "retry_weight")]
@@ -68,13 +62,9 @@ fn retry_weight() -> f64 {
     0.6
 }
 
-fn one() -> usize {
-    1
-}
-
 impl Default for Settings {
     fn default() -> Settings {
-        serde_json::from_str(DEFAULT_JSON).expect("settings.json")
+        serde_json::from_str(include_str!("../settings.json")).expect("settings.json")
     }
 }
 
