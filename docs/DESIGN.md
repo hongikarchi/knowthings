@@ -20,7 +20,7 @@ Design system: Design System, the office preset.
 ## How it is used
 
 - A screen is made of the preset's parts. Its own styles name values only with `var(--…)`: no literal colour, size or gap, and only the roles, never the `--raw-…` values.
-- The default look is light. Dark is the preset's theme: `data-theme="dark"` on the root element. Whether the product offers it is decided with the screens.
+- The default look is light. Dark is the preset's theme: `data-theme="dark"` on the root element. Neither program sets it.
 - The reader's and the keeper's screens use the same values and parts.
 
 ## Screens
@@ -30,12 +30,14 @@ What each screen holds is in `docs/SPEC.md`, "Screens". Both programs stand in `
 | Screen | Made of |
 |---|---|
 | Ask | OfficeLogo (the preset's brand pictures, the white one in the dark theme), AskBox, StepList, AnswerView, Spinner, MaterialPanel, Button, Banner |
-| Projects | SearchBar, Table, NoSearchResults; one project: PageHeader, KeyValueList, FileTable, PassagePanel |
-| Questions | SearchBar, Select, DateRangePicker, Table, Tag; one question: AnswerView, MaterialPanel |
-| First start, Settings | SingleColumnFrame (first start), TextField, StatusDot, ProgressBar, ButtonLoading |
-| Archive | StatRow, StatTile, Table; one project: FileTable, PassagePanel |
+| Projects | SearchBar, Table, NoSearchResults; one project: KeyValueList, FileTable, PassagePanel |
+| Questions | SearchBar, Select, DateRangePicker, Table, Tag, NoFilterResults; one question: AnswerView, MaterialPanel |
+| First start, Settings | SettingsFields (TextField), SignedIn (StatusDot), CopyBar (ProgressBar); first start: SingleColumnFrame, Button; settings: Switch, ButtonLoading |
+| Archive | StatRow, StatTile, SearchBar, Table; one project: FileTable, PassagePanel |
 | Update | Accordion, StepList, ProgressBar, Table, Banner, AlertDialog |
 | Bad answers | Box, List, AnswerView, MaterialPanel, AllDone |
 | Settings (keeper) | TextArea, TextField, ButtonLoading |
 
-The project's own parts, beside the preset's in `web/src/components/`: `program-frame`, `program-menu`, `workspace`, `material-panel`, `passage-panel`, `document-text`, `office-logo`, `ask-box`, `answer-view`, `step-list`, `document-list`, `file-table`, `dev-switch`. The preset draws a prompt input, citations and agent steps but has no React part for them; `ask-box`, `answer-view` and `step-list` give them one with the preset's own classes.
+Every screen but Ask and First start begins with PageHeader, and one that opens from a list with BackNavigation. Waiting is Spinner; what went wrong is ErrorState for a whole screen and InlineError beside a button.
+
+The project's own parts, beside the preset's in `web/src/components/`: `program-frame`, `program-menu`, `conversation-list`, `workspace`, `material-panel`, `passage-panel`, `document-text`, `office-logo`, `ask-box`, `answer-view`, `step-list`, `document-list`, `file-table`, `settings-fields`, `signed-in`, `copy-bar`, `dev-switch`. The preset draws a prompt input, citations and agent steps but has no React part for them; `ask-box`, `answer-view` and `step-list` give them one with the preset's own classes.
