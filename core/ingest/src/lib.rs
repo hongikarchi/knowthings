@@ -1,6 +1,5 @@
 //! The keeper's core: what an update reads, writes and publishes.
 
-pub mod bundle;
 pub mod fill;
 pub mod passages;
 pub mod walk;
@@ -8,9 +7,6 @@ pub mod delta;
 pub mod index;
 pub mod extract;
 pub mod reuse;
-mod first_build;
-
-pub use first_build::{Options, Report, Vectors, build};
 
 use std::path::Path;
 use std::sync::LazyLock;
@@ -40,7 +36,6 @@ static VERSION_NOISE: LazyLock<Regex> = LazyLock::new(|| {
 
 pub struct DocOut {
     doc_id: i64,
-    bundle_id: String,
     file_id: i64,
     project_id: Option<i64>,
     part: Option<String>,
@@ -76,7 +71,7 @@ fn name_words(analyzer: &Analyzer, name: &str, folder: &str, head: &str) -> Resu
 fn prepare_doc(
     analyzer: &Analyzer, path: &str, name: &str, folder_field: &str, head: &str, project_id: Option<i64>,
     part: Option<String>, date: Option<String>, prec: Option<&'static str>, kind: String, pages: Option<i64>,
-    text: String, bundle_id: String,
+    text: String,
 ) -> Result<DocOut> {
     let file_id = stable_id(path);
     let ps = passages::passages(&text);
@@ -102,7 +97,6 @@ fn prepare_doc(
     Ok(DocOut {
         doc_id: doc_id(path, part.as_deref()),
         part,
-        bundle_id,
         file_id,
         project_id,
         date,
@@ -122,23 +116,18 @@ fn prepare_doc(
 }
 
 /// Writes a document. Its text and passages are written only when no other document brought them
-/// (ADR-019); returns the ids of its passages in order. Needs `index::LOCAL_SQL` attached.
-fn insert_doc(tx: &Connection, d: &DocOut, next_passage: &mut i64) -> Result<Vec<i64>> {
+/// (ADR-019). Needs `index::LOCAL_SQL` attached.
+fn insert_doc(tx: &Connection, d: &DocOut, next_passage: &mut i64) -> Result<()> {
     let key = index::text_key(&d.text);
     let known: Option<i64> =
         tx.prepare_cached("SELECT text_id FROM local.text_key WHERE hash=?")?.query_row([key], |r| r.get(0)).optional()?;
-    let (text, passages) = if let Some(text) = known {
-        let passages = tx
-            .prepare_cached("SELECT passage_id FROM passage_place WHERE text_id=? ORDER BY start_byte")?
-            .query_map([text], |r| r.get(0))?
-            .collect::<rusqlite::Result<_>>()?;
-        (text, passages)
+    let text = if let Some(text) = known {
+        text
     } else {
         tx.prepare_cached("INSERT INTO document_text (char_count, byte_count) VALUES (?,?)")?
             .execute(params![d.text.chars().count() as i64, d.text.len() as i64])?;
         let text = tx.last_insert_rowid();
         tx.prepare_cached("INSERT INTO local.text_key VALUES (?,?)")?.execute(params![text, key])?;
-        let mut passages = Vec::with_capacity(d.passages.len());
         for (k, ps) in d.passages.iter().enumerate() {
             let body = &d.text[ps.start..ps.end];
             let key = index::text_key(body);
@@ -155,9 +144,8 @@ fn insert_doc(tx: &Connection, d: &DocOut, next_passage: &mut i64) -> Result<Vec
                 tx.prepare_cached("INSERT INTO local.passage_key VALUES (?,?)")?.execute(params![id, key])?;
             }
             tx.prepare_cached("INSERT INTO passage_place VALUES (?,?,?)")?.execute(params![text, ps.start as i64, id])?;
-            passages.push(id);
         }
-        (text, passages)
+        text
     };
     tx.prepare_cached(
         "INSERT INTO document (doc_id, file_id, part, project_id, date, date_precision, kind, pages, text_id, copy_group, version_group) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?1,NULL)",
@@ -165,7 +153,7 @@ fn insert_doc(tx: &Connection, d: &DocOut, next_passage: &mut i64) -> Result<Vec
     .execute(params![d.doc_id, d.file_id, d.part, d.project_id, d.date, d.prec, d.kind, d.pages, text])?;
     tx.prepare_cached("INSERT INTO document_index (rowid, file_name, folder_path, first_line) VALUES (?,?,?,?)")?
         .execute(params![d.doc_id, d.idx_name, d.idx_folder, d.idx_head])?;
-    Ok(passages)
+    Ok(())
 }
 
 /// Now in UTC, to the second.

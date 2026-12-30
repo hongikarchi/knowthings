@@ -11,8 +11,6 @@ use rayon::prelude::*;
 use regex::Regex;
 use rusqlite::{Connection, params};
 
-use crate::bundle::is_sidecar;
-
 pub struct Scan {
     pub root: PathBuf,
     pub(crate) sources: Vec<(String, PathBuf)>,
@@ -110,6 +108,13 @@ fn root(folders: &[PathBuf]) -> Result<PathBuf> {
         .find(|p| folders.iter().all(|f| f.starts_with(p)))
         .map(Path::to_owned)
         .context("no common archive root")
+}
+
+/// macOS resource forks (ADR-009) and Office lock files are skipped by path (SPEC).
+fn is_sidecar(key: &str) -> bool {
+    key.split(['\\', '/']).any(|s| {
+        s.eq_ignore_ascii_case(".AppleDouble") || s.eq_ignore_ascii_case("__MACOSX") || s.starts_with("._") || s.starts_with("~$")
+    })
 }
 
 fn sources(folders: &[PathBuf], common: &Path) -> Result<Vec<(String, PathBuf)>> {
@@ -330,6 +335,15 @@ mod tests {
             let e = Entry { size: 7, modified: String::new(), project: None };
             assert_eq!(crate::reuse::key(path, &e), (kind.to_owned(), 7), "{path}");
         }
+    }
+
+    #[test]
+    fn sidecars_by_path() {
+        assert!(is_sidecar(r"share\proj\.AppleDouble\a.pdf"));
+        assert!(is_sidecar("share/proj/._a.pdf"));
+        assert!(is_sidecar("share/proj/~$a.docx"));
+        assert!(!is_sidecar("share/proj/a.pdf"));
+        assert!(!is_sidecar("share/proj/a~$.pdf"));
     }
 
     #[test]

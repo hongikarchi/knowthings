@@ -1,5 +1,5 @@
-//! Command-line harness that drives the core without a screen (issue #39): builds the database,
-//! runs the search and the answer call, and measures them on the made question set.
+//! Command-line harness that drives the core without a screen (issue #39): runs the
+//! search and the answer call, and measures them on the made question set.
 
 mod judge;
 mod report;
@@ -18,9 +18,8 @@ use search::packed::Packed;
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let Some(cmd) = args.first() else { bail!("usage: harness <build|ask|judge|...> ...") };
+    let Some(cmd) = args.first() else { bail!("usage: harness <ask|judge|...> ...") };
     match cmd.as_str() {
-        "build" => build(&args[1..]),
         "judge" => judge_cmd(&args[1..]),
         "ask" => ask(&args[1..]),
         "passages" => passages_cmd(&args[1..]),
@@ -33,33 +32,6 @@ fn main() -> Result<()> {
         "receive" => receive(&args[1..]),
         _ => bail!("unknown command {cmd}"),
     }
-}
-
-/// build <corpus dir> <kiwi dir> <out.sqlite> <import:NPY:ORDER | model:ONNX:TOKENIZER:cpu|gpu:BATCH | none> [projects]
-fn build(a: &[String]) -> Result<()> {
-    let v: Vec<&str> = a[3].splitn(5, '|').collect();
-    let vectors = match v[0] {
-        "import" => ingest::Vectors::Import { npy: v[1].into(), order: v[2].into() },
-        "model" => ingest::Vectors::Model {
-            model_file: v[1].into(),
-            tokenizer_file: v[2].into(),
-            device: if v[3] == "gpu" { Device::Gpu } else { Device::Cpu },
-            batch: v[4].parse()?,
-        },
-        _ => ingest::Vectors::None,
-    };
-    let opt = ingest::Options {
-        corpus_dir: a[0].clone().into(),
-        kiwi_dir: a[1].clone().into(),
-        out: a[2].clone().into(),
-        vectors,
-        model_name: "bge-m3".into(),
-        model_version: "BAAI/bge-m3, passages embedded at full precision on a GPU".into(),
-        limit_projects: a.get(4).map(|s| s.parse()).transpose()?,
-    };
-    let rep = ingest::build(&opt)?;
-    println!("{}", serde_json::to_string_pretty(&rep)?);
-    Ok(())
 }
 
 /// parts <db> <folder> <model.onnx> [anew]: publishes the packed parts of a database into a folder of
