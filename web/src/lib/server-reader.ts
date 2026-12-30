@@ -36,7 +36,6 @@ async function stream<P, T>(
 }
 
 export const serverReader: ReaderApi = {
-  search_documents: (input) => read('search_documents', input),
   get_document: (input) => read('get_document', input),
   list_projects: (input) => read('list_projects', input),
   get_project: (input) => read('get_project', input),

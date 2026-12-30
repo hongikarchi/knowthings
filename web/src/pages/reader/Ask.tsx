@@ -28,7 +28,7 @@ import type { Connection, DatabaseState, Rating } from '../../lib/reader-types';
 import { uiIcon } from '../../lib/ui/react';
 import { go } from '../../lib/use-route';
 import { useTarget } from '../../lib/use-target';
-import { cutWords } from '../../lib/words';
+import { cutWords, statusWords } from '../../lib/words';
 import './Ask.css';
 
 const waits = { data: '자료의 첫 부분 받기', model: '검색 준비 기다리기' };
@@ -277,7 +277,7 @@ function TurnView({ turn, ref, followUp, busy, followed, onPick, onAsk, onRate }
         )}
         {answer?.status === 'not_in_passages' && (
           <Say
-            text="자료에서 답을 찾지 못했습니다."
+            text={statusWords.not_in_passages}
             note={found.length ? '가까운 문서는 찾았지만 답이 들어 있지 않습니다.' : undefined}
           >
             {answer.can_widen && (
@@ -294,15 +294,13 @@ function TurnView({ turn, ref, followUp, busy, followed, onPick, onAsk, onRate }
         )}
         {answer?.status === 'no_match' && (
           <Say
-            text="맞는 문서를 찾지 못했습니다."
+            text={statusWords.no_match}
             note="프로젝트 이름을 넣거나 다른 말로 다시 물어보세요."
           />
         )}
         {answer?.status === 'ai_late' && (
           <Say
-            text={
-              answer.sentences.length ? cutWords.ai_late! : '30초 안에 답이 나오지 않아 멈췄습니다.'
-            }
+            text={answer.sentences.length ? cutWords.ai_late! : statusWords.ai_late}
             note="찾은 문서는 열어 볼 수 있습니다."
           >
             {again}
@@ -318,7 +316,7 @@ function TurnView({ turn, ref, followUp, busy, followed, onPick, onAsk, onRate }
             </Say>
           ) : (
             <Say
-              text={answer.sentences.length ? cutWords.ai_failed! : '답을 쓰지 못했습니다.'}
+              text={answer.sentences.length ? cutWords.ai_failed! : statusWords.ai_failed}
               note="찾은 문서는 열어 볼 수 있습니다."
             >
               {again}

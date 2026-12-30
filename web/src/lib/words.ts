@@ -63,17 +63,17 @@ export function dateWords(date: string | null, precision: DatePrecision | null =
   return date;
 }
 
+const two = (n: number) => String(n).padStart(2, '0');
+
 /** A moment as the PC's own day and minute. */
 export function timeWords(at: string): string {
   const d = new Date(at);
-  const two = (n: number) => String(n).padStart(2, '0');
   return `${dayOf(at)} ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
 /** The PC's own day of a moment, as YYYY-MM-DD. */
 export function dayOf(at: string): string {
   const d = new Date(at);
-  const two = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 }
 

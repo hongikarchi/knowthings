@@ -68,12 +68,6 @@ const outcome: Partial<Record<Scenario, Answer['status']>> = {
 };
 
 export const sampleReader: ReaderApi = {
-  async search_documents({ question }) {
-    needData();
-    await wait(1000);
-    return searchResult(answerTo(question, false).found);
-  },
-
   async get_document(input) {
     needData();
     return getDocument(input);
