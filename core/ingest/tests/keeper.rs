@@ -10,7 +10,7 @@ use ingest::{delta, extract, index, reuse, walk};
 use parts::POINTER;
 #[cfg(feature = "gpu")]
 use parts::{pages::Catalogue, store::{Store, View}};
-use rusqlite::{Connection, params};
+use rusqlite::params;
 use serde_json::{Value, json};
 
 const EXTRACT: &str = r#"
@@ -231,28 +231,24 @@ fn report_limits_only_the_list_of_new_paths() {
 }
 
 #[test]
-fn seed_keeps_existing_text_and_retries_deferred_files() -> Result<()> {
+fn a_time_set_back_reads_a_file_again_and_other_folders_are_left_alone() -> Result<()> {
     let dir = scratch()?;
     let root = dir.path();
     let archive = root.join("archive");
     fs::create_dir(&archive)?;
-    for name in ["a", "b"] {
-        fs::write(archive.join(name), "day")?;
-    }
-    let db = Connection::open(root.join("knowthings-v1.sqlite"))?;
-    db.execute_batch(common::layout::DATABASE_SQL)?;
+    fs::write(archive.join("a"), "day")?;
+    let db = index::open(root, false)?;
     db.execute_batch(
         "INSERT INTO file(file_id,path,name,folder,extension,size_bytes,modified_at,state,reason) VALUES
-      (1,'archive/a','a','archive','',0,'2099-01-01T00:00:00Z','read',NULL),
-      (2,'archive/b','b','archive','',0,'2099-01-01T00:00:00Z','not_read','no_reader'),
-      (3,'elsewhere/c','c','elsewhere','',1,'2000-01-01T00:00:00Z','read',NULL)",
+      (1,'archive/a','a','archive','',3,'1970-01-01T00:00:00+00:00','read',NULL),
+      (2,'elsewhere/b','b','elsewhere','',1,'2000-01-01T00:00:00+00:00','read',NULL)",
     )?;
     drop(db);
     let mut client = Client::start(root)?;
     client.send("p", "update_database", json!({"dry_run":true}))?;
     let plan = client.line()?;
-    assert_eq!(plan["result"]["changed"], json!([]));
-    assert_eq!(plan["result"]["retry"], json!(["archive/b"]));
+    assert_eq!(plan["result"]["changed"], json!(["archive/a"]));
+    assert_eq!(plan["result"]["added"], json!([]));
     assert_eq!(plan["result"]["removed"], json!([]));
     Ok(())
 }

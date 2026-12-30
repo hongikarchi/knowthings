@@ -23,8 +23,6 @@ pub struct Plan {
     pub moved: Vec<Move>,
     pub removed: BTreeSet<String>,
     pub minutes: usize,
-    #[serde(skip)]
-    pub adopt: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -71,7 +69,7 @@ pub fn compare(db: &Connection, scan: &Scan, dry_run: bool, gate: &Mutex<bool>) 
     let mut missing = HashMap::<u64, HashMap<Vec<u8>, Vec<String>>>::new();
     // A failed file with a row in the cache has failed twice (update.rs). Leave it until it changes.
     let mut stmt = db.prepare(
-        "SELECT path,size_bytes,modified_at,state,hash,reason IS 'error' AND f.file_id IS NULL
+        "SELECT path,size_bytes,modified_at,hash,reason IS 'error' AND f.file_id IS NULL
          FROM file LEFT JOIN fingerprint f USING(file_id)",
     )?;
     let mut rows = stmt.query([])?;
@@ -84,7 +82,7 @@ pub fn compare(db: &Connection, scan: &Scan, dry_run: bool, gate: &Mutex<bool>) 
                 && !scan.skipped.iter().any(|prefix| path.starts_with(prefix))
             {
                 plan.removed.insert(path.into());
-                if let Some(hash) = row.get::<_, Option<Vec<u8>>>(4)? {
+                if let Some(hash) = row.get::<_, Option<Vec<u8>>>(3)? {
                     missing.entry(size).or_default().entry(hash).or_default().push(path.into());
                 }
             }
@@ -92,18 +90,7 @@ pub fn compare(db: &Connection, scan: &Scan, dry_run: bool, gate: &Mutex<bool>) 
         }
         let e = &scan.files[path];
         if e.size == size && e.modified == modified {
-            if row.get(5)? {
-                plan.retry.push(path.into());
-            }
-            continue;
-        }
-        // ADR-011 used the corpus time and zero bytes as placeholders.
-        if size == 0
-            && chrono::DateTime::parse_from_rfc3339(&e.modified)? <= chrono::DateTime::parse_from_rfc3339(modified)?
-        {
-            if row.get_ref(3)?.as_str()? == "read" {
-                plan.adopt.push(path.into());
-            } else {
+            if row.get(4)? {
                 plan.retry.push(path.into());
             }
         } else {

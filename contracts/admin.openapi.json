@@ -134,7 +134,7 @@
     "/api/list_candidates": {
       "post": {
         "operationId": "list_candidates",
-        "summary": "Call list_bad_answers first. Finds candidate documents for one unresolved entry using AI and the same search as the reader.",
+        "summary": "Call list_bad_answers first. Finds candidate documents for one unresolved entry with the same search as the reader.",
         "x-mcp": { "readOnlyHint": true, "destructiveHint": false },
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ListCandidatesInput" } } } },
         "responses": {
@@ -213,7 +213,7 @@
           "added_count": { "type": "integer", "minimum": 0, "description": "Total when added contains only the first paths of a large listing." },
           "skipped_folders": { "type": "integer", "minimum": 0, "description": "Inaccessible subfolders whose previous records were kept." },
           "changed": { "type": "array", "items": { "type": "string" } },
-          "retry": { "type": "array", "items": { "type": "string" }, "description": "Files to read again although they did not change: unread handover files, and errors due for their second reading." },
+          "retry": { "type": "array", "items": { "type": "string" }, "description": "Files to read again although they did not change: errors due for their second reading." },
           "moved": {
             "type": "array",
             "items": {

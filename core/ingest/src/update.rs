@@ -214,12 +214,6 @@ impl Job<'_> {
         let tx = db.transaction()?;
         let new = walk::projects(&tx, &scan)?;
         eprintln!("new projects without cards: {new}");
-        for path in plan.adopt {
-            ensure!(!*self.gate.lock().unwrap(), "stopped");
-            let e = &scan.files[&path];
-            tx.prepare_cached("UPDATE file SET size_bytes=?,modified_at=? WHERE path=?")?
-                .execute(params![e.size, e.modified, path])?;
-        }
         let mut bits = index::Bits::default();
         let edits = plan.removed.len() + plan.moved.len();
         for path in plan.removed {
