@@ -33,9 +33,8 @@ Use [the keeper messages](../contracts/core.schema.json) on standard input and o
 `KNOWTHINGS_EXTRACT` to the absolute path to the Node entry point when starting elsewhere.
 The build folder and publication folder must be separate from the folders being scanned.
 Use a separate build folder per archive.
-An optional `knowthings-v1.sqlite` seeds the first update. Keep `working.sqlite` and
-`cache.sqlite` together between runs. A preview leaves them alone. Diagnostics on standard
-error include the count of new projects without cards. See [the update rules](../docs/SPEC.md#taking-the-database).
+Keep `working.sqlite` and `cache.sqlite` together between runs. A preview leaves them alone.
+Diagnostics on standard error include the count of new projects without cards. See [the update rules](../docs/SPEC.md#taking-the-database).
 
 The keeper refuses a `working.sqlite` of [another layout](../docs/SPEC.md#changing-the-layout).
 

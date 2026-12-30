@@ -32,23 +32,13 @@ pub(crate) const TEXT: &str = "SELECT group_concat(p.text,'' ORDER BY start_byte
 
 pub fn open(build: &Path, preview: bool) -> Result<Connection> {
     let path = build.join("working.sqlite");
-    let seed = build.join("knowthings-v1.sqlite");
     let cache = build.join("cache.sqlite");
-    if !preview && !path.try_exists()? && seed.try_exists()? {
-        let mut temp = tempfile::NamedTempFile::new_in(build)?;
-        std::io::copy(&mut std::fs::File::open(&seed)?, &mut temp)?;
-        temp.as_file().sync_all()?;
-        temp.persist_noclobber(&path)?;
-    }
-    let mut db = if preview {
-        let source = if path.try_exists()? { &path } else { &seed };
-        if source.try_exists()? {
-            Connection::open_with_flags(source, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?
-        } else {
-            Connection::open_in_memory()?
-        }
-    } else {
+    let mut db = if !preview {
         Connection::open(&path)?
+    } else if path.try_exists()? {
+        Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?
+    } else {
+        Connection::open_in_memory()?
     };
     if !db.table_exists(None, "file")? {
         let tx = db.transaction()?;
@@ -71,7 +61,7 @@ pub fn open(build: &Path, preview: bool) -> Result<Connection> {
     Ok(db)
 }
 
-// A seed, or a database whose cache is gone, has no lookups yet. Compute them once.
+// A database whose cache is gone has no lookups. Compute them once.
 fn content_keys(db: &mut Connection) -> Result<()> {
     let tx = db.transaction()?;
     for (table, texts) in [
@@ -99,7 +89,7 @@ pub fn copy_key(text: &str) -> [u8; 32] {
     Sha256::digest(text.split_whitespace().collect::<Vec<_>>().join(" ")).into()
 }
 
-// The seed lacks fingerprints. Compute normalized text keys just once, locally.
+// A database whose cache is gone has no normalized text keys. Compute them just once, locally.
 pub fn groups(db: &mut Connection, gate: &Mutex<bool>) -> Result<()> {
     let tx = db.transaction()?;
     let mut docs = tx.prepare(
