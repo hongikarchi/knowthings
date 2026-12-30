@@ -57,12 +57,9 @@ export const noSpace = {
 };
 export const notFound = { code: 'not_found', message: '요청한 항목을 찾을 수 없습니다.' };
 
-/**
- * Whether the office's folder is in reach. Until the first parts are published it has the pointer
- * that readers before them follow.
- */
+/** Whether the office's folder is in reach and holds published parts. */
 export const published = (folder: string) =>
-  Promise.any([partsPointer, 'current.json'].map((name) => access(join(folder, name)))).then(
+  access(join(folder, partsPointer)).then(
     () => true,
     () => false,
   );
