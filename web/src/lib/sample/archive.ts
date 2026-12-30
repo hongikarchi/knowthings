@@ -1,6 +1,6 @@
 // A made-up archive: no project, person, file or sentence here is the office's (AGENTS.md, "The repository is
 // public"). Both programs' samples read it.
-import { byteLength, cutBytes } from '../bytes';
+import { byteLength } from '../bytes';
 import type {
   ArchiveDocument,
   ArchiveFile,
@@ -364,8 +364,6 @@ export async function getDocument(input: GetDocumentInput): Promise<ArchiveDocum
     fail('not_found', '답변에 사용한 자료를 찾을 수 없습니다.');
   const d = documentOf(input.doc_id);
   const bytes = byteLength(d.text);
-  const start = input.start_byte ?? 0;
-  const end = Math.min(input.end_byte ?? bytes, bytes);
   return {
     ...reference(d),
     database_version: VERSION,
@@ -375,10 +373,10 @@ export async function getDocument(input: GetDocumentInput): Promise<ArchiveDocum
     byte_count: bytes,
     copies: [],
     versions: [],
-    start_byte: start,
-    end_byte: end,
+    start_byte: 0,
+    end_byte: bytes,
     more: false,
-    text: cutBytes(d.text, start, end - start)[1],
+    text: d.text,
   };
 }
 

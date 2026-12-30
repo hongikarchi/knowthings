@@ -99,7 +99,6 @@ test('the reader sample answers as the contract says', async () => {
   expect(next.files[0]!.file_id).not.toBe(page.files[0]!.file_id);
   expect(next.next_cursor).toBeNull();
   fits(file, 'update_answer', await sampleReader.update_answer({ question_id, rating: 'good' }));
-  fits(file, 'search_documents', await sampleReader.search_documents({ question }));
   fits(
     file,
     'get_document',

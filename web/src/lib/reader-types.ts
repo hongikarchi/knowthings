@@ -47,11 +47,6 @@ export interface Card {
   doc_ids: number[];
 }
 
-export interface SearchDocumentsInput {
-  question: string;
-  extra_terms?: string[];
-}
-
 export interface SearchDocumentsOutput {
   database_version: string;
   read_up_to: string;
@@ -66,8 +61,6 @@ export interface SearchDocumentsOutput {
 export interface GetDocumentInput {
   database_version?: string;
   doc_id: number;
-  start_byte?: number;
-  end_byte?: number;
 }
 
 export interface ArchiveDocument extends DocumentRef {
@@ -240,7 +233,6 @@ export interface Connection {
 
 /** The window receives progress lines through callbacks and the terminal result through the promise. */
 export interface ReaderApi {
-  search_documents(input: SearchDocumentsInput): Promise<SearchDocumentsOutput>;
   get_document(input: GetDocumentInput): Promise<ArchiveDocument>;
   list_projects(input: { text?: string }): Promise<{ projects: ProjectFacts[] }>;
   get_project(input: { project_id: number }): Promise<Project>;

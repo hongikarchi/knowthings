@@ -25,7 +25,7 @@ const DevSwitch = import.meta.env.DEV
 
 const places = ['ask', 'projects', 'questions', 'settings'];
 
-/** The reader: its menu, and what must outlive a change of screen: the conversation and the open document. */
+/** The reader: its menu, and what must outlive a change of screen, such as the conversation. */
 export function ReaderApp() {
   const [place = 'ask', id] = useRoute();
   const [shell, setShell] = useState<ShellState | null>(null);

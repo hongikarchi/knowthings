@@ -1,9 +1,9 @@
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { request } from 'node:http';
 import { json } from 'node:stream/consumers';
-import { coreFailed, notFound, reader } from './contracts.ts';
+import { admin, coreFailed, notFound, reader } from './contracts.ts';
 import { http } from './http.ts';
 
 const file = {
@@ -92,23 +92,22 @@ const examples: Record<string, [object, object]> = {
   get_connection: [{}, { ai_program: null, file_server: false }],
 };
 
-test('MCP exposes only marked reader operations and passes inputs, results and errors through', async (t) => {
-  const calls: unknown[] = [];
-  const server = http('reader', '.', async (op, input) => {
-    calls.push([op, input]);
-    if (input.doc_id === 99) throw notFound;
-    if (input.doc_id === 98) throw new Error('internal detail');
-    return examples[op][1];
-  }).listen(0, '127.0.0.1');
-  await once(server, 'listening');
+/** A program's server on a free port, and what its MCP endpoint answers. */
+async function mcp(
+  t: TestContext,
+  program: 'reader' | 'admin',
+  handle: Parameters<typeof http>[2],
+) {
+  const server = http(program, '.', handle).listen(0, '127.0.0.1');
   t.after(() => {
     server.close();
   });
+  await once(server, 'listening');
   const address = server.address();
   assert.ok(address && typeof address === 'object');
   const endpoint = 'http://127.0.0.1:' + address.port + '/mcp';
-  const origin = reader.servers[0].url;
-  async function rpc(method: string, params: { name?: string; arguments?: object }, from?: string) {
+  const { host } = new URL({ reader, admin }[program].servers[0].url);
+  return async (method: string, params: { name?: string; arguments?: object }, from?: string) => {
     const version = '2026-07-28';
     const _meta = {
       'io.modelcontextprotocol/protocolVersion': version,
@@ -118,7 +117,7 @@ test('MCP exposes only marked reader operations and passes inputs, results and e
     const req = request(endpoint, {
       method: 'POST',
       headers: {
-        Host: new URL(origin).host,
+        Host: host,
         'Content-Type': 'application/json',
         Accept: 'application/json, text/event-stream',
         'MCP-Protocol-Version': version,
@@ -130,7 +129,18 @@ test('MCP exposes only marked reader operations and passes inputs, results and e
     req.end(JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: { ...params, _meta } }));
     const [res] = await once(req, 'response');
     return { status: res.statusCode, body: (await json(res)) as any };
-  }
+  };
+}
+
+test('MCP exposes only marked reader operations and passes inputs, results and errors through', async (t) => {
+  const calls: unknown[] = [];
+  const rpc = await mcp(t, 'reader', async (op, input) => {
+    calls.push([op, input]);
+    if (input.doc_id === 99) throw notFound;
+    if (input.doc_id === 98) throw new Error('internal detail');
+    return examples[op][1];
+  });
+  const origin = reader.servers[0].url;
   assert.equal((await rpc('tools/list', {}, 'https://other.example')).status, 403);
   const { tools } = (await rpc('tools/list', {}, origin)).body.result;
   const marked = Object.values(reader.paths).flatMap(({ post }: any) =>
@@ -160,4 +170,16 @@ test('MCP exposes only marked reader operations and passes inputs, results and e
   await call('get_settings', {});
   await call('list_project_files', { project_id: 3, limit: 201 });
   assert.deepEqual(calls, []);
+});
+
+test('MCP exposes exactly the keeper tools with their contract hints', async (t) => {
+  const rpc = await mcp(t, 'admin', async () => ({}));
+  const { tools } = (await rpc('tools/list', {})).body.result;
+  const marked = Object.values(admin.paths).flatMap(({ post }: any) =>
+    post['x-mcp'] ? [[post.operationId, post['x-mcp']]] : [],
+  );
+  assert.deepEqual(
+    Object.fromEntries(tools.map((tool: any) => [tool.name, tool.annotations])),
+    Object.fromEntries(marked),
+  );
 });

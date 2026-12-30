@@ -1,6 +1,6 @@
 # ADR-003 Code does the search; AI writes the answer
 
-Status: accepted, 2026-12-15.
+Status: accepted, 2026-12-15. [ADR-012](ADR-012-passage-pick.md) replaced "one call per question": the AI may ask once for more passages.
 
 ## Context
 

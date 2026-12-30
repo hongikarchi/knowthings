@@ -22,7 +22,7 @@ $env:KNOWTHINGS_BUILD = (Resolve-Path .\data\build).Path
 npm.cmd --prefix server start
 ```
 
-[알것 열기](http://127.0.0.1:47190). 처음에는 **자료 받기**를 눌러 이름과 [parts-1.json](../contracts/parts.schema.json)이 있는 자료 폴더의 전체 경로를 입력하세요. 이 폴더에는 질문 기록을 쓸 수 있어야 합니다. 종료할 때는 실행한 PowerShell에서 Ctrl+C를 누르세요.
+[알것 열기](http://127.0.0.1:47190). 처음에는 이름과 [parts-1.json](../contracts/parts.schema.json)이 있는 자료 폴더의 전체 경로를 입력하고 **시작하기**를 누르세요. 이 폴더에는 질문 기록을 쓸 수 있어야 합니다. 종료할 때는 실행한 PowerShell에서 Ctrl+C를 누르세요.
 
 의미 모델은 자료 폴더에 없습니다. `parts-1.json`에 적힌 이름의 파일을 받을 수 있는 웹 주소를 시작 전에 `KNOWTHINGS_MODEL_ADDRESS`에 지정하세요(파일 이름은 빼고 적습니다). 모델이 없으면 질문의 낱말로만 찾습니다.
 

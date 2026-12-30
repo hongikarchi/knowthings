@@ -46,7 +46,7 @@ async function read(kind: string, data: Buffer, depth: number, save: Progress): 
     throw new Error()
   }
   const { metadata, blocks } = result
-  const date = (metadata?.createdAt ?? metadata?.modifiedAt)?.match(/^\d{4}-\d\d-\d\d/)?.[0] ?? null
+  const date = dateOf(metadata)
   const flags = flagsOf(result)
 
   const documents: Document[] = []
@@ -68,6 +68,9 @@ async function read(kind: string, data: Buffer, depth: number, save: Progress): 
   }
   return { date, documents }
 }
+
+const dateOf = (metadata: ParseSuccess['metadata']) =>
+  (metadata?.createdAt ?? metadata?.modifiedAt)?.match(/^\d{4}-\d\d-\d\d/)?.[0] ?? null
 
 function flagsOf({ warnings = [] }: ParseSuccess) {
   const flags: string[] = []
@@ -108,7 +111,7 @@ async function readPdf(data: Buffer, save: Progress): Promise<Content> {
       break
     }
     if (!source) total = result.pageCount ?? total
-    date ??= (result.metadata?.createdAt ?? result.metadata?.modifiedAt)?.match(/^\d{4}-\d\d-\d\d/)?.[0] ?? null
+    date ??= dateOf(result.metadata)
     const chunk = { ...doc, pages: 1, text: result.markdown.trim(), flags: flagsOf(result) }
     addPage(doc, chunk)
     save({ date, documents: [chunk] }, true)

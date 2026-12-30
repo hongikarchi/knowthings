@@ -1,5 +1,4 @@
-// Checks made-up entries against contracts/question-log.schema.json. No dependency: a small
-// validator covers the JSON Schema keywords the contracts use. Run: node --test "tests/*.test.mjs"
+// Checks made-up entries against contracts/question-log.schema.json.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { check, files } from './schema.mjs';

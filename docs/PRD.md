@@ -6,7 +6,7 @@ A line that names a technology, a screen, a connection method, or how a feature 
 
 ## Why
 
-- Lifethings keeps the records of its projects in a shared archive: about 130,000 files in about 500 projects (minutes, contracts, proposals, reports, correspondence). What the office decided, charged, proposed or learned on a past project is in there, and the budgets and schedules of projects are in a spreadsheet the office shares; but they can only be reached by browsing folders and sheets or by asking a person who remembers.
+- Lifethings keeps the records of its projects in a shared archive: about 2.2 million files in about 500 projects, about half a million of them with text (minutes, contracts, proposals, reports, correspondence, drawings). What the office decided, charged, proposed or learned on a past project is in there, and the budgets and schedules of projects are in a spreadsheet the office shares; but they can only be reached by browsing folders and sheets or by asking a person who remembers.
 - The first 알것 showed that staff want to ask the archive a question and get an answer that points to its source. It is replaced, not repaired, for three reasons:
   - one question is slow and can cost up to about 1.8 US dollars;
   - it is hard for anyone but its builder to install, repair or change;

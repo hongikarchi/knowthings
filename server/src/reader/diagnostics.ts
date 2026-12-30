@@ -1,10 +1,10 @@
-import { execFile } from 'node:child_process';
 import { mkdirSync, statfsSync } from 'node:fs';
 import { cpus, release, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { reader, schema } from '../shared/contracts.ts';
 import { daily, pc, rows } from '../shared/daily.ts';
 import type { Handler } from '../shared/http.ts';
+import { powershell } from '../shared/open.ts';
 import { programs } from './connection.ts';
 
 const valid = schema('diagnostics.schema.json');
@@ -32,21 +32,14 @@ function frames(error: unknown) {
   });
 }
 
-function graphics() {
-  return new Promise<string[]>((resolve) =>
-    execFile(
-      'powershell.exe',
-      [
-        '-NoProfile',
-        '-NonInteractive',
-        '-Command',
-        '[Console]::OutputEncoding=[Text.Encoding]::UTF8; (Get-CimInstance Win32_VideoController).Name',
-      ],
-      { windowsHide: true, timeout: 10000 },
-      (error, out) => resolve(error ? [] : out.trim().split(/\r?\n/).filter(Boolean)),
-    ),
+const graphics = () =>
+  powershell(
+    '[Console]::OutputEncoding=[Text.Encoding]::UTF8; (Get-CimInstance Win32_VideoController).Name',
+    { timeout: 10000 },
+  ).then(
+    (out) => out.split(/\r?\n/).filter(Boolean),
+    () => [],
   );
-}
 
 export function diagnostics(home: string, folder: () => string | Promise<string>) {
   const local = join(home, 'diagnostics');
