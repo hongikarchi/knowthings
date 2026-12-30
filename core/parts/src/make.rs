@@ -14,15 +14,16 @@ use anyhow::{Context, Result, bail, ensure};
 use common::layout::each_length;
 use common::lists::Lists;
 use common::model::DIMS;
+use common::vectors::to_bytes;
 use rayon::prelude::*;
 use serde::Serialize;
 use tempfile::NamedTempFile;
 
 use crate::bytes::{u16s, u32s};
-use crate::codes::{Code, HALF, code, unit, vector};
-use crate::first::{self, CENTRE, Documents, First};
+use crate::codes::{Code, FACTORS, HALF, code, split, unit, vector};
+use crate::first::{self, Documents, First};
 use crate::folder::{Folder, Writer};
-use crate::groups::{Centres, section, train};
+use crate::groups::{self, Centres, train};
 use crate::source::Source;
 use crate::version::{Block, Hash, Head, MadeBy, Packing, Part, Section, Version, hash};
 use crate::words::{self, Layer};
@@ -137,10 +138,8 @@ impl Base {
 /// The part `first` of a version in the publication folder.
 pub fn read_first(folder: &Folder, version: &Version) -> Result<First> {
     let part = version.part("first")?;
-    let sections = &version.head.parts[part].sections;
     First::read(&version.head, |name| {
-        let section = sections.iter().find(|s| s.name == name).with_context(|| format!("no section {name}"))?;
-        let blocks = section.block as usize..section.block as usize + section.bytes.div_ceil(first::BLOCK as u64) as usize;
+        let blocks = first::blocks(&version.head.parts[part], name)?;
         Ok(blocks.map(|b| folder.block(version, part, b)).collect::<Result<Vec<_>>>()?.concat())
     })
 }
@@ -244,7 +243,7 @@ impl Codes {
     fn group(&self, members: impl Iterator<Item = (u32, usize)> + Clone) -> Vec<u8> {
         let mut out = (members.clone().count() as u32).to_le_bytes().to_vec();
         members.clone().for_each(|(number, _)| out.extend(number.to_le_bytes()));
-        for (all, size) in [(&self.high, HALF), (&self.low, HALF), (&self.scale, 4)] {
+        for (all, size) in [(&self.high, HALF), (&self.low, HALF), (&self.scale, FACTORS)] {
             members.clone().for_each(|(_, i)| out.extend(&all[i * size..(i + 1) * size]));
         }
         out
@@ -369,7 +368,6 @@ pub fn publish(database: &Path, folder: &Path, model: &ModelFile, settings: &Set
     let known: HashSet<Hash> = base.iter().flat_map(|b| &b.version.blocks).map(|b| b.hash).collect();
     let kept = (0..version.head.parts.len()).filter(|&p| version.head.parts[p].kept).flat_map(|p| version.of(p));
     let to_receive = kept.filter(|b| !known.contains(&b.hash)).map(|b| b.length as u64).sum();
-    maker.writer.end_pack()?;
     let written = maker.writer.written;
     let name = maker.writer.publish(&version, model)?;
     step("published");
@@ -507,8 +505,9 @@ impl Maker<'_> {
                 let sample = source.values("passage_vector", "vector", &some, |_, v| Ok(checked(v)?.to_vec()))?;
                 let mut mean = vec![0f32; DIMS];
                 sample.iter().for_each(|v| mean.iter_mut().zip(unit(v)).for_each(|(m, x)| *m += x / sample.len() as f32));
-                let centres = section(&train(&sample, settings.groups.min(sample.len())), &mean);
-                (mean, centres)
+                let mut centres = Codes::default();
+                train(&sample, settings.groups.min(sample.len())).iter().for_each(|c| centres.push(&code(&to_bytes(c), &mean)));
+                (mean, [centres.high, centres.low, centres.scale].concat())
             }
         };
         let codes = Codes::read(source, &new, &mean, || self.writer.go())?;
@@ -523,17 +522,16 @@ impl Maker<'_> {
             let part = base.version.part("groups")?;
             let (mut blocks, mut bytes) = (base.version.of(part).to_vec(), base.version.head.parts[part].bytes);
             let last = self.folder.block(&base.version, part, blocks.len() - 1)?;
-            let loose = u32s(&last[..4]).next().unwrap() as usize;
-            if loose + new.len() <= settings.loose {
+            let (loose, loose_codes) = groups::read(&last)?;
+            if loose.len() / 4 + new.len() <= settings.loose {
                 // The passages of the last group, then the new ones.
-                let mut all = Codes::default();
-                let (numbers, rest) = last[4..].split_at(4 * loose);
-                let (high, rest) = rest.split_at(HALF * loose);
-                let (low, scale) = rest.split_at(HALF * loose);
-                all.high = [high, &codes.high].concat();
-                all.low = [low, &codes.low].concat();
-                all.scale = [scale, &codes.scale].concat();
-                let numbers: Vec<u32> = u32s(numbers).chain(members(0..new.len()).map(|m| m.0)).collect();
+                let (high, low, scale) = split(loose_codes);
+                let all = Codes {
+                    high: [high, &codes.high].concat(),
+                    low: [low, &codes.low].concat(),
+                    scale: [scale, &codes.scale].concat(),
+                };
+                let numbers: Vec<u32> = u32s(loose).chain(members(0..new.len()).map(|m| m.0)).collect();
                 let block = all.group(numbers.iter().copied().zip(0..));
                 bytes += (block.len() - last.len()) as u64;
                 blocks.pop();
@@ -549,8 +547,7 @@ impl Maker<'_> {
         all.par_sort_unstable();
         let ids: Vec<i64> = all.iter().map(|a| a.1).collect();
         let codes = if self.base.is_some() { Codes::read(source, &ids, &mean, || self.writer.go())? } else { codes };
-        let (high, rest) = centres.split_at(centres.len() / CENTRE * HALF);
-        let (low, scale) = rest.split_at(high.len());
+        let (high, low, scale) = split(&centres);
         let factors: Vec<u16> = u16s(scale).skip(1).step_by(2).collect();
         let vectors: Vec<[f32; DIMS]> = high.chunks(HALF).zip(low.chunks(HALF)).zip(&factors).map(|((h, l), f)| vector(h, l, *f, &mean)).collect();
         let table = Centres::new(&vectors);

@@ -608,6 +608,11 @@ impl View {
         wanted.iter().map(cut).collect()
     }
 
+    /// All blocks of a part.
+    pub fn whole(&self, part: usize) -> Result<Vec<Data<'_>>> {
+        self.get(&(0..self.version().of(part).len()).map(|b| (part, b)).collect::<Vec<_>>())
+    }
+
     pub fn bytes(&self, part: usize, bytes: Range<u64>) -> Result<Vec<u8>> {
         Ok(self.ranges(&[(part, bytes)])?.remove(0))
     }

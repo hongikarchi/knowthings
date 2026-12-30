@@ -1,19 +1,19 @@
 //! The part `first`: what the search keeps in memory, but for the vectors.
 
+use std::ops::Range;
+
 use anyhow::{Context, Result, ensure};
 use common::lists::Lists;
 use common::model::DIMS;
 
 use crate::bytes::{Reader, put, put_signed, u16s, u32s};
-use crate::codes::HALF;
-use crate::version::Head;
+use crate::codes::CODE;
+use crate::version::{Head, Part};
 
 /// A section starts on a new block of this size.
 pub const BLOCK: usize = 262_144;
 /// Passages per piece of `words`.
 const PIECE: usize = 131_072;
-/// Bytes of a centre: both halves and f1 and f2.
-pub const CENTRE: usize = 2 * HALF + 4;
 
 #[derive(Default, Debug, PartialEq, Clone)]
 pub struct Documents {
@@ -38,7 +38,7 @@ pub struct First {
     pub documents: Documents,
     pub names_words: Vec<u32>,
     pub mean: Vec<f32>,
-    /// All high halves, all low halves, then f1 and f2 of each.
+    /// Their codes, as `codes::split` takes them.
     pub centres: Vec<u8>,
     /// The first passage of each block of `text`.
     pub text_blocks: Vec<u32>,
@@ -132,7 +132,7 @@ impl First {
 
         let mean: Vec<f32> = section("mean")?.as_chunks().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
         let centres = section("centres")?;
-        ensure!(mean.len() == DIMS && centres.len() % CENTRE == 0, "bad part first");
+        ensure!(mean.len() == DIMS && centres.len() % CODE == 0, "bad part first");
         let dictionaries = head.parts.iter().filter(|p| p.name.contains("dictionary-"));
         Ok(First {
             words: words.collect(),
@@ -146,17 +146,21 @@ impl First {
         })
     }
 
+    /// The passages of a document, in order.
+    pub fn passages(&self, document: u32) -> &[u32] {
+        self.texts.row(self.documents.text[document as usize] as usize)
+    }
+
     pub fn dictionary(&self, name: &str) -> Result<&[u8]> {
         Ok(&self.dictionaries.iter().find(|(n, _)| n == name).with_context(|| format!("no section {name}"))?.1)
     }
+}
 
-    /// High halves, low halves, and f1 and f2 of the centres.
-    pub fn centres(&self) -> (&[u8], &[u8], &[u8]) {
-        let n = self.centres.len() / CENTRE;
-        let (high, rest) = self.centres.split_at(n * HALF);
-        let (low, scale) = rest.split_at(n * HALF);
-        (high, low, scale)
-    }
+/// The blocks of the part `first` that hold a section.
+pub fn blocks(part: &Part, name: &str) -> Result<Range<usize>> {
+    let section = part.sections.iter().find(|s| s.name == name).with_context(|| format!("no section {name}"))?;
+    let from = section.block as usize;
+    Ok(from..from + section.bytes.div_ceil(BLOCK as u64) as usize)
 }
 
 #[cfg(test)]
@@ -187,7 +191,7 @@ mod tests {
             documents,
             names_words: (0..9).map(|i| i * 100).collect(),
             mean: (0..DIMS).map(|i| i as f32 / 3.0).collect(),
-            centres: (0..3 * CENTRE).map(|i| i as u8).collect(),
+            centres: (0..3 * CODE).map(|i| i as u8).collect(),
             text_blocks: vec![0, 4],
             dictionaries: vec![("names-dictionary-0".into(), vec![1, 2])],
         };
@@ -200,7 +204,7 @@ mod tests {
         assert_eq!((&again.words, &again.documents, &again.names_words), (&first.words, &first.documents, &first.names_words));
         assert_eq!((&again.mean, &again.centres, &again.text_blocks), (&first.mean, &first.centres, &first.text_blocks));
         assert!((0..4).all(|t| again.texts.row(t) == first.texts.row(t)) && again.dictionaries == first.dictionaries);
-        assert_eq!(again.centres().2, &first.centres[3 * 256..]);
+        assert_eq!(crate::codes::split(&again.centres).2, &first.centres[3 * 256..]);
         Ok(())
     }
 }

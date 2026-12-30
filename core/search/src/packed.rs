@@ -6,8 +6,9 @@ use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result};
 use parts::bytes::{u16s, u32s};
-use parts::codes::{self, HALF, Question, keep_nearest};
+use parts::codes::{self, FACTORS, HALF, Question, keep_nearest, split};
 use parts::first::{self, First};
+use parts::groups;
 use parts::pages::Catalogue;
 use parts::store::{Adopted, View};
 use parts::version::Head;
@@ -18,8 +19,6 @@ use rusqlite::{Connection, OptionalExtension};
 use crate::settings::Settings;
 use crate::store::{Found, Name, Nearest, Outline, Project, Store, Word};
 
-/// Bytes of f1 and f2 of a passage.
-const SCALE: usize = 4;
 /// Questions to the catalogue at the same time. While it arrives, each waits for the file server
 /// several times, so their number does not follow the processor's.
 const ASKED_AT_ONCE: usize = 16;
@@ -53,12 +52,9 @@ impl Packed {
     pub fn open(view: View) -> Result<Packed> {
         let version = view.version();
         let part = version.part("first")?;
-        let blocks = view.get(&(0..version.of(part).len()).map(|b| (part, b)).collect::<Vec<_>>())?;
+        let blocks = view.whole(part)?;
         let first = First::read(&version.head, |name| {
-            let sections = &version.head.parts[part].sections;
-            let section = sections.iter().find(|s| s.name == name).with_context(|| format!("no section {name}"))?;
-            let from = section.block as usize;
-            Ok(blocks[from..from + section.bytes.div_ceil(first::BLOCK as u64) as usize].iter().flat_map(|b| b.iter().copied()).collect())
+            Ok(blocks[first::blocks(&version.head.parts[part], name)?].iter().flat_map(|b| b.iter().copied()).collect())
         })?;
         let layers = |kind: &str| -> Result<Vec<Layer>> {
             let layer = |(k, from): (u32, u32)| {
@@ -96,9 +92,8 @@ impl Packed {
         self.ask(|db| db.prepare_cached(sql)?.query_row([doc_id], |r| r.get(0)).optional()?.context("not_found"))
     }
 
-    /// The passages of a document in order.
     pub fn passages(&self, document: u32) -> &[u32] {
-        self.first.texts.row(self.first.documents.text[document as usize] as usize)
+        self.first.passages(document)
     }
 
     /// The whole text of a document.
@@ -133,15 +128,11 @@ impl Packed {
         self.asking.install(|| all.par_iter().map(&ask).collect())
     }
 
-    fn blocks(&self, part: usize) -> Result<Vec<parts::store::Data<'_>>> {
-        self.view.get(&(0..self.view.version().of(part).len()).map(|b| (part, b)).collect::<Vec<_>>())
-    }
-
     /// The nearness of some passages, by both bits when this PC holds the low ones.
     fn nearness(&self, question: &Question, passages: &[u32]) -> Result<Vec<f64>> {
         let version = self.view.version();
         let (high, scale, low) = (version.part("high")?, version.part("scale")?, version.part("low")?);
-        let mut sizes = vec![(high, HALF), (scale, SCALE)];
+        let mut sizes = vec![(high, HALF), (scale, FACTORS)];
         if self.view.holds(low) {
             sizes.push((low, HALF));
         }
@@ -168,23 +159,19 @@ impl Packed {
     /// The nearest passages of the groups that are nearest to the question, and of the group that
     /// holds what was added since the groups were made.
     fn in_groups(&self, question: &Question, places: &[u32], settings: &Settings) -> Result<Nearest> {
-        let (high, low, scale) = self.first.centres();
-        let both = |high: &[u8], low: &[u8], scale: &[u8], i: usize| {
-            let f2 = u16::from_le_bytes([scale[i * SCALE + 2], scale[i * SCALE + 3]]);
-            question.by_both(&high[i * HALF..][..HALF], &low[i * HALF..][..HALF], f2)
+        let both = |codes: &[u8]| -> Vec<f32> {
+            let (high, low, scale) = split(codes);
+            let halves = high.chunks(HALF).zip(low.chunks(HALF));
+            halves.zip(scale.chunks(FACTORS)).map(|((h, l), f)| question.by_both(h, l, u16::from_le_bytes([f[2], f[3]]))).collect()
         };
-        let count = scale.len() / SCALE;
-        let mut centres: Vec<(f32, usize)> = (0..count).map(|c| (both(high, low, scale, c), c)).collect();
+        let mut centres: Vec<(f32, usize)> = both(&self.first.centres).into_iter().zip(0..).collect();
+        let added = centres.len();
         keep_nearest(&mut centres, settings.groups_read);
         let part = self.view.version().part("groups")?;
-        let groups = self.view.get(&centres.iter().map(|c| c.1).chain([count]).map(|c| (part, c)).collect::<Vec<_>>())?;
+        let groups = self.view.get(&centres.iter().map(|c| c.1).chain([added]).map(|c| (part, c)).collect::<Vec<_>>())?;
         let known = groups.par_iter().map(|group| {
-            let (n, rest) = group.split_first_chunk().context("bad group")?;
-            let n = u32::from_le_bytes(*n) as usize;
-            let (numbers, rest) = rest.split_at_checked(4 * n).context("bad group")?;
-            let (high, rest) = rest.split_at_checked(HALF * n).context("bad group")?;
-            let (low, scale) = rest.split_at_checked(HALF * n).context("bad group")?;
-            Ok(u32s(numbers).enumerate().map(|(i, p)| (p, both(high, low, scale, i) as f64)).collect::<Vec<_>>())
+            let (numbers, codes) = groups::read(group)?;
+            Ok(u32s(numbers).zip(both(codes)).map(|(p, v)| (p, v as f64)).collect::<Vec<_>>())
         });
         let known: HashMap<u32, f64> = known.collect::<Result<Vec<_>>>()?.into_iter().flatten().collect();
         let mut best: Vec<(f64, u32)> = known.iter().filter(|(p, _)| places[**p as usize] > 0).map(|(p, v)| (*v, *p)).collect();
@@ -250,12 +237,12 @@ impl Store for Packed {
         if !(self.view.holds(high) && self.view.holds(scale)) {
             return self.in_groups(&question, places, settings);
         }
-        let (highs, scales) = (self.blocks(high)?, self.blocks(scale)?);
-        let (high, scale) = (version.head.parts[high].block as usize / HALF, version.head.parts[scale].block as usize / SCALE);
+        let (highs, scales) = (self.view.whole(high)?, self.view.whole(scale)?);
+        let (high, scale) = (version.head.parts[high].block as usize / HALF, version.head.parts[scale].block as usize / FACTORS);
         let none = || codes::Nearest::new(settings.high_candidates);
         let scan = |mut near: codes::Nearest, (b, codes): (usize, &parts::store::Data)| {
             let first = b * high;
-            question.by_high(codes, &scales[first / scale][first % scale * SCALE..], |i, v| {
+            question.by_high(codes, &scales[first / scale][first % scale * FACTORS..], |i, v| {
                 if places[first + i] > 0 {
                     near.add(v, (first + i) as u32);
                 }

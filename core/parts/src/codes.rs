@@ -4,6 +4,10 @@ use common::model::DIMS;
 
 /// Bytes per passage in `high` and in `low`.
 pub const HALF: usize = DIMS / 8;
+/// Bytes per passage in `scale`: f1 and f2.
+pub const FACTORS: usize = 4;
+/// Bytes of a whole code.
+pub const CODE: usize = 2 * HALF + FACTORS;
 const SCALE: f32 = (1 << 19) as f32;
 
 /// The nearness to the question that a passage's codes give, and its number.
@@ -40,6 +44,14 @@ pub fn code(vector: &[u8], mean: &[f32]) -> Code {
     }
     let factor = |sum: f32| (nn / sum.max(1e-9) * SCALE).min(65535.0) as u16;
     Code { high, low, f1: factor(one), f2: factor(two) }
+}
+
+/// Codes that stand together: all high halves, all low halves, then f1 and f2 of each.
+pub fn split(codes: &[u8]) -> (&[u8], &[u8], &[u8]) {
+    let n = codes.len() / CODE;
+    let (high, rest) = codes.split_at(n * HALF);
+    let (low, scale) = rest.split_at(n * HALF);
+    (high, low, scale)
 }
 
 /// The vector whose product with a question is what `Question::by_both` gives.
@@ -117,7 +129,7 @@ impl Question {
 
     #[inline(always)]
     fn by_high_any(&self, high: &[u8], scale: &[u8], mut take: impl FnMut(usize, f32)) {
-        for (i, (high, scale)) in high.as_chunks::<HALF>().0.iter().zip(scale.as_chunks::<4>().0).enumerate() {
+        for (i, (high, scale)) in high.as_chunks::<HALF>().0.iter().zip(scale.as_chunks::<FACTORS>().0).enumerate() {
             let f1 = u16::from_le_bytes([scale[0], scale[1]]);
             take(i, f1 as f32 / SCALE * (2.0 * self.coarse.sum(high) - self.sum) + self.mean);
         }
