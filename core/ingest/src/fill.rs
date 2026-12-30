@@ -8,7 +8,6 @@ use std::time::Instant;
 use anyhow::{Result, ensure};
 use rusqlite::Connection;
 
-use crate::convert::attach;
 use crate::index::{Bits, bits_of, open, text_key, vectors, without_vector};
 
 /// `build` holds the database, its cache and the model. `other` is only read.
@@ -28,13 +27,21 @@ pub fn fill(build: &Path, other: Option<&Path>) -> Result<()> {
     })
 }
 
+/// Attaches a database as `other`, only to be read.
+fn attach(db: &Connection, path: &Path) -> Result<()> {
+    let path = std::path::absolute(path)?.to_string_lossy().replace('\\', "/");
+    let path = path.replace('%', "%25").replace('?', "%3f").replace('#', "%23");
+    db.execute("ATTACH DATABASE ?1 AS other", [format!("file:///{path}?mode=ro")])?;
+    Ok(())
+}
+
 fn take(db: &mut Connection, other: &Path) -> Result<()> {
     const SAME: [&str; 7] = [
         "layout_version", "model_name", "model_version", "vector_dims", "vector_bytes_method", "vector_bits_method",
         "bits_block_passages",
     ];
     let start = Instant::now();
-    attach(db, "other", other)?;
+    attach(db, other)?;
     let same: usize = db.query_row(
         &format!("SELECT count(*) FROM main.meta JOIN other.meta USING(key,value) WHERE key IN ('{}')", SAME.join("','")),
         [],

@@ -77,7 +77,7 @@ The working database has a layout version, and the packed parts have a form with
 
 The parts reach the office in this order, and so does every later form:
 
-1. The working database is moved to the layout the parts are made from. For layout 2 the converter does it once, without reading the archive again ([core guide](../core/README.md#converting-a-layout-1-database)). The keeper refuses a working database of another layout.
+1. The working database is moved to the layout the parts are made from, once and without reading the archive again. The converter for layout 2 has done its work and is gone. The keeper refuses a working database of another layout.
 2. The keeper publishes the parts behind their pointer. No reader in use follows that one yet.
 3. The reader that knows the form is released.
 

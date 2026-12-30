@@ -251,7 +251,7 @@ fn project(e: &Entry) -> Option<i64> {
     e.project.as_ref().map(|p| stable_id(&format!("project/{p}")))
 }
 
-pub(crate) fn head(text: &str) -> String {
+fn head(text: &str) -> String {
     text.lines().next().unwrap_or_default().chars().take(1500).collect()
 }
 
@@ -274,7 +274,6 @@ pub fn prepare(analyzer: &Analyzer, path: &str, e: &Entry, out: &mut Output) -> 
                 d.pages,
                 d.text,
                 String::new(),
-                false,
             )
         })
         .collect()

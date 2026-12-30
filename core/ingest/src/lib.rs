@@ -1,7 +1,6 @@
 //! The keeper's core: what an update reads, writes and publishes.
 
 pub mod bundle;
-pub mod convert;
 pub mod fill;
 pub mod passages;
 pub mod walk;
@@ -77,12 +76,11 @@ fn name_words(analyzer: &Analyzer, name: &str, folder: &str, head: &str) -> Resu
 fn prepare_doc(
     analyzer: &Analyzer, path: &str, name: &str, folder_field: &str, head: &str, project_id: Option<i64>,
     part: Option<String>, date: Option<String>, prec: Option<&'static str>, kind: String, pages: Option<i64>,
-    text: String, bundle_id: String, known: bool,
+    text: String, bundle_id: String,
 ) -> Result<DocOut> {
     let file_id = stable_id(path);
     let ps = passages::passages(&text);
-    // `known`: another document already brought this text, so its words are not needed again
-    let terms = if known { Vec::new() } else { analyzer.text_terms(&text)? };
+    let terms = analyzer.text_terms(&text)?;
     let mut p_body = vec![Vec::new(); ps.len()];
     let mut p_grams = vec![Vec::new(); ps.len()];
     let mut k = 0;

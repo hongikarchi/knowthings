@@ -263,7 +263,7 @@ fn process_project(bundle_dir: &Path, slug: &str, analyzer: &Analyzer) -> Result
         docs.push(prepare_doc(
             analyzer, &path, &name, d.get("folder").map_or("",String::as_str),
             d.get("head").map_or("",String::as_str), Some(project_id), None, date, prec, ext,
-            d.get("pages").and_then(|v| v.parse().ok()), text, d.get("id").cloned().unwrap_or_default(), false,
+            d.get("pages").and_then(|v| v.parse().ok()), text, d.get("id").cloned().unwrap_or_default(),
         )?);
     }
     Ok(ProjectOut { src, project_id, files, docs })
