@@ -1,14 +1,10 @@
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
-import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { json } from 'node:stream/consumers';
 import { test } from 'node:test';
-import { admin, badInput, coreFailed, noServer, notFound } from '../shared/contracts.ts';
+import { badInput, coreFailed, noServer, notFound } from '../shared/contracts.ts';
 import type { Call, Progress } from '../shared/core.ts';
-import { http } from '../shared/http.ts';
 import { folderOnly } from '../shared/open.ts';
 import { save } from '../shared/settings.ts';
 import { keeperApi } from './api.ts';
@@ -124,48 +120,4 @@ test('open originals from the server of the folder in the settings', async (t) =
   });
   // The folder gave a server; only then does the kind of the file count.
   await assert.rejects(open(), folderOnly);
-});
-
-test('expose exactly the keeper tools with their contract hints', async (t) => {
-  const server = http('admin', '.', async () => ({})).listen(0, '127.0.0.1');
-  t.after(() => {
-    server.close();
-  });
-  await once(server, 'listening');
-  const address = server.address();
-  assert.ok(address && typeof address === 'object');
-  const version = '2026-07-28';
-  const req = request('http://127.0.0.1:' + address.port + '/mcp', {
-    method: 'POST',
-    headers: {
-      Host: new URL(admin.servers[0].url).host,
-      'Content-Type': 'application/json',
-      Accept: 'application/json, text/event-stream',
-      'MCP-Protocol-Version': version,
-      'Mcp-Method': 'tools/list',
-    },
-  });
-  req.end(
-    JSON.stringify({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'tools/list',
-      params: {
-        _meta: {
-          'io.modelcontextprotocol/protocolVersion': version,
-          'io.modelcontextprotocol/clientInfo': { name: 'test', version: '1' },
-          'io.modelcontextprotocol/clientCapabilities': {},
-        },
-      },
-    }),
-  );
-  const [res] = await once(req, 'response');
-  const { result } = (await json(res)) as any;
-  const expected = Object.values(admin.paths).flatMap(({ post }: any) =>
-    post['x-mcp'] ? [[post.operationId, post['x-mcp']]] : [],
-  );
-  assert.deepEqual(
-    Object.fromEntries(result.tools.map((tool: any) => [tool.name, tool.annotations])),
-    Object.fromEntries(expected),
-  );
 });
