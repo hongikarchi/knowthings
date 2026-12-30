@@ -1,8 +1,9 @@
 import { type ChildProcess, execFile, fork } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { on, once } from 'node:events'
+import { extname } from 'node:path'
 import limits from '../../contracts/extract-limits.json' with { type: 'json' }
-import { addPage, type Document, toLine, unread } from './document.ts'
+import { addPage, type Document, isPicture, toLine, unread } from './document.ts'
 
 function drawing(data: Buffer, signal: AbortSignal, progress: () => void) {
   return new Promise<object | false>(resolve => {
@@ -33,7 +34,9 @@ async function request(path: string) {
   let date: string | null = null
   const controller = new AbortController()
   const abort = () => controller.abort()
-  const idle = setTimeout(abort, limits.idleMs)
+  // The recognition of a picture gives no sign before its end.
+  const picture = isPicture(extname(path).slice(1).toLowerCase())
+  const idle = setTimeout(abort, picture ? limits.pictureIdleMs : limits.idleMs)
   const cap = setTimeout(abort, limits.totalMs)
   worker.once('exit', abort)
   try {

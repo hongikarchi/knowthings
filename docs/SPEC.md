@@ -115,6 +115,8 @@ macOS resource forks and the lock files Office leaves beside an open document (`
 
 A file is read as what its name says, with one exception: a file named `pdf` that begins as a PNG is read as a picture. A picture in which character recognition finds no text is `empty`. It is an `error` only when it cannot be opened or the recognition itself fails.
 
+Recognizing one picture can take minutes and shows no progress before it ends, so a picture file may go longer without progress than other files (`contracts/extract-limits.json`). A tif can hold several pages. It is read page by page like a PDF: each page counts as progress, and the pages read before a stall are kept and marked `partial`.
+
 Equal sheet names in one workbook are numbered like equal attachment names in one mail: `A`, `A (2)`.
 
 Drawings saved before Unicode name one Korean code (949) whatever their old fonts hold, and newer drawings converted from them keep the misread text. Read them by what the fonts hold:
