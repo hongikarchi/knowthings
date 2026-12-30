@@ -65,12 +65,11 @@ fn cut(text: &str) -> Vec<(usize, usize)> {
     spans.into_iter().filter(|&(a, b)| a < b && b <= n && !blank(a, b)).collect()
 }
 
-/// A stored passage: its byte range in the text, and the cut's span in characters.
+/// A stored passage: its byte range in the text.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Passage {
     pub start: usize,
     pub end: usize,
-    pub chars: (usize, usize),
 }
 
 /// The passages of a text: the cut's spans, widened to cover the whole text.
@@ -84,8 +83,7 @@ pub fn passages(text: &str) -> Vec<Passage> {
     let blanks = |out: &mut Vec<Passage>, mut start: usize, stop: usize| {
         while start < stop {
             let end = text.floor_char_boundary(stop.min(start + MOST));
-            let char_at = |byte| byte_of.partition_point(|&b| b < byte);
-            out.push(Passage { start, end, chars: (char_at(start), char_at(end)) });
+            out.push(Passage { start, end });
             start = end;
         }
     };
@@ -100,7 +98,7 @@ pub fn passages(text: &str) -> Vec<Passage> {
         }
         let next = spans.get(k + 1).map(|&(na, _)| byte_of[na]).unwrap_or(text.len());
         let end = text.floor_char_boundary(next.min(start + MOST));
-        out.push(Passage { start, end, chars: (a, b) });
+        out.push(Passage { start, end });
         blanks(&mut out, end, next);
     }
     out
@@ -116,7 +114,6 @@ mod tests {
         let p = passages(t);
         assert_eq!(p.len(), 1);
         assert_eq!((p[0].start, p[0].end), (0, t.len()));
-        assert_eq!(p[0].chars, (0, t.chars().count()));
     }
 
     #[test]
@@ -125,7 +122,7 @@ mod tests {
         let t = format!("{line}\n{line}\n{line}\n{line}");
         let p = passages(&t);
         assert_eq!(p.len(), 2);
-        assert_eq!(p[0].chars, (0, 501));
+        assert_eq!(p[0].end, 2 * (line.len() + 1));
         // covers the text with nothing between
         assert_eq!(p[0].end, p[1].start);
         assert_eq!(p[1].end, t.len());
@@ -156,11 +153,6 @@ mod tests {
                     // Every word stays whole, in one passage.
                     let words = |s: &str| s.split_whitespace().map(str::to_owned).collect::<Vec<_>>();
                     assert_eq!(p.iter().flat_map(|p| words(&t[p.start..p.end])).collect::<Vec<_>>(), words(&t));
-                    for p in &p {
-                        let span: String = t.chars().skip(p.chars.0).take(p.chars.1 - p.chars.0).collect();
-                        assert_eq!(t[p.start..p.end].trim(), span.trim());
-                        assert!(t[p.start..p.end].contains(&span));
-                    }
                     if t.len() <= MOST {
                         assert_eq!(p.len(), cut(&t).len().max(1));
                     }
@@ -174,6 +166,6 @@ mod tests {
         let t = format!("{}\n끝", "나".repeat(450));
         let p = passages(&t);
         assert_eq!(p.len(), 1);
-        assert_eq!(p[0].chars, (0, 452));
+        assert_eq!((p[0].start, p[0].end), (0, t.len()));
     }
 }

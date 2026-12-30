@@ -1,6 +1,6 @@
 # ADR-011 The core in Rust builds the database and answers end to end; the reading budget is 30,000 characters
 
-Status: accepted, 2026-12-16 (the user, issue #39).
+Status: accepted, 2026-12-16 (the user, issue #39). The build from the handover corpus is gone since 2026-12-31 (the user, issue #76): the keeper's updates make the database ([ADR-016](ADR-016-keeper-updates.md)).
 
 The share of answering documents named below (62.8%) is from before the passage pick changed: ADR-012 raised it to 81.4%, and ADR-013 says why the document lists stay as they are.
 

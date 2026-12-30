@@ -63,10 +63,8 @@ From `core\`:
 
 ```
 cargo build --release -p harness                       # reader side, CPU only
-cargo build --release -p harness --features gpu --target-dir target-gpu   # builder with DirectML
+cargo build --release -p harness --features gpu --target-dir target-gpu   # with DirectML, for vector-check on the graphics card
 
-harness build <corpus dir> <build>\kiwi <out.sqlite> "import|<vectors.npy>|<order.tsv>"
-harness build <corpus dir> <build>\kiwi <out.sqlite> "model|<model.onnx>|<tokenizer.json>|gpu|32"
 harness ask <data> <build> <claude|codex|both> "<question>"
 harness judge <data> <build> <questions dir> <budget> <none|claude|codex|both> <out.jsonl> [half] [first n]
 harness report <out.jsonl> ...

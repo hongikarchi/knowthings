@@ -17,7 +17,7 @@ use crate::walk::{Entry, extension};
 use crate::{DocOut, doc_id, insert_doc, name_words, prepare_doc};
 
 /// The keeper's lookups by content, beside the working database and never shipped.
-pub const LOCAL_SQL: &str = "
+const LOCAL_SQL: &str = "
     CREATE TABLE IF NOT EXISTS local.fingerprint(file_id INTEGER PRIMARY KEY, hash BLOB);
     CREATE TABLE IF NOT EXISTS local.keys(doc_id INTEGER PRIMARY KEY, copy BLOB, version TEXT);
     CREATE TABLE IF NOT EXISTS local.text_key(text_id INTEGER PRIMARY KEY, hash BLOB NOT NULL UNIQUE);
@@ -273,7 +273,6 @@ pub fn prepare(analyzer: &Analyzer, path: &str, e: &Entry, out: &mut Output) -> 
                 d.kind,
                 d.pages,
                 d.text,
-                String::new(),
             )
         })
         .collect()
@@ -467,7 +466,6 @@ mod tests {
         let words = vec!["word".to_owned(); passages.len()];
         let doc = DocOut {
             doc_id: id,
-            bundle_id: String::new(),
             file_id: id,
             project_id: None,
             part: None,
