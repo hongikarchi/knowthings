@@ -4,7 +4,7 @@ Status: accepted, 2026-12-16 (the user, issue #16): Kiwi through a small binding
 
 ## Context
 
-- The search study (ADR-005) split text with kiwipiepy 0.26.0 and embedded questions with bge-m3 as an 8-bit ONNX file in Python. The product's core is Rust (ADR-006), so both must give the same results there before the first search code (`docs/PLAN.md`, "Before the first code"; issue #16).
+- The search study (ADR-005) split text with kiwipiepy 0.26.0 and embedded questions with bge-m3 as an 8-bit ONNX file in Python. The product's core is Rust (ADR-006), so both must give the same results there before the first search code (issue #16).
 - ADR-006 named the `kiwi-rs` crate "at 0.1" and asked for two checks: the same word parts as kiwipiepy 0.26.0, and the same question vectors from the 8-bit model through ONNX Runtime in Rust.
 
 ## How it was measured

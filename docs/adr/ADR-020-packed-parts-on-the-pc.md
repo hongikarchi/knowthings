@@ -200,4 +200,4 @@ Publishing while a program reads was tried on a Windows share: 11,719 reads of t
 - The server holds the parts and the grouped vectors beside the working database, about 3 GB for a full version.
 - A PC that has finished its copy answers without the office network. One that has not cannot.
 - Decision 5 can come in a second release. Until then the first answer comes after the copy.
-- Before the switch, the harness compares the built search with today's on the same questions, as here. The order of the build is in `docs/PLAN.md`, "Packed parts".
+- Before the switch, the harness compares the built search with today's on the same questions, as here. How a change to the parts is checked is in `docs/PLAN.md`, "Packed parts".

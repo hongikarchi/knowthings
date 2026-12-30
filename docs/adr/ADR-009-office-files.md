@@ -4,7 +4,7 @@ Status: accepted, 2026-12-16 (the user, issue #17). The open points are decided:
 
 ## Context
 
-- ADR-006 chose `kordoc` (Node) for HWP, HWPX, PDF, DOCX, XLSX and the character recognition of scans, and `ACadSharp` (.NET) for the text of DWG, and asked that both be measured on a sample of the office's own files before the extraction code (PLAN, "Before the first code": Office files, Cost of a full build). Issue #17.
+- ADR-006 chose `kordoc` (Node) for HWP, HWPX, PDF, DOCX, XLSX and the character recognition of scans, and `ACadSharp` (.NET) for the text of DWG, and asked that both be measured on a sample of the office's own files before the extraction code. Issue #17.
 - PRD, Not in scope: the text of drawings and of scanned documents is read; photographs, renders and models are listed as not read.
 - The repository is public: this record holds counts, rates and times only. No name, path or text of the archive.
 

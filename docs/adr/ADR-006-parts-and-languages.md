@@ -1,6 +1,6 @@
 # ADR-006 Parts and languages
 
-Status: accepted, 2026-12-16 (the user, issue #6).
+Status: accepted, 2026-12-16 (the user, issue #6). [ADR-015](ADR-015-server-and-core.md) moved the calls to the signed-in AI program from `server/` into `core/`.
 
 ## Context
 
