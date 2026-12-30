@@ -71,7 +71,7 @@ pub fn open(build: &Path, preview: bool) -> Result<Connection> {
     Ok(db)
 }
 
-// A database seeded from a publication has no lookups yet. Compute them once, locally.
+// A seed, or a database whose cache is gone, has no lookups yet. Compute them once.
 fn content_keys(db: &mut Connection) -> Result<()> {
     let tx = db.transaction()?;
     for (table, texts) in [

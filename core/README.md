@@ -85,4 +85,6 @@ because of the bar); the working database then only says which document answers 
 `<part>` (`first`, `scale`), and reads the rest from the folder they are published in.
 
 `judge` appends one JSON line per question and skips questions already in the file, so a run
-that stops can be started again. The Kiwi test runs when `KNOWTHINGS_KIWI_DIR` names the Kiwi folder.
+that stops can be started again. `+more` after the program's name lets the AI ask once for more
+passages, `+retry` searches once more with other words when it finds no answer. `[half]` is
+`judging`, or `tuning` when so given. The Kiwi test runs when `KNOWTHINGS_KIWI_DIR` names the Kiwi folder.

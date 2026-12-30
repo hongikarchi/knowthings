@@ -30,8 +30,8 @@ pub fn make(a: &[String]) -> Result<()> {
 
     let mut before = Model::load(whole, tokenizer, 8, Device::Cpu)?;
     let mut after = Model::load(&small, tokenizer, 8, Device::Cpu)?;
-    let mut questions = crate::judge::judging_questions(Path::new(&a[2]), "tuning")?;
-    questions.extend(crate::judge::judging_questions(Path::new(&a[2]), "judging")?);
+    let mut questions = crate::judge::questions(Path::new(&a[2]), "tuning")?;
+    questions.extend(crate::judge::questions(Path::new(&a[2]), "judging")?);
     let mut same = 0;
     for q in &questions {
         same += usize::from(before.embed(&[&q.q])? == after.embed(&[&q.q])?);

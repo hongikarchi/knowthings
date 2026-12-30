@@ -139,7 +139,7 @@ fn judge_cmd(a: &[String]) -> Result<()> {
     let mut reader = open_reader(&a[0], &a[1])?;
     let gold = judge::Gold::load(&database(&a[0]))?;
     let half = a.get(6).map(String::as_str).unwrap_or("judging");
-    let mut qs = judge::judging_questions(&PathBuf::from(&a[2]), half)?;
+    let mut qs = judge::questions(&PathBuf::from(&a[2]), half)?;
     if let Some(n) = a.get(7) {
         qs.truncate(n.parse()?);
     }
@@ -155,7 +155,7 @@ fn results(a: &[String]) -> Result<()> {
     let reader = open_reader(&a[0], &a[1])?;
     let mut out = std::fs::File::create(&a[3])?;
     for half in ["tuning", "judging"] {
-        for q in judge::judging_questions(&PathBuf::from(&a[2]), half)? {
+        for q in judge::questions(&PathBuf::from(&a[2]), half)? {
             let result = reader.search(&q.q, 2026)?;
             let mut line = serde_json::json!({"qid": q.qid, "result": result});
             // numbers mean something in their own data only
@@ -214,7 +214,7 @@ fn vector_check(a: &[String]) -> Result<()> {
 fn passages_cmd(a: &[String]) -> Result<()> {
     let mut reader = open_reader(&a[0], &a[1])?;
     let gold = judge::Gold::load(&database(&a[0]))?;
-    let qs = judge::judging_questions(&PathBuf::from(&a[2]), "judging")?;
+    let qs = judge::questions(&PathBuf::from(&a[2]), "judging")?;
     judge::passages(&mut reader, &gold, &qs, &PathBuf::from(&a[3]), a[4].parse()?, &PathBuf::from(&a[5]))
 }
 
@@ -222,6 +222,6 @@ fn passages_cmd(a: &[String]) -> Result<()> {
 fn recall_cmd(a: &[String]) -> Result<()> {
     let reader = open_reader(&a[0], &a[1])?;
     let gold = judge::Gold::load(&database(&a[0]))?;
-    let qs = judge::judging_questions(&PathBuf::from(&a[2]), "judging")?;
+    let qs = judge::questions(&PathBuf::from(&a[2]), "judging")?;
     judge::recall(&reader, &gold, &qs, &PathBuf::from(&a[3]))
 }

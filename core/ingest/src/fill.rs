@@ -70,8 +70,7 @@ fn take(db: &mut Connection, other: &Path) -> Result<()> {
         eprintln!("the other database has none of the missing vectors");
         return Ok(());
     }
-    // Written again in the order of their ids: rows put between others leave pages half empty, and
-    // every PC receives this file.
+    // Written again in the order of their ids: rows put between others leave pages half empty.
     tx.execute_batch(
         "CREATE TEMP TABLE whole(passage_id INTEGER PRIMARY KEY, vector BLOB NOT NULL);
         INSERT INTO whole SELECT p.passage_id, coalesce(own.vector, o.vector) FROM main.passage p
