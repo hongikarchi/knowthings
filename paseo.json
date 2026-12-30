@@ -1,5 +1,6 @@
 {
   "worktree": {
+    "setup": "exit 0",
     "teardown": "node -e \"import(require('url').pathToFileURL(require('os').homedir()+'/.claude/skills/paseo-workflow/scripts/worktree-backup.mjs'))\"",
     "teardownTimeoutMs": 300000
   },

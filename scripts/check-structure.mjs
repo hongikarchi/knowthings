@@ -43,7 +43,6 @@ export const ROOT_FILES = [
   'CLAUDE.md',
   'AGENTS.md',
   'SKILLS.md',
-  'SLACK.md',
   'CALENDAR.md',
   'LICENSE',
   'paseo.json',
@@ -246,7 +245,8 @@ export const PART_LANGUAGES = {
 /**
  * The languages a row of the table gives by the kind of work alone: recorded without a reason.
  * Every other one is recorded with what requires it (Python: the library, the host or the
- * study; C++: the library it links).
+ * study; C++: the library it links). TypeScript is given for a screen; outside the browser it
+ * needs its reason too, as a warning, because servers written before that rule stay.
  */
 export const LANGUAGES_BY_KIND = ['typescript', 'rust', 'csharp', 'html'];
 const REASON = {
@@ -254,6 +254,9 @@ const REASON = {
     'Python is chosen only where something requires it, and the record names that thing: the library that has no equal elsewhere, the host that takes only Python, or the study an exploratory analysis is for',
   cpp: 'C++ is chosen only to link an existing C++ library or SDK that has no binding, and the record names it',
 };
+
+/** A part with one of these has a screen, so its TypeScript runs in the browser. */
+const SCREEN_EXT = new Set(['.html', '.tsx', '.jsx', '.vue', '.svelte']);
 
 /** Files smaller than this are not compared: a one-line file can be the same as another by chance. */
 export const DUPLICATE_BYTES = 100;
@@ -573,7 +576,7 @@ export function loadTemplates() {
 /** The rules of one part: the general ones, its languages', its template's, its own. */
 function mergeRules(languages, sources) {
   const rules = {
-    rootFiles: new Set(ROOT_FILES),
+    rootFiles: new Set([...ROOT_FILES, 'SLACK.md']), // Accept existing project files only.
     rootPatterns: [],
     rootFolders: new Set(ROOT_FOLDERS),
     strictRoot: false,
@@ -807,6 +810,18 @@ export function readProject(root) {
       say(
         `\`${part.language}\` without its reason. ${REASON[part.language] ?? 'A language the table does not give for a kind of work is recorded with why it was chosen'}: add "why" to ${entry}.`,
       );
+    if (
+      part.language === 'typescript' &&
+      !part.why &&
+      !part.template &&
+      !all.some((file) => partOf(file) === part && SCREEN_EXT.has(ext(file)))
+    )
+      findings.push({
+        level: 'warning',
+        rule: 'language',
+        path: where,
+        message: `\`typescript\` outside the browser without its reason. A new part there is Rust unless a host or a library requires TypeScript: add "why" with its name to ${entry}. A part from before 2026-12-26 is not rewritten: its "why" says that it is older.`,
+      });
     const marker = PART_LANGUAGES[part.language];
     if (marker && part.languages.length && !part.languages.includes(marker))
       say(
