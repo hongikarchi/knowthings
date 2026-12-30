@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, type ExecFileOptions } from 'node:child_process';
 import { stat } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import type { Call } from './core.ts';
@@ -13,21 +13,21 @@ export const folderOnly = {
   message: '이 종류의 파일은 알것에서 바로 열지 않습니다. 폴더 열기를 눌러 폴더에서 여세요.',
 };
 
-const powershell = ['-NoProfile', '-NonInteractive', '-Command'];
+/** Runs one PowerShell command without a window and gives what it printed. */
+export const powershell = async (command: string, options: ExecFileOptions = {}) =>
+  (
+    await promisify(execFile)(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', command],
+      { ...options, encoding: 'utf8', windowsHide: true },
+    )
+  ).stdout.trim();
 
-async function driveRoot(letter: string) {
-  const { stdout } = await promisify(execFile)(
-    'powershell.exe',
-    [
-      ...powershell,
-      '[Console]::OutputEncoding = [Text.Encoding]::UTF8; (Get-PSDrive -Name ' +
-        letter +
-        ').DisplayRoot',
-    ],
-    { windowsHide: true, timeout: 3000 },
+const driveRoot = (letter: string) =>
+  powershell(
+    `[Console]::OutputEncoding = [Text.Encoding]::UTF8; (Get-PSDrive -Name ${letter}).DisplayRoot`,
+    { timeout: 3000 },
   );
-  return stdout.trim();
-}
 
 export async function publicationUNC(publication: string | undefined, lookup = driveRoot) {
   if (!publication) throw noServer;
@@ -77,13 +77,9 @@ export async function openFile(
   const path = originalPath(unc, document.path, document.file_name, what);
   try {
     if ((await stat(path)).isDirectory() !== (what === 'folder')) throw noServer;
-    await promisify(execFile)(
-      'powershell.exe',
-      [
-        ...powershell,
-        "$ErrorActionPreference='Stop'; Invoke-Item -LiteralPath $env:KNOWTHINGS_ORIGINAL",
-      ],
-      { windowsHide: true, env: { ...process.env, KNOWTHINGS_ORIGINAL: path } },
+    await powershell(
+      "$ErrorActionPreference='Stop'; Invoke-Item -LiteralPath $env:KNOWTHINGS_ORIGINAL",
+      { env: { ...process.env, KNOWTHINGS_ORIGINAL: path } },
     );
     return {};
   } catch {
