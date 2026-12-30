@@ -25,7 +25,8 @@ pub struct Question {
     pub project_ref: String,
 }
 
-pub fn judging_questions(dir: &Path, half: &str) -> Result<Vec<Question>> {
+/// The made questions of a half, `tuning` or `judging`.
+pub fn questions(dir: &Path, half: &str) -> Result<Vec<Question>> {
     let split: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("split-v1.json"))?)?;
     let keep: HashSet<String> = split[half].as_array().context("split")?.iter().filter_map(|v| v.as_str().map(str::to_string)).collect();
     let mut qs = Vec::new();
@@ -235,7 +236,7 @@ pub struct PassageRow {
     pub distance: Option<usize>,
 }
 
-/// passages <db> <build> <questions dir> <gold spans tsv> <budget> <out.jsonl>
+/// passages <data> <build> <questions dir> <gold spans tsv> <budget> <out.jsonl>
 pub fn passages(reader: &mut Reader, gold: &Gold, qs: &[Question], spans_file: &Path, budget: usize, out: &Path) -> Result<()> {
     // gold spans: qid -> (copy group, start, end) in characters
     let mut spans: HashMap<String, Vec<(i64, usize, usize)>> = HashMap::new();
@@ -321,7 +322,7 @@ fn best_rank(groups: impl Iterator<Item = i64>, gold: &HashSet<i64>) -> Option<u
     groups.filter(|c| seen.insert(*c)).position(|c| gold.contains(&c))
 }
 
-/// recall <db> <build> <questions dir> <out.jsonl>: where the answering documents rank.
+/// recall <data> <build> <questions dir> <out.jsonl>: where the answering documents rank.
 pub fn recall(reader: &Reader, gold: &Gold, qs: &[Question], out: &Path) -> Result<()> {
     let mut w = std::fs::File::create(out)?;
     for q in qs.iter().filter(|q| q.kind != "D-unanswerable") {

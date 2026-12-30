@@ -185,12 +185,7 @@ impl<S: Store + ?Sized> Reader<S> {
 
     /// The whole text of a document.
     pub fn document_text(&self, document: u32) -> Result<String> {
-        Ok(self.store.texts(self.passages(document))?.concat())
-    }
-
-    /// The passages of a document in order.
-    fn passages(&self, document: u32) -> &[u32] {
-        self.first.texts.row(self.first.documents.text[document as usize] as usize)
+        Ok(self.store.texts(self.first.passages(document))?.concat())
     }
 
     /// The order of documents with equal scores.
@@ -250,12 +245,8 @@ impl<S: Store + ?Sized> Reader<S> {
         let mut word: Vec<u32> = Vec::new();
         let mut pass_lex: Vec<f64> = Vec::new();
         if !u.is_empty() || !g.is_empty() {
-            let words: Vec<Word> = u
-                .iter()
-                .map(|form| Word { form, bigram: false, extra: false })
-                .chain(g.iter().map(|form| Word { form, bigram: true, extra: false }))
-                .chain(extra.iter().map(|form| Word { form, bigram: false, extra: true }))
-                .collect();
+            let mut words = asked(&u, &g);
+            words.extend(extra.iter().map(|form| Word { form, bigram: false, extra: true }));
             let (mut sd, lex) = self.word_scores(&words)?;
             pass_lex = lex;
             let mut top: Vec<(f64, u32)> = pass_lex.iter().copied().zip(0..).filter(|(v, _)| *v > 0.0).collect();
@@ -318,14 +309,14 @@ impl<S: Store + ?Sized> Reader<S> {
                 .zip(&orders)
                 .map(|((rank, &d), order)| {
                     let take = if rank < s.first_documents { s.first_documents_passages } else { s.passages_per_document };
-                    choose(order, take, s.neighbours, self.passages(d).len())
+                    choose(order, take, s.neighbours, self.first.passages(d).len())
                 })
                 .collect();
-            let passages = documents.iter().map(|&d| self.passages(d));
+            let passages = documents.iter().map(|&d| self.first.passages(d));
             let wanted: Vec<u32> = passages.zip(&chosen).flat_map(|(passages, at)| at.iter().map(|&i| passages[i])).collect();
             let mut texts = self.store.texts(&wanted)?.into_iter();
             for (((&document, order), chosen), name) in documents.iter().zip(&orders).zip(&chosen).zip(self.store.names(documents)?) {
-                let passages = self.passages(document);
+                let passages = self.first.passages(document);
                 let project = self.project_of(document).map_or("-", |p| p.name.as_str());
                 let header = format!("[{project}] {} {}\n", name.file, name.date.as_deref().unwrap_or("-"));
                 let mut first_of_doc = true;
@@ -461,7 +452,7 @@ impl<S: Store + ?Sized> Reader<S> {
     /// passage that a document repeats stands once, at its first place.
     fn passage_orders(&self, documents: &[u32], qv: Option<&[f32]>, lex: &[f64], nearest: &Nearest) -> Result<Vec<Vec<usize>>> {
         let places = |&d: &u32| {
-            let (passages, mut seen) = (self.passages(d), HashSet::new());
+            let (passages, mut seen) = (self.first.passages(d), HashSet::new());
             let at: Vec<usize> = (0..passages.len()).filter(|&i| seen.insert(passages[i])).collect();
             let own: Vec<u32> = at.iter().map(|&i| passages[i]).collect();
             (at, own)
@@ -490,19 +481,14 @@ impl<S: Store + ?Sized> Reader<S> {
     pub fn passage_ranking(&self, question: &str, document: u32) -> Result<Vec<u32>> {
         let (u, g) = self.question_terms(question)?;
         let qv = self.language.vector(question)?;
-        let words: Vec<Word> = u
-            .iter()
-            .map(|form| Word { form, bigram: false, extra: false })
-            .chain(g.iter().map(|form| Word { form, bigram: true, extra: false }))
-            .collect();
-        let (_, lex) = self.word_scores(&words)?;
+        let (_, lex) = self.word_scores(&asked(&u, &g))?;
         let orders = self.passage_orders(&[document], qv.as_deref(), &lex, &Nearest::default())?;
-        Ok(orders[0].iter().map(|&at| self.passages(document)[at]).collect())
+        Ok(orders[0].iter().map(|&at| self.first.passages(document)[at]).collect())
     }
 
     /// A document's passages as (passage, first character, end character) of its text.
     pub fn passage_spans(&self, document: u32) -> Result<Vec<(u32, usize, usize)>> {
-        let (passages, mut at) = (self.passages(document), 0);
+        let (passages, mut at) = (self.first.passages(document), 0);
         let span = |(&p, text): (&u32, String)| {
             let start = at;
             at += text.chars().count();
@@ -547,6 +533,12 @@ impl Bm25 {
     fn count(&self, n: f64, words: u32) -> f64 {
         n * 2.2 / (n + 1.2 * (0.25 + 0.75 * words as f64 / self.average))
     }
+}
+
+/// A question's words and pairs, as the word lists are asked for them.
+fn asked<'a>(words: &'a [String], pairs: &'a [String]) -> Vec<Word<'a>> {
+    let of = |forms: &'a [String], bigram| forms.iter().map(move |form| Word { form, bigram, extra: false });
+    of(words, false).chain(of(pairs, true)).collect()
 }
 
 fn ms(t: Instant) -> f64 {

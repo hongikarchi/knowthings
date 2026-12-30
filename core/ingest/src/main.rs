@@ -100,13 +100,6 @@ impl Keeper {
 fn main() -> Result<()> {
     let mut args = std::env::args_os().skip(1);
     let first = args.next().context("usage: ingest <build>")?;
-    if first == "convert" {
-        let paths: Vec<PathBuf> = args.map(PathBuf::from).collect();
-        let [working, cache, kiwi, out] = &paths[..] else {
-            bail!("usage: ingest convert <working.sqlite> <cache.sqlite> <kiwi folder> <new folder>")
-        };
-        return ingest::convert::convert(working, cache, kiwi, out);
-    }
     if first == "fill-vectors" {
         let paths: Vec<PathBuf> = args.map(PathBuf::from).collect();
         let [build, other @ ..] = &paths[..] else { bail!("usage: ingest fill-vectors <build folder> [<other working.sqlite>]") };

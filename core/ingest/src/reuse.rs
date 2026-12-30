@@ -23,7 +23,7 @@ pub(crate) const KINDS: [&str; 10] = ["hwp", "hwpx", "pdf", "doc", "docx", "xls"
 const WHOLE: &str = "local.whole w JOIN local.fingerprint f ON f.file_id=w.file_id AND f.hash=w.hash
     JOIN file ON file.file_id=w.file_id WHERE state='read' AND w.reader=?";
 
-pub(crate) const TABLE: &str = "CREATE TABLE local.whole(file_id INTEGER PRIMARY KEY, hash BLOB NOT NULL, reader INTEGER NOT NULL);
+const TABLE: &str = "CREATE TABLE local.whole(file_id INTEGER PRIMARY KEY, hash BLOB NOT NULL, reader INTEGER NOT NULL);
     CREATE INDEX local.whole_by_hash ON whole(hash);";
 
 pub fn open(db: &mut Connection) -> Result<()> {

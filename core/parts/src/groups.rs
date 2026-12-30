@@ -1,12 +1,11 @@
 //! The groups: passages near each other in meaning stand together, so that a question asked of the
 //! file server reads a few pieces and not all vectors.
 
+use anyhow::{Context, Result, ensure};
 use common::model::DIMS;
-use common::vectors::to_bytes;
 use rayon::prelude::*;
 
-use crate::codes::{Code, unit};
-use crate::first::CENTRE;
+use crate::codes::{CODE, unit};
 
 /// Rounds of putting the sample to its nearest centre and taking the middle again.
 const ROUNDS: usize = 5;
@@ -77,12 +76,10 @@ pub fn train(sample: &[Vec<u8>], count: usize) -> Vec<[f32; DIMS]> {
     centres
 }
 
-/// The section `centres` of `first`.
-pub fn section(centres: &[[f32; DIMS]], mean: &[f32]) -> Vec<u8> {
-    let codes: Vec<Code> = centres.iter().map(|c| crate::codes::code(&to_bytes(c), mean)).collect();
-    let mut out = Vec::with_capacity(codes.len() * CENTRE);
-    codes.iter().for_each(|c| out.extend(c.high));
-    codes.iter().for_each(|c| out.extend(c.low));
-    codes.iter().for_each(|c| out.extend([c.f1.to_le_bytes(), c.f2.to_le_bytes()].as_flattened()));
-    out
+/// The numbers of the passages of a block of `groups`, and their codes, as `codes::split` takes them.
+pub fn read(group: &[u8]) -> Result<(&[u8], &[u8])> {
+    let (n, rest) = group.split_first_chunk().context("bad group")?;
+    let n = u32::from_le_bytes(*n) as usize;
+    ensure!(rest.len() == n * (4 + CODE), "bad group");
+    Ok(rest.split_at(4 * n))
 }

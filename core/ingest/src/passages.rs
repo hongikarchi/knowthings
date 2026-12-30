@@ -2,9 +2,9 @@
 //!
 //! A passage closes at the first line end once it holds at least 400 characters; a line over 800
 //! characters is cut at a space near 400; a short tail joins the passage before it. The cut gives
-//! the spans that are embedded; the stored passages cover the whole text with nothing between
-//! (`contracts/database.sql`), each running to the start of the next. Only blanks can make one longer
-//! than `MOST`; those over it become passages of their own.
+//! spans that leave out line ends and blanks between them; the stored passages cover the whole text
+//! with nothing between (`contracts/database.sql`), each running to the start of the next. Only
+//! blanks can make one longer than `MOST`; those over it become passages of their own.
 
 const TARGET: usize = 400;
 const LONG: usize = 800;
@@ -12,7 +12,7 @@ const LONG: usize = 800;
 const MOST: usize = u16::MAX as usize;
 
 /// Spans in characters `[a, b)` of the text that hold something other than white space.
-pub fn cut(text: &str) -> Vec<(usize, usize)> {
+fn cut(text: &str) -> Vec<(usize, usize)> {
     let chars: Vec<char> = text.chars().collect();
     let blank = |a: usize, b: usize| chars[a..b].iter().all(|c| c.is_whitespace());
     // rfind of a space in chars[lo..hi], as an index
@@ -65,12 +65,11 @@ pub fn cut(text: &str) -> Vec<(usize, usize)> {
     spans.into_iter().filter(|&(a, b)| a < b && b <= n && !blank(a, b)).collect()
 }
 
-/// A stored passage: its byte range in the text, and the byte range that is embedded.
+/// A stored passage: its byte range in the text, and the cut's span in characters.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Passage {
     pub start: usize,
     pub end: usize,
-    pub embed: (usize, usize),
     pub chars: (usize, usize),
 }
 
@@ -86,7 +85,7 @@ pub fn passages(text: &str) -> Vec<Passage> {
         while start < stop {
             let end = text.floor_char_boundary(stop.min(start + MOST));
             let char_at = |byte| byte_of.partition_point(|&b| b < byte);
-            out.push(Passage { start, end, embed: (start, end), chars: (char_at(start), char_at(end)) });
+            out.push(Passage { start, end, chars: (char_at(start), char_at(end)) });
             start = end;
         }
     };
@@ -101,7 +100,7 @@ pub fn passages(text: &str) -> Vec<Passage> {
         }
         let next = spans.get(k + 1).map(|&(na, _)| byte_of[na]).unwrap_or(text.len());
         let end = text.floor_char_boundary(next.min(start + MOST));
-        out.push(Passage { start, end, embed: (byte_of[a], byte_of[b]), chars: (a, b) });
+        out.push(Passage { start, end, chars: (a, b) });
         blanks(&mut out, end, next);
     }
     out
@@ -117,7 +116,7 @@ mod tests {
         let p = passages(t);
         assert_eq!(p.len(), 1);
         assert_eq!((p[0].start, p[0].end), (0, t.len()));
-        assert_eq!(&t[p[0].embed.0..p[0].embed.1], t); // the study embeds the span from the start
+        assert_eq!(p[0].chars, (0, t.chars().count()));
     }
 
     #[test]
@@ -154,13 +153,13 @@ mod tests {
                     let p = passages(&t);
                     assert!(p.iter().all(|p| p.start < p.end && p.end - p.start <= MOST));
                     assert_eq!(p.iter().map(|p| &t[p.start..p.end]).collect::<String>(), t);
-                    // Every word stays whole, in the passage that is embedded with it.
+                    // Every word stays whole, in one passage.
                     let words = |s: &str| s.split_whitespace().map(str::to_owned).collect::<Vec<_>>();
                     assert_eq!(p.iter().flat_map(|p| words(&t[p.start..p.end])).collect::<Vec<_>>(), words(&t));
                     for p in &p {
-                        assert_eq!(t[p.start..p.end].trim(), t[p.embed.0..p.embed.1].trim());
-                        assert!(p.start <= p.embed.0 && p.embed.1 <= p.end);
-                        assert_eq!(t.chars().skip(p.chars.0).take(p.chars.1 - p.chars.0).collect::<String>(), t[p.embed.0..p.embed.1]);
+                        let span: String = t.chars().skip(p.chars.0).take(p.chars.1 - p.chars.0).collect();
+                        assert_eq!(t[p.start..p.end].trim(), span.trim());
+                        assert!(t[p.start..p.end].contains(&span));
                     }
                     if t.len() <= MOST {
                         assert_eq!(p.len(), cut(&t).len().max(1));

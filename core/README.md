@@ -37,22 +37,14 @@ An optional `knowthings-v1.sqlite` seeds the first update. Keep `working.sqlite`
 `cache.sqlite` together between runs. A preview leaves them alone. Diagnostics on standard
 error include the count of new projects without cards. See [the update rules](../docs/SPEC.md#taking-the-database).
 
-### Converting a layout 1 database
+The keeper refuses a `working.sqlite` of [another layout](../docs/SPEC.md#changing-the-layout).
 
-The keeper refuses a `working.sqlite` of layout 1. With the keeper stopped, convert it once
-([why](../docs/adr/ADR-019-shared-passages.md)). The old files are only read, and the output folder
-must hold no database yet:
+### Filling in vectors
 
-```powershell
-core/target-gpu/release/ingest.exe convert <old>\working.sqlite <old>\cache.sqlite $env:KNOWTHINGS_BUILD\kiwi <new folder>
-```
-
-Then put the new `working.sqlite` and `cache.sqlite` in the build folder in place of the old pair.
-Text and vectors come from the old database. The next update embeds the passages left without a vector.
-
-To give them their vectors without an update, fill the build folder, which must hold `model` too. A
-second database of the same layout and model gives those it has for the same text and is only read;
-the graphics card computes the rest. A stopped run goes on where it was:
+The next update embeds the passages that have no vector. To do that without an update, stop the
+keeper and fill the build folder, which must hold `model` too. A second database of the same layout
+and model gives the vectors it has for the same text and is only read; the graphics card computes the
+rest. A stopped run goes on where it was:
 
 ```powershell
 core/target-gpu/release/ingest.exe fill-vectors <build folder> [<other>\working.sqlite]
@@ -93,4 +85,6 @@ because of the bar); the working database then only says which document answers 
 `<part>` (`first`, `scale`), and reads the rest from the folder they are published in.
 
 `judge` appends one JSON line per question and skips questions already in the file, so a run
-that stops can be started again. The Kiwi test runs when `KNOWTHINGS_KIWI_DIR` names the Kiwi folder.
+that stops can be started again. `+more` after the program's name lets the AI ask once for more
+passages, `+retry` searches once more with other words when it finds no answer. `[half]` is
+`judging`, or `tuning` when so given. The Kiwi test runs when `KNOWTHINGS_KIWI_DIR` names the Kiwi folder.

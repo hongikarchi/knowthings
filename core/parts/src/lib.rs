@@ -14,7 +14,7 @@ pub mod codes;
 mod disk;
 pub mod first;
 pub mod folder;
-mod groups;
+pub mod groups;
 pub mod make;
 pub mod pages;
 mod source;
