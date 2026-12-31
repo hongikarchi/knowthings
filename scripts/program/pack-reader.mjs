@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { packServer } from './server.mjs';
 import { writeNotices } from './notices.mjs';
+import { addRuntime } from './imports.mjs';
 import { checkReader } from './check-reader.mjs';
 import { validFolders } from '../../server/src/reader/folders.ts';
 
@@ -63,6 +64,7 @@ run('dotnet', ['build', '-c', 'Release', '-p:Version=' + version], shell);
 fs.cpSync('.scratch/windows/bin', app, { recursive: true });
 await Promise.all([writeNotices(app), packServer(program, version, folder, modelAddress)]);
 
+addRuntime(app);
 checkReader(app);
 run('dotnet', ['tool', 'restore'], shell);
 run('dotnet', ['vpk', 'pack', '--packId', 'KnowThings.Reader', '--packVersion', version,
