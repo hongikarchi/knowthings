@@ -1,0 +1,28 @@
+[package]
+name = "knowthings-server"
+edition = "2024"
+version = "0.1.0"
+license = "UNLICENSED"
+publish = false
+
+# What each crate is for: docs/adr/ADR-022-server-in-rust.md
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server", "client"] }
+hyper-tls = "0.6"
+hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
+regex = "1.13"
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt", "signal", "sync", "time"] }
+zstd = "0.13"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Wdk_System_SystemServices", "Win32_Storage_FileSystem", "Win32_System_Registry", "Win32_System_SystemInformation"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+debug = "line-tables-only"
