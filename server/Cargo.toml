@@ -9,6 +9,10 @@ publish = false
 name = "server"
 path = "src/reader/main.rs"
 
+[[bin]]
+name = "keeper"
+path = "src/keeper/main.rs"
+
 # What each crate is for: docs/adr/ADR-022-server-in-rust.md
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
