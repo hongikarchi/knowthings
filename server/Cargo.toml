@@ -5,9 +5,14 @@ version = "0.1.0"
 license = "UNLICENSED"
 publish = false
 
+[[bin]]
+name = "server"
+path = "src/reader/main.rs"
+
 # What each crate is for: docs/adr/ADR-022-server-in-rust.md
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 http-body-util = "0.1"
 hyper = { version = "1", features = ["http1", "server", "client"] }
 hyper-tls = "0.6"
@@ -19,10 +24,14 @@ tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt"
 zstd = "0.13"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Wdk_System_SystemServices", "Win32_Storage_FileSystem", "Win32_System_Registry", "Win32_System_SystemInformation"] }
+windows-sys = { version = "0.61", features = ["Wdk_System_SystemServices", "Win32_Storage_FileSystem", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading"] }
+
+[build-dependencies]
+serde_json = "1"
 
 [dev-dependencies]
 tempfile = "3"
+tokio = { version = "1", features = ["test-util"] }
 
 [profile.release]
 debug = "line-tables-only"

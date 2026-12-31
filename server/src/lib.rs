@@ -1,1 +1,4 @@
-//! The local server of the reader and of the keeper (ADR-022).
+//! The local servers of knowthings: the reader on every staff PC and the keeper on the one that updates.
+
+pub mod reader;
+pub mod shared;
