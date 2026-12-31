@@ -1,6 +1,6 @@
 # ADR-015 One long-lived Rust child per program
 
-Status: accepted, 2026-12-16 (the user's go for the build)
+Status: accepted, 2026-12-16 (the user's go for the build). [ADR-022](ADR-022-server-in-rust.md) moves the server from TypeScript to Rust; it still starts the core as its child.
 
 ## Context
 
