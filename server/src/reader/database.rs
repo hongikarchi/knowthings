@@ -9,6 +9,7 @@ use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use serde_json::{Value, json};
 use tokio::sync::{oneshot, watch};
+use tokio::task::yield_now;
 
 use super::diagnostics::Diagnostics;
 use super::model::{Packed, meaning_model};
@@ -312,6 +313,8 @@ impl Database {
             let folder = locate().await;
             let refreshed = database.refresh(&folder, Rc::new(Cell::new(Some(sender)))).await;
             if let Err(fault) = &refreshed {
+                // Who waits for the data hears that it is there before the model's problem is known.
+                yield_now().await;
                 if fault.is("no_space") || fault.message == NO_MODEL.1 {
                     database.problem.replace(Some(fault.clone()));
                 }

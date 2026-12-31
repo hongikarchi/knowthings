@@ -115,7 +115,7 @@ fn the_model_survives_a_cut_quitting_silence_damage_and_a_server_without_ranges(
         let asked = web.asked.take();
         assert!(asked[4].starts_with("get /v1/model-1.onnx.zst ") && asked[5].starts_with("get /elsewhere?sig=a%2fb "));
         // A request tells nothing of who asks.
-        let known = ["get ", "host: ", "accept: */*", "range: "];
+        let known = ["get ", "host: ", "accept: */*", "accept-encoding: identity", "range: "];
         assert!(
             asked
                 .iter()

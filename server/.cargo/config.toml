@@ -1,0 +1,4 @@
+# The programs carry the C runtime, so that they start on a Windows that has no Visual C++ files.
+# Cargo reads this only when it runs in this folder.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

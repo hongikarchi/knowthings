@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use http_body_util::{BodyExt, Empty};
 use hyper::body::{Bytes, Incoming};
-use hyper::header::{ACCEPT, LOCATION, RANGE};
+use hyper::header::{ACCEPT, ACCEPT_ENCODING, LOCATION, RANGE};
 use hyper::{Request, Response, StatusCode, Uri};
 use hyper_tls::HttpsConnector;
 use hyper_util::client::legacy::Client;
@@ -79,7 +79,8 @@ async fn get(address: &str, from: u64) -> Result<Response<Incoming>, Fault> {
     let client = Client::builder(TokioExecutor::new()).build::<_, Empty<Bytes>>(HttpsConnector::new());
     let mut address: Uri = address.parse().map_err(|error| failed(&error))?;
     for _ in 0..=MOST_REDIRECTS {
-        let mut request = Request::get(address.clone()).header(ACCEPT, "*/*");
+        // The bytes of the file as they are: nothing here would unpack them.
+        let mut request = Request::get(address.clone()).header(ACCEPT, "*/*").header(ACCEPT_ENCODING, "identity");
         if from > 0 {
             request = request.header(RANGE, format!("bytes={from}-"));
         }

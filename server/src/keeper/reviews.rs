@@ -94,6 +94,10 @@ mod tests {
             fs::create_dir(&office).unwrap();
             fs::write(files::join(&office, contracts::parts_pointer()), "{}").unwrap();
             assert!(reviews.list().await.unwrap().is_empty());
+            // A log that cannot be read is not an empty one.
+            fs::write(&questions, "").unwrap();
+            assert!(reviews.list().await.unwrap_err().is("no_server"));
+            fs::remove_file(&questions).unwrap();
             fs::create_dir(&questions).unwrap();
             for (pc, hour, rating) in [("a", 12, "bad"), ("b", 11, "bad"), ("c", 10, "good")] {
                 let at = format!("2026-01-01T{hour}:00:00Z");

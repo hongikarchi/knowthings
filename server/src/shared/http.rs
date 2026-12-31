@@ -11,7 +11,7 @@ use std::time::Duration;
 use futures_util::future::LocalBoxFuture;
 use http_body_util::BodyExt;
 use hyper::body::{Bytes, Frame, Incoming, SizeHint};
-use hyper::header::{CONTENT_TYPE, HOST, HeaderName, HeaderValue};
+use hyper::header::{CONTENT_DISPOSITION, CONTENT_TYPE, HOST, HeaderName, HeaderValue};
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper::{HeaderMap, Method, Request, Response, StatusCode, Version};
@@ -35,6 +35,9 @@ pub type Export = Rc<dyn Fn() -> LocalBoxFuture<'static, Result<String, Fault>>>
 
 /// The page runs only the scripts it came with and is never shown inside another page.
 const POLICY: &str = "script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+
+/// How many bytes the headers of a request may have.
+const MOST_HEADERS: usize = 16 << 10;
 
 fn status(code: &str) -> StatusCode {
     match code {
@@ -110,6 +113,11 @@ pub fn send(status: StatusCode, value: &Value) -> Response<Body> {
 
 fn empty(status: StatusCode) -> Response<Body> {
     respond(status, &[], Body::Whole(Bytes::new()))
+}
+
+fn refuse(fault: &Fault) -> Response<Body> {
+    let error = fault.shown();
+    send(status(error["code"].as_str().unwrap_or_default()), &error)
 }
 
 /// A header as text. Of two with one name the first counts, or both do, as with every server for JavaScript.
@@ -204,7 +212,7 @@ impl Server {
             async move { Ok::<_, Infallible>(server.answer(request).await) }
         });
         let mut builder = http1::Builder::new();
-        builder.timer(TokioTimer::new()).header_read_timeout(Duration::from_secs(60));
+        builder.timer(TokioTimer::new()).header_read_timeout(Duration::from_secs(60)).max_buf_size(MOST_HEADERS);
         let mut connection = pin!(builder.serve_connection(TokioIo::new(stream), service));
         // How a connection ends is the client's affair.
         tokio::select! {
@@ -218,10 +226,7 @@ impl Server {
         if request.version() == Version::HTTP_11 && !request.headers().contains_key(HOST) {
             return empty(StatusCode::BAD_REQUEST);
         }
-        self.dispatch(request).await.unwrap_or_else(|fault| {
-            let error = fault.shown();
-            send(status(error["code"].as_str().unwrap_or_default()), &error)
-        })
+        self.dispatch(request).await.unwrap_or_else(|fault| refuse(&fault))
     }
 
     async fn dispatch(self: Rc<Self>, request: Request<Incoming>) -> Result<Response<Body>, Fault> {
@@ -245,9 +250,13 @@ impl Server {
             }
             return match (&self.diagnostics, route) {
                 (Some(diagnostics), _) if get && path == "/diagnostics.jsonl" => {
-                    let lines = diagnostics().await?;
-                    let headers = [("content-disposition", "attachment; filename=\"diagnostics.jsonl\"")];
-                    Ok(respond(StatusCode::OK, &headers, Body::Whole(lines.into())))
+                    let lines = diagnostics().await;
+                    let answer = lines.map(|lines| respond(StatusCode::OK, &[], Body::Whole(lines.into())));
+                    let mut answer = answer.unwrap_or_else(|fault| refuse(&fault));
+                    // An error is a file too, so that the window stays on its page.
+                    let file = HeaderValue::from_static("attachment; filename=\"diagnostics.jsonl\"");
+                    answer.headers_mut().insert(CONTENT_DISPOSITION, file);
+                    Ok(answer)
                 }
                 _ if get => Ok(self.page(if path == "/" { self.index } else { path }).await),
                 (_, Some(_)) => Err(fault(BAD_INPUT)),
@@ -267,6 +276,7 @@ impl Server {
     }
 
     async fn page(&self, path: &str) -> Response<Body> {
+        let path = path.trim_end_matches('/');
         let name = path.rsplit('/').next().unwrap_or_default();
         let ending = name.rfind('.').filter(|&at| at > 0).map_or("", |at| &name[at..]);
         let plain = |byte: u8| byte.is_ascii_alphanumeric() || b"_./-".contains(&byte);
@@ -334,11 +344,13 @@ mod tests {
     use crate::shared::trial::{Answered, free_port, request};
     use crate::shared::work::run;
 
-    /// A program's server on a free port.
+    /// A program's server on a free port. Its diagnostics cannot be read.
     async fn serve(contract: &str, handle: Handler) -> (u16, watch::Sender<bool>) {
         let port = free_port();
-        let page = concat!(env!("CARGO_MANIFEST_DIR"), "/../web/public").to_owned();
-        let server = Server::new(contract, format!("http://127.0.0.1:{port}"), page, "/index.html", handle, None);
+        let page = concat!(env!("CARGO_MANIFEST_DIR"), "/../web").to_owned();
+        let export: Export = Rc::new(|| async { Err(Fault::unknown("no diagnostics")) }.boxed_local());
+        let origin = format!("http://127.0.0.1:{port}");
+        let server = Server::new(contract, origin, page, "/index.html", handle, Some(export));
         let (close, closed) = watch::channel(false);
         server.listen(closed).await.unwrap();
         (port, close)
@@ -391,6 +403,15 @@ mod tests {
                 let policy = answered.head.lines().find_map(|line| line.strip_prefix("content-security-policy: "));
                 let rules = ["script-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'"];
                 assert_eq!(policy.unwrap().split("; ").collect::<Vec<_>>(), rules);
+                let get = async |path: &str, more: &str| {
+                    request(port, &format!("GET {path} HTTP/1.1\nHost: 127.0.0.1:{port}{more}"), "").await
+                };
+                assert_eq!((answered.status, get("/index.html/", "").await.status), (200, 200));
+                assert_eq!(get("/package.json", "").await.status, 404);
+                assert_eq!(get("/", &format!("\nCookie: {}", "a".repeat(MOST_HEADERS))).await.status, 431);
+                // The window saves an error of the diagnostics too. Shown, it would take the place of the page.
+                let failed = get("/diagnostics.jsonl", "").await;
+                assert!(failed.status == 503 && failed.head.contains("content-disposition: attachment"));
                 close.send_replace(true);
             }
         });

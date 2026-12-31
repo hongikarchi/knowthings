@@ -8,7 +8,7 @@
 
 ```powershell
 cargo build --manifest-path core/Cargo.toml --release -p search
-cargo build --manifest-path server/Cargo.toml --release --bin server
+Push-Location server; cargo build --release --bin server; Pop-Location
 npm.cmd --prefix web ci
 npm.cmd --prefix web run build:reader
 ```
@@ -47,7 +47,7 @@ Claude Code가 답하지 못하면 Codex를 사용합니다. 대화를 이어 �
 서버와 화면, 도면 읽기 프로그램을 빌드하고, 실행에 필요한 파일을 원래 저장소의 `data\keeper\program`에 복사하세요. 업데이트는 며칠씩 걸릴 수 있으므로 작업용 폴더(worktree)에서 바로 실행하지 마세요. 도중에 그 폴더가 정리되면 문서를 읽을 수 없습니다. 새 버전으로 바꿀 때는 관리 프로그램을 끄고 같은 명령을 다시 실행하세요.
 
 ```powershell
-cargo build --manifest-path server/Cargo.toml --release --bin keeper
+Push-Location server; cargo build --release --bin keeper; Pop-Location
 npm.cmd --prefix web run build:keeper
 dotnet build extract-dwg/src/ExtractDwg -c Release
 $program = '<원래 저장소의 전체 경로>\data\keeper\program'

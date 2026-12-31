@@ -65,7 +65,8 @@ impl From<std::io::Error> for Fault {
     #[track_caller]
     fn from(error: std::io::Error) -> Self {
         let code = match error.raw_os_error() {
-            Some(2 | 3 | 15 | 123 | 126 | 161 | 203 | 267) => "ENOENT",
+            Some(2 | 3 | 15 | 123 | 126 | 161 | 203) => "ENOENT",
+            Some(267) => "ENOTDIR",
             Some(5 | 1314) => "EPERM",
             Some(740 | 998 | 1920) => "EACCES",
             Some(32 | 33 | 231) => "EBUSY",

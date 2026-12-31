@@ -44,9 +44,9 @@ copy(download('https://huggingface.co/BAAI/bge-m3/resolve/main/tokenizer.json',
   '21106b6d7dab2952c1d496fb21d5dc9db75c28ed361a05f5020bbba27810dd08'), 'model/tokenizer.json');
 
 process.env.CARGO_PROFILE_RELEASE_DEBUG = '0';
-process.env.RUSTFLAGS = '--remap-path-prefix=' + process.env.USERPROFILE + '=/build --remap-path-prefix=' + process.cwd() + '=/src';
-const build = (part, ...what) =>
-  run('cargo', ['build', '--locked', '--manifest-path', part + '/Cargo.toml', '--release', ...what]);
+// Joined with the flags of server/.cargo, which Cargo finds only from that folder.
+process.env.CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '--remap-path-prefix=' + process.env.USERPROFILE + '=/build --remap-path-prefix=' + process.cwd() + '=/src';
+const build = (part, ...what) => run('cargo', ['build', '--locked', '--release', ...what], part);
 process.env.KNOWTHINGS_READER = JSON.stringify({ version, folder, model: modelAddress });
 build('server', '--bin', 'server');
 copy('server/target/release/server.exe', 'server.exe');

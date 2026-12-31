@@ -136,6 +136,11 @@ fn data_and_model_arrive_side_by_side_and_the_first_part_is_enough_to_go_on() {
         let state = db.state();
         assert_eq!((&state["problem"]["code"], &state["copying"]), (&"no_server".into(), &Value::Null));
         assert!(!files::exact(&db.old).exists());
+        // Data that was all there is told before it.
+        copy.replace(Some(Copy::Whole("v1")));
+        let (arrived, all) = db.update(place(&office), None);
+        assert!(arrived.await.unwrap().get("problem").is_none());
+        assert!(all.await.is_err() && db.state().get("problem").is_some());
 
         models.borrow_mut().extend([first_model]);
         copy.replace(Some(Copy::Whole("v1")));
