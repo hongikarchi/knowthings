@@ -8,6 +8,18 @@ Only reader entry points and public, hash-checked language assets enter the buil
 ONNX Runtime is linked into search. The publication pair stays on the file server.
 Settings and copies live outside the installation so an update preserves them.
 
+The Visual C++ runtime lies beside each program that names it (issue #145), because a new Windows
+does not have it. Packing takes the unchanged files from the Visual Studio that is on the PC. Microsoft
+[allows this](https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution#visual-c-runtime-files)
+in the program's own folder, asks for terms that protect the files but not for a copyright notice, and
+[supports only](https://learn.microsoft.com/en-us/cpp/windows/determining-which-dlls-to-redistribute)
+a runtime as new as the toolset that linked, or newer. Its updates now come with our releases, not
+with Windows Update. Its installer would need an administrator. Linking it statically is not possible:
+the prebuilt ONNX Runtime is compiled for the DLLs. The check of the packed files reads which DLLs
+each program names and allows only packed ones and those of
+[a list](../../scripts/program/imports.mjs) that was looked up in Windows Sandbox. It does not see
+what a program loads by name while it runs.
+
 Use the [reader's tray and settings](../SPEC.md#reader) as two views of one
 Windows state. Only the local reader origin can exchange WebView2 messages.
 The per-user Run value points to the stable launcher beside `current`.
