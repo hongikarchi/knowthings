@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { writeNotices } from './notices.mjs';
+import { addRuntime } from './imports.mjs';
 import { checkReader } from './check-reader.mjs';
 
 const version = process.argv[2];
@@ -65,6 +66,7 @@ run('dotnet', ['build', '-c', 'Release', '-p:Version=' + version], shell);
 fs.cpSync('.scratch/windows/bin', app, { recursive: true });
 await writeNotices(app);
 
+addRuntime(app);
 checkReader(app);
 run('dotnet', ['tool', 'restore'], shell);
 run('dotnet', ['vpk', 'pack', '--packId', 'KnowThings.Reader', '--packVersion', version,

@@ -87,6 +87,11 @@ export async function writeNotices(folder) {
   };
   const texts = await Promise.all(Object.values(sources).map(github));
   Object.keys(sources).forEach((name, i) => (notices[name] = texts[i]));
+  // Their terms ask for this protection, not for a copyright notice (ADR-017).
+  notices['Microsoft Visual C++ Runtime'] = `
+msvcp140.dll, msvcp140_1.dll, vcruntime140.dll and vcruntime140_1.dll are unchanged files of Microsoft
+Visual Studio, copyright Microsoft Corporation (https://aka.ms/vs/18/redistribution). They may be used and
+passed on only as part of this program, and may not be changed, reverse engineered or taken out of it.`;
   const sections = Object.entries(notices).map(([name, text]) => `===== ${name} =====\n\n${text.trim()}\n`);
   writeFileSync(join(folder, 'THIRD-PARTY-NOTICES.txt'), sections.join('\n'));
 }

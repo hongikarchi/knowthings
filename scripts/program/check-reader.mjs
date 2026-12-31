@@ -1,11 +1,13 @@
 import fs from 'node:fs';
 import { join } from 'node:path';
+import { checkImports } from './imports.mjs';
 
 const allowed = [
   /^KnowThings\.exe(?:\.config)?$/,
   /^(?:Microsoft\.Web\.WebView2\.(?:Core|WinForms|Wpf)|Newtonsoft\.Json|Velopack|(?:runtimes\/win-x64\/native\/)?WebView2Loader)\.dll$/,
   /^THIRD-PARTY-NOTICES\.txt$/,
   /^program\/(?:server\.exe|core\/target\/release\/(?:search\.exe|DirectML\.dll))$/,
+  /^program\/(?:core\/target\/release\/)?(?:msvcp140|msvcp140_1|vcruntime140|vcruntime140_1)\.dll$/,
   /^program\/(?:kiwi\/(?:kiwi\.dll|model\/\w+\.(?:mdl|dict|txt|morph))|model\/tokenizer\.json)$/,
   /^program\/web\/dist\/reader\/(?:index\.html|assets\/[\w.-]+\.(?:css|js|woff2)|images\/brand\/[\w.-]+\.(?:svg|png))$/,
 ];
@@ -26,4 +28,5 @@ export function checkReader(app) {
         throw Error('Forbidden marker in ' + name + ': ' + text);
     }
   }
+  checkImports(app);
 }
