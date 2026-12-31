@@ -19,7 +19,7 @@ pub unsafe fn configure() -> String {
     let root = place::root();
     let Some(packed) = PACKED else {
         // SAFETY: the caller's promise.
-        unsafe { place::read_environment(&root) };
+        unsafe { place::read_environment() };
         return root;
     };
     let packed = json::parse(packed).expect("the packed settings are JSON");

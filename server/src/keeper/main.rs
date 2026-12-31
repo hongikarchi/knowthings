@@ -24,7 +24,7 @@ const ADMIN: (&str, &str) = ("admin.openapi.json", include_str!("../../../contra
 fn main() -> ExitCode {
     let root = place::root();
     // SAFETY: nothing else runs yet.
-    unsafe { place::read_environment(&root) };
+    unsafe { place::read_environment() };
     let home = place::home("keeper");
     let build = env::var("KNOWTHINGS_BUILD").unwrap_or_default();
     if build.is_empty() {

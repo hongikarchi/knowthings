@@ -18,10 +18,10 @@ export function checkReader(app) {
     if (!allowed.some(rule => rule.test(name)) || /keeper|ingest|extract-dwg/i.test(name))
       throw Error('Unexpected packed file: ' + name);
     const data = fs.readFileSync(path);
-    // Both Node and search link SQLite. Only a database starts with this header.
+    // The core links SQLite. Only a database starts with this header.
     if (data.subarray(0, 16).toString() === 'SQLite format 3\0') throw Error('Packed database');
     for (const text of ['C:\\Users\\', 'C:/Users/', 'C:\\\\Users\\\\', '/Users/',
-      'KeeperRequest', 'get_archive', 'update_database', 'src/keeper/']) {
+      'KeeperRequest', 'get_archive', 'update_database', 'src/keeper/', 'src\\keeper\\', 'NODE_SEA']) {
       if (data.includes(text) || data.includes(Buffer.from(text, 'utf16le')))
         throw Error('Forbidden marker in ' + name + ': ' + text);
     }

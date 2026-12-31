@@ -1,12 +1,31 @@
 //! Writes the core's messages as the reader gets them: without those of the keeper, and without the descriptions, which
-//! tell of the keeper's commands too.
+//! tell of the keeper's commands too. Refuses to build in a folder that not every PC has.
 
 use std::path::Path;
 use std::{env, fs};
 
 use serde_json::Value;
 
+#[path = "src/reader/folders.rs"]
+#[allow(dead_code)]
+mod folders;
+#[path = "src/shared/names.rs"]
+#[allow(dead_code)]
+mod names;
+mod shared {
+    pub(crate) use crate::names;
+}
+
 fn main() {
+    println!("cargo::rerun-if-env-changed=KNOWTHINGS_READER");
+    if let Ok(packed) = env::var("KNOWTHINGS_READER") {
+        let packed: Value = serde_json::from_str(&packed).expect("the packed settings are JSON");
+        let folder = packed["folder"].as_str().expect("a folder, or an empty text");
+        assert!(
+            folder.is_empty() || folders::packed_folders(folder),
+            "expected UNC or mapped drive subfolders separated by semicolons"
+        );
+    }
     let contract = "../contracts/core.schema.json";
     println!("cargo::rerun-if-changed={contract}");
     let mut core: Value =

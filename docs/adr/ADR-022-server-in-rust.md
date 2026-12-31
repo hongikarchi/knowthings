@@ -28,6 +28,7 @@ Preferred: what `core/` uses already. A trial with all of them builds in 33 s in
 |---|---|---|
 | `tokio` | requests, child processes, time limits, Ctrl+C | threads: every stop and time limit would need its own signalling |
 | `hyper`, `hyper-util`, `http-body-util` | HTTP, as server and for the model's download | `axum`: there is one dispatch function and nothing to route. Our own parser: a risk without a gain |
+| `futures-util` | waiting for several things at once, and one result for everyone who waits for it | writing both by hand |
 | `hyper-tls` | https with the certificates of Windows, through `native-tls`, which the core has | `reqwest`: more packages for one download. `ureq`: a stalled read cannot be stopped |
 | `serde_json` (`preserve_order`) | JSON in today's byte form | |
 | `regex`, `sha2`, `zstd`, `chrono`, `windows-sys` | patterns of the contracts, the model's check and unpacking, dates, facts about the PC; all as in the core | |

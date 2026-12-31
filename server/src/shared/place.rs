@@ -5,23 +5,31 @@ use std::fs;
 
 use super::files;
 
-/// The folder that holds the core's programs and the pages: the program's own, or the repository's for one that Cargo built.
-pub fn root() -> String {
-    let program = env::current_exe().expect("a program knows where it lies");
-    let folder = files::join(&program.to_string_lossy(), "..");
-    let above = files::join(&folder, "../..");
-    if above.to_lowercase().ends_with("\\server") && files::name(&files::join(&folder, "..")) == "target" {
-        return files::join(&above, "..");
-    }
-    folder
+/// The folder that the program lies in.
+fn own() -> String {
+    files::join(&env::current_exe().expect("a program knows where it lies").to_string_lossy(), "..")
 }
 
-/// Takes what `server/.env` of a repository says, a line `NAME=value` for each. What the environment has already wins.
+/// The repository, for a program that Cargo built and that still lies there.
+fn repository() -> Option<String> {
+    let target = files::join(&own(), "..");
+    let server = files::join(&target, "..");
+    let built = files::name(&target) == "target" && files::name(&server) == "server";
+    built.then(|| files::join(&server, ".."))
+}
+
+/// The folder that holds the core's programs and the pages.
+pub fn root() -> String {
+    repository().unwrap_or_else(own)
+}
+
+/// Takes what `server/.env` of the repository says, a line `NAME=value` for each. What the environment has already wins.
 ///
 /// # Safety
 /// No other thread runs yet.
-pub unsafe fn read_environment(root: &str) {
-    let text = fs::read_to_string(files::exact(&files::join(root, "server/.env"))).unwrap_or_default();
+pub unsafe fn read_environment() {
+    let Some(root) = repository() else { return };
+    let text = fs::read_to_string(files::exact(&files::join(&root, "server/.env"))).unwrap_or_default();
     for (name, value) in text.lines().filter_map(|line| line.split_once('=')) {
         let (name, value) = (name.trim(), value.trim());
         let plain = ['"', '\''].iter().find_map(|&quote| value.strip_prefix(quote)?.strip_suffix(quote));

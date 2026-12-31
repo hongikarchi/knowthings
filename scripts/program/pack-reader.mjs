@@ -2,16 +2,13 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
-import { packServer } from './server.mjs';
 import { writeNotices } from './notices.mjs';
 import { checkReader } from './check-reader.mjs';
-import { validFolders } from '../../server/src/reader/folders.ts';
 
 const version = process.argv[2];
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Expected a numeric version');
+// The build of the server checks it.
 const folder = (process.env.KNOWTHINGS_DATABASE_FOLDER || '').trim();
-if (folder && !validFolders(folder, true))
-  throw Error('Expected UNC or mapped drive subfolders separated by semicolons');
 // Where the readers download the meaning model. A trial may use a server on this PC.
 const modelAddress = (process.env.KNOWTHINGS_MODEL_ADDRESS || '').trim();
 if (!/^https:\/\/|^http:\/\/127\.0\.0\.1[:/]/.test(modelAddress))
@@ -48,7 +45,12 @@ copy(download('https://huggingface.co/BAAI/bge-m3/resolve/main/tokenizer.json',
 
 process.env.CARGO_PROFILE_RELEASE_DEBUG = '0';
 process.env.RUSTFLAGS = '--remap-path-prefix=' + process.env.USERPROFILE + '=/build --remap-path-prefix=' + process.cwd() + '=/src';
-run('cargo', ['build', '--locked', '--manifest-path', 'core/Cargo.toml', '--release', '-p', 'search']);
+const build = (part, ...what) =>
+  run('cargo', ['build', '--locked', '--manifest-path', part + '/Cargo.toml', '--release', ...what]);
+process.env.KNOWTHINGS_READER = JSON.stringify({ version, folder, model: modelAddress });
+build('server', '--bin', 'server');
+copy('server/target/release/server.exe', 'server.exe');
+build('core', '-p', 'search');
 // ort-sys links ONNX Runtime statically and copies its DirectML dependency.
 for (const file of ['search.exe', 'DirectML.dll']) {
   const path = 'core/target/release/' + file;
@@ -61,7 +63,7 @@ for (const file of ['index.html', 'assets', 'images/brand/mark-ink.png', 'images
 }
 run('dotnet', ['build', '-c', 'Release', '-p:Version=' + version], shell);
 fs.cpSync('.scratch/windows/bin', app, { recursive: true });
-await Promise.all([writeNotices(app), packServer(program, version, folder, modelAddress)]);
+await writeNotices(app);
 
 checkReader(app);
 run('dotnet', ['tool', 'restore'], shell);

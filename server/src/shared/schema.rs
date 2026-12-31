@@ -44,8 +44,10 @@ impl<'a> Schema<'a> {
     }
 
     fn inner(&self, rule: &'a Value, value: &Value, place: &str, found: &mut Vec<Problem>) {
-        if let Value::Object(rules) = rule {
-            Schema { file: self.file, rule }.check(rules, value, place, found);
+        match rule {
+            Value::Object(rules) => Schema { file: self.file, rule }.check(rules, value, place, found),
+            Value::Bool(false) => found.push((place.into(), "boolean schema is false".into())),
+            _ => {}
         }
     }
 
