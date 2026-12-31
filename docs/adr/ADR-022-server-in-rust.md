@@ -20,9 +20,11 @@ Status: proposed, 2026-12-31 (issue #143; the user decided the move). Amends [AD
 5. **MCP is our own small module**, not `rmcp`. Claude Code and Codex must get today's answers. Design System measured `rmcp` 3.17.0 against its Node server: nearly every answer differed, down to the type of the body. The server offers only tools, so what is needed is small: both forms of the protocol the SDK speaks (`initialize` with event streams, and 2026-07-28 with plain JSON). Look at `rmcp` again when a client needs a version of the protocol that this module does not speak, or when more than tools is to be offered.
 6. **Inputs are checked against the contracts by our own small check** of the keywords the contracts use, with the wording of today's messages, because an AI program reads them to correct its call.
 
+7. **The programs carry the C runtime** (`server/.cargo/config.toml`), so that `server.exe` starts on a Windows without the files of Visual C++. The core cannot ([ADR-017](ADR-017-packed-reader.md)).
+
 ### Crates
 
-Preferred: what `core/` uses already. A trial with all of them builds in 33 s into 1.5 MB. Of the 110 packages in its lock file, 89 are in the core's too.
+Preferred: what `core/` uses already. Both programs build in 38 s on half of the cores. Of the 110 packages in its lock file, 89 are in the core's too.
 
 | Crate | For | Instead of |
 |---|---|---|

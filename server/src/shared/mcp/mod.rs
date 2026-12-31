@@ -12,7 +12,7 @@ mod zod;
 use std::rc::Rc;
 use std::time::Duration;
 
-use http_body_util::{BodyExt, Limited};
+use http_body_util::{BodyExt, LengthLimitError, Limited};
 use hyper::body::{Bytes, Incoming};
 use hyper::header::{ALLOW, CONNECTION, HeaderValue};
 use hyper::http::request::Parts;
@@ -71,18 +71,22 @@ impl Refusal {
 impl Tools {
     pub async fn answer(self: Rc<Self>, asked: &Parts, body: Incoming) -> Response<Body> {
         let headers = &asked.headers;
-        let bytes = match Limited::new(body, LARGEST_BODY).collect().await {
-            Ok(read) => read.to_bytes(),
-            Err(error) if error.is::<http_body_util::LengthLimitError>() => {
+        // A body that tells its length is refused before it comes.
+        let length = hyper::body::Body::size_hint(&body).lower();
+        let read =
+            if length > LARGEST_BODY as u64 { None } else { Some(Limited::new(body, LARGEST_BODY).collect().await) };
+        let bytes = match read {
+            Some(Ok(read)) => read.to_bytes(),
+            Some(Err(error)) if !error.is::<LengthLimitError>() => {
+                let refused = Refusal::new(NOT_JSON, "Parse error: the request body could not be read");
+                return refuse(StatusCode::BAD_REQUEST, refused, &Value::Null);
+            }
+            _ => {
                 let why = format!("Payload Too Large: Request body must not exceed {LARGEST_BODY} bytes");
                 let refused = Refusal::new(REFUSED, why);
                 let mut response = refuse(StatusCode::PAYLOAD_TOO_LARGE, refused, &Value::Null);
                 response.headers_mut().insert(CONNECTION, HeaderValue::from_static("close"));
                 return response;
-            }
-            Err(_) => {
-                let refused = Refusal::new(NOT_JSON, "Parse error: the request body could not be read");
-                return refuse(StatusCode::BAD_REQUEST, refused, &Value::Null);
             }
         };
         if asked.method != Method::POST {

@@ -4,6 +4,8 @@ use std::rc::Rc;
 
 use futures_util::FutureExt;
 use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpStream;
 use tokio::sync::watch;
 
 use crate::shared::fault::{CORE_FAILED, NOT_FOUND, fault};
@@ -186,6 +188,20 @@ fn the_keeper_offers_exactly_its_tools_with_the_hints_of_the_contract() {
             marked("admin.openapi.json").into_iter().map(|(name, op)| (name, &op["x-mcp"])).collect();
         assert_eq!(tools, marked);
         trial.close.send_replace(true);
+    });
+}
+
+#[test]
+fn a_body_that_tells_that_it_is_too_large_is_not_waited_for() {
+    run(async {
+        let trial = Trial::start("reader.openapi.json", Rc::new(|_, _, _| panic!("nothing was asked"))).await;
+        let mut stream = TcpStream::connect(("127.0.0.1", trial.port)).await.unwrap();
+        let length = super::LARGEST_BODY + 1;
+        let head = format!("POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nContent-Length: {length}\r\n\r\n", trial.port);
+        stream.write_all(head.as_bytes()).await.unwrap();
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).await.unwrap();
+        assert!(answer.starts_with("HTTP/1.1 413 ") && answer.contains("must not exceed 4194304 bytes"));
     });
 }
 
