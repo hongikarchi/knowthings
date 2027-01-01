@@ -1,6 +1,6 @@
 # ADR-023 The window in Rust
 
-Status: proposed, 2027-01-02 (issue #144; the user decided the move on 2026-12-31). It is accepted once the released 0.11.0 has updated itself to it and both windows are measured. Amends [ADR-006](ADR-006-parts-and-languages.md) (the language of `desktop/windows/`) and [ADR-017](ADR-017-packed-reader.md) (the window's libraries).
+Status: accepted, 2027-01-02 (issue #144; the user decided the move on 2026-12-31). The released 0.11.0 has updated itself to it in Windows Sandbox, and both windows are measured (below). Amends [ADR-006](ADR-006-parts-and-languages.md) (the language of `desktop/windows/`) and [ADR-017](ADR-017-packed-reader.md) (the window's libraries).
 
 ## Context
 
@@ -60,6 +60,19 @@ Not taken: Tauri. The page comes from our server and needs four messages, so its
 - The tray menu is drawn by Windows itself and no longer by .NET. Its lines, their order, the tick and the bold first line are the same; margins and font are those of Windows' own menus.
 - The first notice about the tray counts as shown only when Windows took it.
 - When the server died while the reader was only in the tray, opening the window shows our text and no longer the browser's own error page.
+
+## Measured
+
+Windows Sandbox on one PC, 2027-01-02: the window of 0.11.0 and this one in turn with the same made-up server, five starts each after one that is not counted. Medians, with the lowest and highest.
+
+| | 0.11.0 | Rust |
+|---|---|---|
+| Start to the visible window | 1,218 ms (1,144 to 1,624) | 77 ms (59 to 95) |
+| Start to the page | 1,903 ms (1,837 to 2,398) | 789 ms (639 to 1,139) |
+| Private memory of `KnowThings.exe`, page open | 18.1 MB | 3.7 MB |
+| Files of the window | 2.3 MB, 9 files | 2.3 MB, one file |
+
+The page counts as there when the opening text is gone. The browser's own processes are not counted.
 
 ## Consequences
 
