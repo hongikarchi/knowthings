@@ -280,3 +280,46 @@ fn old_data_in_use_by_another_program_stays_until_a_later_update() {
         assert!(!files::exact(&old).exists());
     });
 }
+
+#[test]
+fn a_model_that_has_to_come_twice_is_told_from_where_the_first_try_began() {
+    run(async {
+        let (_home, home) = folder();
+        let (name, packed) = publish(&home, "v1", "m1");
+        // Another file's start, which the server goes on from.
+        fs::create_dir(files::join(&home, "model")).unwrap();
+        fs::write(files::join(&home, &format!("model/{name}.part")), "else").unwrap();
+        let seen = Rc::new(RefCell::new(Vec::new()));
+        let (heard, model) = (seen.clone(), packed.clone());
+        let (port, _serving) = serve(move |head, mut stream| {
+            let goes_on = head.to_lowercase().contains("range: bytes=4-");
+            let (status, from, first) = if goes_on { ("206 Partial Content", 4, 5) } else { ("200 OK", 0, 2) };
+            let (heard, model) = (heard.clone(), model.clone());
+            async move {
+                let length = model.len() - from;
+                let head = format!("HTTP/1.1 {status}\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n");
+                let before = heard.borrow().len();
+                stream.write_all(&[head.as_bytes(), &model[from..first]].concat()).await.unwrap();
+                while heard.borrow().len() == before {
+                    tick().await;
+                }
+                stream.write_all(&model[first..]).await.unwrap();
+            }
+        });
+        let call = core(|asked: Asked| async move {
+            let copied = json!({ "database": version("v1"), "received_bytes": 0 });
+            Ok(if asked.op == "copy_database" { copied } else { json!({}) })
+        });
+        let db = start(&home, call, &format!("http://127.0.0.1:{port}"));
+        let heard = seen.clone();
+        let notify: Progress = Rc::new(move |progress| heard.borrow_mut().push(progress));
+        db.update(place(&home), Some(notify)).1.await.unwrap();
+
+        let percent = |held: usize| 100 * held / packed.len();
+        let whole = json!({ "what": "search", "percent": 100, "minutes_left": 1 });
+        let again = json!({ "what": "search", "percent": percent(2), "minutes_left": 1 });
+        assert_eq!(seen.take(), [json!({ "what": "search", "percent": percent(5) }), whole.clone(), again, whole]);
+        let told = db.report.export().await.unwrap();
+        assert!(told.contains(&format!(r#""what":"search","bytes":{},"#, packed.len() - 5)), "{told}");
+    });
+}

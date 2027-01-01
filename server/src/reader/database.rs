@@ -253,13 +253,14 @@ impl Database {
         let start = Instant::now();
         let (mut from, mut bytes) = (None, 0);
         let report = |held: u64| {
-            bytes = held - *from.get_or_insert(held);
+            // Below zero while a damaged file comes again from its start.
+            bytes = held as i64 - *from.get_or_insert(held as i64);
             let percent = 100 * held / packed.size;
             if self.download.borrow().as_ref().is_some_and(|download| download["progress"]["percent"] == percent) {
                 return;
             }
             let mut progress = json!({ "what": "search", "percent": percent });
-            if bytes > 0 {
+            if bytes != 0 {
                 let minutes = (packed.size - held) as f64 * start.elapsed().as_secs_f64() / bytes as f64 / 60.0;
                 progress["minutes_left"] = json::number(minutes.ceil().max(1.0));
             }
@@ -274,7 +275,7 @@ impl Database {
             if error.is("no_space") || error.is("core_failed") { error } else { fault(NO_MODEL) }
         })?;
         if bytes > 0 {
-            self.report.copy(self.loaded.borrow().is_empty(), "search", bytes, start.elapsed());
+            self.report.copy(self.loaded.borrow().is_empty(), "search", bytes as u64, start.elapsed());
         }
         self.load(&path).await?;
         Ok(files::name(&path).into())
