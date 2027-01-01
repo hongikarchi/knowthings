@@ -38,11 +38,12 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 8.0.x
-      - run: npm ci --prefix server
       - run: npm ci --prefix web
       - run: node scripts/check-structure.mjs
       - run: node --test "tests/*.test.mjs"
-      - run: npm run check --prefix server
+      - run: cargo fmt --check --manifest-path server/Cargo.toml
+      - run: cargo clippy --locked --all-targets --manifest-path server/Cargo.toml -- -D warnings
+      - run: cargo test --locked --manifest-path server/Cargo.toml
       - run: npm run check --prefix web
       - name: Pack and inspect the reader
         env:

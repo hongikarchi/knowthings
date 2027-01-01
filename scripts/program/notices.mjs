@@ -30,13 +30,13 @@ async function github(path) {
   throw new Error(`Missing licence: ${path} (${fault})`);
 }
 
-// Only normal dependencies reachable from search, never the entire workspace.
-function searchLicences(notices) {
+// Only normal dependencies reachable from the packed program, never the entire workspace.
+function rustLicences(notices, part, program) {
   const { packages, resolve } = JSON.parse(
     execFileSync('cargo', ['metadata', '--locked', '--format-version', '1',
-      '--filter-platform', 'x86_64-pc-windows-msvc'], { cwd: join(root, 'core'), maxBuffer: 1e7 }),
+      '--filter-platform', 'x86_64-pc-windows-msvc'], { cwd: join(root, part), maxBuffer: 1e7 }),
   );
-  const included = new Set([packages.find((pkg) => pkg.name === 'search').id]);
+  const included = new Set([packages.find((pkg) => pkg.name === program).id]);
   for (const id of included) {
     for (const dep of resolve.nodes.find((node) => node.id === id).deps) {
       if (dep.dep_kinds.some(({ kind }) => kind === null)) included.add(dep.pkg);
@@ -52,12 +52,10 @@ function searchLicences(notices) {
 
 export async function writeNotices(folder) {
   const notices = {};
-  for (const part of ['server', 'web']) {
-    const { packages } = JSON.parse(read(`${part}/package-lock.json`));
-    for (const [path, pkg] of Object.entries(packages)) {
-      if (path && !pkg.dev)
-        notices[`${path.split('node_modules/').at(-1)} ${pkg.version}`] = licence(join(root, part, path));
-    }
+  const { packages } = JSON.parse(read('web/package-lock.json'));
+  for (const [path, pkg] of Object.entries(packages)) {
+    if (path && !pkg.dev)
+      notices[`${path.split('node_modules/').at(-1)} ${pkg.version}`] = licence(join(root, 'web', path));
   }
   for (const font of readdirSync(join(root, 'web/public/fonts'), { withFileTypes: true }))
     if (font.isDirectory()) notices[font.name] = read(`web/public/fonts/${font.name}/LICENSE`);
@@ -71,11 +69,11 @@ export async function writeNotices(folder) {
       ? await github(`velopack/${path}/LICENSE`)
       : licence(join(Object.keys(packageFolders)[0], path));
   }
-  searchLicences(notices);
+  rustLicences(notices, 'core', 'search');
+  rustLicences(notices, 'server', 'knowthings-server');
   const rust = execFileSync('rustc', ['--version'], { encoding: 'utf8' }).split(' ')[1];
   const sources = {
     [`Rust ${rust}`]: `rust-lang/rust/${rust}/LICENSE-MIT`,
-    [`Node.js ${process.version}`]: `nodejs/node/${process.version}/LICENSE`,
     'ONNX Runtime 1.31.0': 'microsoft/onnxruntime/v1.31.0/LICENSE',
     'ONNX Runtime notices': 'microsoft/onnxruntime/v1.31.0/ThirdPartyNotices.txt',
     'BAAI/bge-m3 tokenizer': 'FlagOpen/FlagEmbedding/897baa67c0ffddbfccf4e6776ff55310d67809d4/LICENSE',

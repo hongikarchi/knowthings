@@ -1,6 +1,6 @@
 # ADR-017 Packed reader
 
-Accepted for the Windows beta, issue #34. The publication pair is superseded by the parts and the downloaded model of [ADR-020](ADR-020-packed-parts-on-the-pc.md). Data that is arriving no longer keeps the reader from quitting ([SPEC](../SPEC.md#reader)).
+Accepted for the Windows beta, issue #34. The publication pair is superseded by the parts and the downloaded model of [ADR-020](ADR-020-packed-parts-on-the-pc.md). Data that is arriving no longer keeps the reader from quitting ([SPEC](../SPEC.md#reader)). The server is a Rust program instead of a Node single executable ([ADR-022](ADR-022-server-in-rust.md)).
 
 Use the Design System pattern from ADR-006. A per-user Velopack install owns a
 WebView2 window and a Windows job for the Node single executable and its children.
