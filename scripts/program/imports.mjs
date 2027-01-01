@@ -7,8 +7,9 @@ import { posix, join } from 'node:path';
 // Part of every Windows 11. Being in System32 of some PC proves nothing, because other programs put
 // files there. Add a name only after seeing it in a new Windows, such as Windows Sandbox.
 const windows = new Set([
-  ...`advapi32 bcryptprimitives crypt32 d3d12 dbghelp dxgi iphlpapi kernel32 mscoree ntdll ole32
-    secur32 setupapi shell32 user32 userenv winmm ws2_32`.split(/\s+/),
+  ...`advapi32 bcryptprimitives combase comctl32 crypt32 d3d12 dbghelp dwmapi dxgi gdi32 imm32 iphlpapi
+    kernel32 msimg32 ntdll ole32 oleaut32 secur32 setupapi shell32 shlwapi user32 userenv winhttp winmm
+    ws2_32`.split(/\s+/),
   ...`appmodel-runtime-l1-1-0 core-console-l1-1-0 core-datetime-l1-1-0 core-debug-l1-1-0
     core-errorhandling-l1-1-0 core-fibers-l1-1-0 core-file-l1-1-0 core-handle-l1-1-0 core-heap-l1-1-0
     core-interlocked-l1-1-0 core-libraryloader-l1-2-0 core-libraryloader-l1-2-1
@@ -24,7 +25,6 @@ const windows = new Set([
 // Windows looks for the DLLs of a DLL in the folder of the running program, not in the DLL's own.
 const loadedFrom = {
   'program/kiwi': 'program/core/target/release',
-  'runtimes/win-x64/native': '.',
 };
 
 const programs = app => fs.readdirSync(app, { recursive: true })

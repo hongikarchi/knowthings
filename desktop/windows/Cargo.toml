@@ -1,0 +1,43 @@
+[package]
+name = "knowthings-window"
+edition = "2024"
+version = "0.1.0"
+license = "UNLICENSED"
+publish = false
+
+[[bin]]
+name = "KnowThings"
+path = "src/main.rs"
+
+# What each crate is for: docs/adr/ADR-023-window-in-rust.md
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tao = "0.38.1"
+tray-icon = "0.29.0"
+# public-utils: the type of the app that a source of updates is given. The same version as vpk in .config/dotnet-tools.json.
+velopack = { version = "=1.2.158", features = ["public-utils"] }
+windows = { version = "0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Networking_WinHttp",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+wry = "0.58.3"
+
+[build-dependencies]
+embed-resource = "3"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+strip = true

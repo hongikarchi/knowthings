@@ -3,8 +3,7 @@ import { join } from 'node:path';
 import { checkImports } from './imports.mjs';
 
 const allowed = [
-  /^KnowThings\.exe(?:\.config)?$/,
-  /^(?:Microsoft\.Web\.WebView2\.(?:Core|WinForms|Wpf)|Newtonsoft\.Json|Velopack|(?:runtimes\/win-x64\/native\/)?WebView2Loader)\.dll$/,
+  /^KnowThings\.exe$/,
   /^THIRD-PARTY-NOTICES\.txt$/,
   /^program\/(?:server\.exe|core\/target\/release\/(?:search\.exe|DirectML\.dll))$/,
   /^program\/(?:core\/target\/release\/)?(?:msvcp140|msvcp140_1|vcruntime140|vcruntime140_1)\.dll$/,
