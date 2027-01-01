@@ -1,6 +1,6 @@
 # ADR-006 Parts and languages
 
-Status: accepted, 2026-12-16 (the user, issue #6). [ADR-015](ADR-015-server-and-core.md) moved the calls to the signed-in AI program from `server/` into `core/`. [ADR-022](ADR-022-server-in-rust.md) moves `server/` from TypeScript to Rust.
+Status: accepted, 2026-12-16 (the user, issue #6). [ADR-015](ADR-015-server-and-core.md) moved the calls to the signed-in AI program from `server/` into `core/`. [ADR-022](ADR-022-server-in-rust.md) moves `server/` from TypeScript to Rust. [ADR-023](ADR-023-window-in-rust.md) moves `desktop/windows/` from C# to Rust.
 
 ## Context
 
