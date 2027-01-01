@@ -62,8 +62,9 @@ for (const file of ['index.html', 'assets', 'images/brand/mark-ink.png', 'images
   const path = 'web/dist/reader/' + file;
   copy(path, path);
 }
-run('dotnet', ['build', '-c', 'Release', '-p:Version=' + version], shell);
-fs.cpSync('.scratch/windows/bin', app, { recursive: true });
+process.env.KNOWTHINGS_VERSION = version;
+build(shell);
+fs.copyFileSync(shell + '/target/release/KnowThings.exe', join(app, 'KnowThings.exe'));
 await writeNotices(app);
 
 addRuntime(app);

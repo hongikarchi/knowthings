@@ -12,6 +12,7 @@ core/target/
 core/target-gpu/
 core/target-alt/
 server/target/
+desktop/windows/target/
 
 # web: packages and build output
 node_modules/

@@ -7,8 +7,8 @@ const root = resolve(import.meta.dirname, '../..');
 const read = (file) => readFileSync(resolve(root, file), 'utf8');
 
 function licence(folder) {
-  const files = readdirSync(folder).filter((name) => /^(licen[cs]e|notice|copyright)\b/i.test(name));
-  if (!files.some((name) => /^licen/i.test(name))) throw new Error('Missing licence in ' + folder);
+  const files = readdirSync(folder).filter((name) => /^(licen[cs]e|copying|notice|copyright)\b/i.test(name));
+  if (!files.some((name) => /^(licen|copying)/i.test(name))) throw new Error('Missing licence in ' + folder);
   return files.map((name) => read(join(folder, name))).join('\n');
 }
 
@@ -30,11 +30,18 @@ async function github(path) {
   throw new Error(`Missing licence: ${path} (${fault})`);
 }
 
+// Crates that come without their licence.
+const elsewhere = [
+  [/^velopack$/, (version) => `velopack/velopack/${version}/LICENSE`],
+  // The repository has no tags: the commit that version 0.39.1 was published from.
+  [/^webview2-com/, () => 'wravery/webview2-rs/edc2caf886175ccaebe86078c9cfe1ae2a187328/LICENSE'],
+];
+
 // Only normal dependencies reachable from the packed program, never the entire workspace.
-function rustLicences(notices, part, program) {
+async function rustLicences(notices, part, program) {
   const { packages, resolve } = JSON.parse(
     execFileSync('cargo', ['metadata', '--locked', '--format-version', '1',
-      '--filter-platform', 'x86_64-pc-windows-msvc'], { cwd: join(root, part), maxBuffer: 1e7 }),
+      '--filter-platform', 'x86_64-pc-windows-msvc'], { cwd: join(root, part), maxBuffer: 3e7 }),
   );
   const included = new Set([packages.find((pkg) => pkg.name === program).id]);
   for (const id of included) {
@@ -45,7 +52,8 @@ function rustLicences(notices, part, program) {
   for (const pkg of packages) {
     if (!pkg.source || !included.has(pkg.id)) continue;
     const dir = dirname(pkg.manifest_path);
-    notices[`${pkg.name} ${pkg.version} (${pkg.license})`] = licence(dir);
+    const source = elsewhere.find(([name]) => name.test(pkg.name))?.[1](pkg.version);
+    notices[`${pkg.name} ${pkg.version} (${pkg.license})`] = source ? await github(source) : licence(dir);
     if (pkg.name === 'onig_sys') notices.Oniguruma = read(join(dir, 'oniguruma/COPYING'));
   }
 }
@@ -62,15 +70,9 @@ export async function writeNotices(folder) {
   for (const file of readdirSync(join(root, 'web/src/lib/ui/LICENSES')))
     notices[file] = read(`web/src/lib/ui/LICENSES/${file}`);
 
-  const { libraries, packageFolders } = JSON.parse(read('.scratch/windows/obj/project.assets.json'));
-  for (const [name, { path }] of Object.entries(libraries)) {
-    if (name.startsWith('Microsoft.NETFramework.ReferenceAssemblies')) continue;
-    notices[name] = name.startsWith('Velopack/')
-      ? await github(`velopack/${path}/LICENSE`)
-      : licence(join(Object.keys(packageFolders)[0], path));
-  }
-  rustLicences(notices, 'core', 'search');
-  rustLicences(notices, 'server', 'knowthings-server');
+  await rustLicences(notices, 'desktop/windows', 'knowthings-window');
+  await rustLicences(notices, 'core', 'search');
+  await rustLicences(notices, 'server', 'knowthings-server');
   const rust = execFileSync('rustc', ['--version'], { encoding: 'utf8' }).split(' ')[1];
   const sources = {
     [`Rust ${rust}`]: `rust-lang/rust/${rust}/LICENSE-MIT`,
@@ -87,6 +89,35 @@ export async function writeNotices(folder) {
   };
   const texts = await Promise.all(Object.values(sources).map(github));
   Object.keys(sources).forEach((name, i) => (notices[name] = texts[i]));
+  // The crate webview2-com-sys links Microsoft's loader and does not bring its licence.
+  notices['Microsoft Edge WebView2 loader'] = `
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * The name of Microsoft Corporation, or the names of its contributors 
+may not be used to endorse or promote products derived from this
+software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.`;
   // Their terms ask for this protection, not for a copyright notice (ADR-017).
   notices['Microsoft Visual C++ Runtime'] = `
 msvcp140.dll, msvcp140_1.dll, vcruntime140.dll and vcruntime140_1.dll are unchanged files of Microsoft

@@ -36,9 +36,8 @@
     },
     {
       "root": "desktop/windows",
-      "language": "csharp",
-      "why": "ADR-006: WebView2 and Velopack use .NET.",
-      "check": ["dotnet build --disable-build-servers", "dotnet format --verify-no-changes --no-restore"]
+      "language": "rust",
+      "check": ["cargo clippy --all-targets -- -D warnings", "cargo test"]
     }
   ],
   "allow": []

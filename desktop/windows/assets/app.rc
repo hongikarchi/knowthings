@@ -1,0 +1,31 @@
+#pragma code_page(65001)
+1 ICON "app.ico"
+2 ICON "tray-dark.ico"
+3 ICON "tray-light.ico"
+1 24 "app.manifest"
+
+// Velopack copies these into the launcher. Task Manager and the list of startup programs show the description.
+1 VERSIONINFO
+FILEVERSION VERSION
+PRODUCTVERSION VERSION
+FILEOS 0x40004
+FILETYPE 1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "000004b0"
+    BEGIN
+      VALUE "CompanyName", "KnowThings"
+      VALUE "FileDescription", "알것"
+      VALUE "FileVersion", VERSION_TEXT
+      VALUE "InternalName", "KnowThings.exe"
+      VALUE "OriginalFilename", "KnowThings.exe"
+      VALUE "ProductName", "알것"
+      VALUE "ProductVersion", VERSION_TEXT
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0000, 0x04b0
+  END
+END
