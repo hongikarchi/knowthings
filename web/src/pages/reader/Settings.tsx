@@ -11,6 +11,7 @@ import { readerApi } from '../../lib/reader-api';
 import { tell, type ShellState } from '../../lib/reader-shell';
 import type { Connection, DatabaseState, ReaderSettings } from '../../lib/reader-types';
 import { errorWords, useLoaded } from '../../lib/use-loaded';
+import { Guide } from './Guide';
 
 export function Settings({
   shell,
@@ -26,6 +27,7 @@ export function Settings({
   const loaded = useLoaded(readerApi.get_settings, []);
   const [edited, setEdited] = useState<ReaderSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [guide, setGuide] = useState(false);
   const value = edited ?? loaded.data;
   const [state, setState] = useState<'default' | 'loading' | 'success'>('default');
   const save = async () => {
@@ -100,6 +102,13 @@ export function Settings({
           </div>
         </>
       )}
+      <div className="kt-part">
+        <b>사용 안내</b>
+        <Button variant="secondary" onClick={() => setGuide(true)}>
+          사용 안내 보기
+        </Button>
+      </div>
+      <Guide open={guide} tray={!!shell} onClose={() => setGuide(false)} />
     </div>
   );
 }
