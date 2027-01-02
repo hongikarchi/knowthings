@@ -353,7 +353,7 @@ Three screens, and the first start. The menu holds, from the top: a new conversa
 
 The first start's values can be changed later under settings, which the menu opens.
 
-A short guide lies over whatever screen is open until it is closed, by its button or in any other way. The PC remembers that, so it shows once on every PC, also on one that used the reader before the guide existed. Settings opens it again. It says how to ask, how to reach the original behind a sentence, that answers can be rated, that everyone in the office can read the question log, what the reader needs (an AI program signed in, the office network), and, only in the Windows window, that closing the window does not quit.
+A short guide lies over whatever screen is open until it is closed, by its button or in any other way. The PC remembers that, so it shows by itself once on every PC, also on one that used the reader before the guide existed. Settings opens it again; that changes nothing the PC remembers, and the guide goes when the person leaves settings. It says how to ask, how to reach the original behind a sentence, that answers can be rated, that everyone in the office can read the question log, what the reader needs (an AI program signed in, the office network), and, only in the Windows window, that closing the window does not quit.
 
 The Windows reader (ADR-017) has one window per user. Another launch brings it forward.
 It remembers its position, size and maximized state. Closing hides it in the tray,

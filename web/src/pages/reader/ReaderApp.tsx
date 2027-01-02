@@ -88,8 +88,11 @@ export function ReaderApp() {
     go('ask');
   };
 
-  // first in both returns, so that it stays as it is when the first start takes the place of Ask
-  const guide = <Guide open={!guideSeen} tray={!!shell} onClose={() => setGuideSeen(true)} />;
+  // First in both returns, so that it stays as it is when the first start takes the place of Ask. Anew for another
+  // place, whose first field would else take the focus from it.
+  const guide = (
+    <Guide key={place} open={!guideSeen} tray={!!shell} onClose={() => setGuideSeen(true)} />
+  );
   if (place === 'start' || (place === 'ask' && past.data?.person === ''))
     return (
       <>
@@ -173,7 +176,6 @@ export function ReaderApp() {
             shell={shell}
             connection={connection}
             database={database}
-            onGuide={() => setGuideSeen(false)}
             onSaved={() => {
               refresh();
               past.reload();
