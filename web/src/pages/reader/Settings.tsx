@@ -16,11 +16,13 @@ export function Settings({
   shell,
   connection,
   database,
+  onGuide,
   onSaved,
 }: {
   shell: ShellState | null;
   connection: Connection | null;
   database: DatabaseState | null;
+  onGuide: () => void;
   onSaved: () => void;
 }) {
   const loaded = useLoaded(readerApi.get_settings, []);
@@ -100,6 +102,12 @@ export function Settings({
           </div>
         </>
       )}
+      <div className="kt-part">
+        <b>사용 안내</b>
+        <Button variant="secondary" onClick={onGuide}>
+          사용 안내 보기
+        </Button>
+      </div>
     </div>
   );
 }

@@ -20,7 +20,13 @@ const render = (
     ...more,
   };
   return renderToStaticMarkup(
-    <Settings shell={shell} connection={null} database={database} onSaved={() => {}} />,
+    <Settings
+      shell={shell}
+      connection={null}
+      database={database}
+      onGuide={() => {}}
+      onSaved={() => {}}
+    />,
   );
 };
 

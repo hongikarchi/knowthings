@@ -9,9 +9,11 @@ import { listenToShell, type ShellState } from '../../lib/reader-shell';
 import type { Rating } from '../../lib/reader-types';
 import { errorWords, useLoaded } from '../../lib/use-loaded';
 import { go, useRoute } from '../../lib/use-route';
+import { useStored } from '../../lib/use-stored';
 import { archiveNote } from '../../lib/words';
 import { Ask } from './Ask';
 import { FirstStart } from './FirstStart';
+import { Guide } from './Guide';
 import { ProjectDetail } from './ProjectDetail';
 import { Projects } from './Projects';
 import { QuestionDetail } from './QuestionDetail';
@@ -30,6 +32,7 @@ export function ReaderApp() {
   const [place = 'ask', id] = useRoute();
   const [shell, setShell] = useState<ShellState | null>(null);
   useEffect(() => listenToShell(setShell), []);
+  const [guideSeen, setGuideSeen] = useStored<boolean>('reader.guide-seen', false);
   const [talk, dispatch] = useReducer(conversation, emptyConversation);
   const [draft, setDraft] = useState({ text: '', turn: 0 });
 
@@ -85,20 +88,26 @@ export function ReaderApp() {
     go('ask');
   };
 
+  // first in both returns, so that it stays as it is when the first start takes the place of Ask
+  const guide = <Guide open={!guideSeen} tray={!!shell} onClose={() => setGuideSeen(true)} />;
   if (place === 'start' || (place === 'ask' && past.data?.person === ''))
     return (
-      <FirstStart
-        onDone={() => {
-          refresh();
-          past.reload();
-          go('ask');
-        }}
-      />
+      <>
+        {guide}
+        <FirstStart
+          onDone={() => {
+            refresh();
+            past.reload();
+            go('ask');
+          }}
+        />
+      </>
     );
 
   const current = places.includes(place) ? place : 'ask';
   return (
     <>
+      {guide}
       <ProgramFrame
         program="reader"
         items={[
@@ -164,6 +173,7 @@ export function ReaderApp() {
             shell={shell}
             connection={connection}
             database={database}
+            onGuide={() => setGuideSeen(false)}
             onSaved={() => {
               refresh();
               past.reload();

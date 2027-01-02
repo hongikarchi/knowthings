@@ -33,6 +33,7 @@ What each screen holds is in `docs/SPEC.md`, "Screens". Both programs stand in `
 | Projects | SearchBar, Table, NoSearchResults; one project: KeyValueList, FileTable, PassagePanel |
 | Questions | SearchBar, Select, DateRangePicker, Table, Tag, NoFilterResults; one question: AnswerView, MaterialPanel |
 | First start, Settings | SettingsFields (TextField), SignedIn (StatusDot), CopyBar (ProgressBar); first start: SingleColumnFrame, Button; settings: Switch, ButtonLoading |
+| Guide, over any screen of the reader | Modal, Button |
 | Archive | StatRow, StatTile, SearchBar, Table; one project: FileTable, PassagePanel |
 | Update | Accordion, StepList, ProgressBar, Table, Banner, AlertDialog |
 | Bad answers | Box, List, AnswerView, MaterialPanel, AllDone |
